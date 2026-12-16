@@ -1,0 +1,15 @@
+[package]
+name = "wearctl"
+description = "Snapshot, forecast, and status CLI for drive wear."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+clap.workspace = true
+
+[build-dependencies]
+chrono.workspace = true
+hostname.workspace = true

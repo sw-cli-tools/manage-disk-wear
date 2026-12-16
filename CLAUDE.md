@@ -378,8 +378,11 @@ dashboard on the always-on Arch workstation); macOS parts
 
 ## Structure rules (non-negotiable)
 
-1. `components/<name>/` is its own Cargo workspace of small crates;
-   the root `Cargo.toml` is a workspace with `resolver = "2"`.
+1. `components/<name>/` is its own Cargo workspace of small
+   crates; there is no root workspace (Cargo forbids nesting).
+   Cargo commands run inside a component directory, and
+   `.cargo/config.toml` points every build at the repository-root
+   `./target` so components share one build cache.
    Caps: at most 5 crates per component, 5 modules per crate,
    5 functions per module; `main.rs` and `lib.rs` hold zero
    functions (`mod`/`pub mod`/`pub use` only; `main.rs` makes a
@@ -410,11 +413,11 @@ dashboard on the always-on Arch workstation); macOS parts
 ## Build / Test
 
 ```bash
-cargo check --workspace                 # zero warnings required
-cargo clippy --all-targets -- -D warnings
-cargo fmt --all && cargo fmt --all -- --check
-(cd components/wear-telemetry && cargo test)   # one component
-sw-checklist                            # if installed: caps + CLI rules
+(cd components/wear-telemetry && cargo check --workspace)  # zero warnings required
+(cd components/wear-telemetry && cargo clippy --all-targets --all-features -- -D warnings)
+(cd components/wear-telemetry && cargo fmt --all && cargo fmt --all -- --check)
+(cd components/wear-telemetry && cargo test --workspace)   # one component
+sw-checklist                            # caps + CLI rules
 sw-markdown-checker -f "docs/*.md"      # ASCII-only markdown
 ```
 

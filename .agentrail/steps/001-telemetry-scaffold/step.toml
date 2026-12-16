@@ -1,6 +1,6 @@
 number = 1
 slug = "telemetry-scaffold"
-status = "pending"
+status = "in-progress"
 description = "Build the repository skeleton for docs/plan.md Saga 1 step 1. Create a root C..."
 role = "production"
 context_files = []

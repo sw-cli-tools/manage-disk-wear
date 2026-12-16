@@ -1,0 +1,20 @@
+# Fleet layout for manage-disk-wear (schema in
+# components/wear-telemetry/crates/wear-store/src/config.rs).
+# Copy and edit per node; this example describes a typical Arch
+# node with an NVMe drive and a USB-bridged SATA drive.
+
+[host]
+name = "example-arch-node"
+role = "arch"                      # arch | mac | cloud
+
+# Drives to probe on this host, in probe order.
+[[devices]]
+path = "/dev/nvme0"
+kind = "nvme"                      # nvme | ata
+
+[[devices]]
+path = "/dev/sda"
+kind = "ata"
+# Extra smartctl arguments for this device only; USB bridges
+# often need a hint to pass S.M.A.R.T. through.
+extra_args = ["-d", "sat"]

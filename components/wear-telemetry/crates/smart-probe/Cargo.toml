@@ -1,0 +1,10 @@
+[package]
+name = "smart-probe"
+description = "Runs smartctl and normalizes NVMe/ATA wear telemetry."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]

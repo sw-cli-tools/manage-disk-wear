@@ -1,0 +1,11 @@
+# One shared target directory for every component workspace under
+# components/: cargo finds this file by walking up from where it
+# runs, and `target-dir` is relative to this file's directory, so
+# all builds land in ./target at the repository root.
+[build]
+target-dir = "target"
+
+# Line-tables-only debuginfo: enough for panics and error
+# locations, cheaper to build and store than full debuginfo.
+[profile.dev]
+debug = "line-tables-only"

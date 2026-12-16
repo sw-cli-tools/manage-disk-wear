@@ -1,0 +1,25 @@
+# Component `wear-telemetry`: one Cargo workspace (see docs/plan.md).
+
+[workspace]
+resolver = "3"
+members = [
+    "crates/smart-probe",
+    "crates/wear-store",
+    "crates/wear-forecast",
+    "crates/wearctl",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Michael A Wright"]
+repository = "https://github.com/sw-cli-tools/manage-disk-wear"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+thiserror = "2"
+clap = { version = "4", features = ["derive"] }
+chrono = "0.4"
+hostname = "0.4"

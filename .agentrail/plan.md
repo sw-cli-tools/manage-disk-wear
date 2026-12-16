@@ -58,11 +58,14 @@ From the research conversation; every step obeys these.
   histories, job manifests, reports). JSON only at wire contracts
   that require it: `smartctl -j` output, MCP/HTTP payloads.
 - Component layout: `components/<name>/` is its own Cargo
-  workspace of small crates. Caps: at most 5 crates per component,
-  5 modules per crate, 5 functions per module. `main.rs` and
-  `lib.rs` contain zero functions: only `mod`/`pub mod` and
-  `pub use` declarations, with a single call into a submodule entry
-  function in `main.rs`.
+  workspace of small crates. There is no root workspace (Cargo
+  forbids nesting); cargo commands run inside a component
+  directory, and `.cargo/config.toml` points every build at the
+  repository-root `./target`. Caps: at most 5 crates per
+  component, 5 modules per crate, 5 functions per module.
+  `main.rs` and `lib.rs` contain zero functions: only `mod`/
+  `pub mod` and `pub use` declarations, with a single call into a
+  submodule entry function in `main.rs`.
 - Per-drive `smartctl` arguments (including USB bridge `-d` hints:
   `sat`, `sntasmedia`, `sntjmicron`, `sntrealtek`) are configurable
   per device ID in TOML; unsupported attributes are reported, not
@@ -86,8 +89,9 @@ From the research conversation; every step obeys these.
 
 ```
 manage-disk-wear/
-|-- Cargo.toml                  # root workspace, resolver = "2"
+|-- .cargo/config.toml          # shared build config: one ./target
 |-- CLAUDE.md / AGENTS.md       # agentrail briefing + repo policy
+|-- LICENSE, COPYRIGHT          # MIT, (c) 2026 Michael A Wright
 |-- docs/                       # plan.md, research.pdf
 |-- config/
 |   |-- fleet.toml              # hosts, roles (mac/arch/cloud), SSH targets
@@ -104,6 +108,12 @@ manage-disk-wear/
 `-- snapshots/                  # runtime state (gitignored): per-host,
                                #   per-drive TOML snapshots
 ```
+
+There is no root workspace: Cargo forbids nesting one workspace
+inside another, so `components/<name>/` is itself the workspace.
+Cargo commands run inside a component directory, and
+`.cargo/config.toml` points every build at the repository-root
+`./target` so all components share one build cache.
 
 ## Saga 1 -- linux-telemetry  [ACTIVE]
 

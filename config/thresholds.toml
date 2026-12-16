@@ -1,0 +1,14 @@
+# Wear alert and retention rules (schema in
+# components/wear-telemetry/crates/wear-store/src/config.rs).
+
+[wear]
+warn_pct = 50.0                    # advisory: worth watching
+urgent_pct = 80.0                  # schedule replacement or migration
+retire_pct = 100.0                 # stop writing to this drive
+
+[prune]
+keep_last = 512                    # samples kept per drive (minimum 2)
+max_age_days = 365                 # drop samples older than this
+
+[ramdisk]
+max_gb = 16                        # cap for macOS RAM disks (Saga 4)

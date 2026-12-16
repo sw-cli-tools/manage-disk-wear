@@ -1,0 +1,23 @@
+NOTES:
+  Configuration lives in config/fleet.toml (the drives to probe on
+  this host, with per-device smartctl arguments for USB bridges)
+  and config/thresholds.toml (wear alert thresholds and snapshot
+  retention rules), both at the repository root.
+
+  The snapshot, forecast, status, and prune subcommands are the
+  interface for scheduled collection on a node; a systemd timer
+  runs collection and treats a missing drive as a skip, never a
+  failure.
+
+AI CODING AGENT INSTRUCTIONS:
+  1. The configuration schema is
+     components/wear-telemetry/crates/wear-store/src/config.rs; the
+     example files at config/ double as its test fixtures.
+  2. The tests are the record: cargo test --workspace in
+     components/wear-telemetry covers every stage; add a failing
+     test before new behavior.
+  3. No test touches real hardware: commit fixture smartctl -j
+     outputs under the crate's fixtures and test against those.
+  4. Before claiming a change is done: cargo fmt, cargo clippy
+     --all-targets --all-features -- -D warnings, cargo test, and
+     sw-checklist, all from the component directory.
