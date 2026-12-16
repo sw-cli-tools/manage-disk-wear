@@ -1,0 +1,187 @@
+# manage-disk-wear -- Implementation Plan
+
+Development is driven by agentrail sagas (one active saga in
+`.agentrail/`, finished sagas archived to `.agentrail-archive/`).
+This roadmap comes out of `docs/research.pdf`, the design conversation
+behind this repository. The Linux parts come first: the Arch nodes
+hold the replaceable drives, the always-on Arch workstation is the
+primary controller, and every macOS capability (RAM disks, native
+Apple builds) depends on the Linux snapshot store and sync targets
+existing first.
+
+## What this system does
+
+A fleet of machines runs AI coding agents, Rust builds, and local
+model servers. The expensive-to-replace internal SSDs (soldered NAND
+on the MacBook Pro, proprietary modules on the Mac Studio) must see
+as little write churn as possible; the Arch Linux boxes have
+abundant RAM and removable, swappable SSDs and HDs that are cheap to
+replace. This repository provides the Rust tools that:
+
+1. Measure drive wear everywhere: parse `smartctl -j` telemetry
+   (NVMe: percentage used, available spare vs threshold, media and
+   data integrity errors, data units written; ATA: overall health,
+   error log, reallocated/pending/uncorrectable sectors), append
+   timestamped TOML snapshots keyed by host and drive serial, and
+   compute wear velocity and projected threshold dates.
+2. Keep high-churn I/O off the Macs: cargo target trees, agent
+   logs, scratch workspaces, and downloads land on Arch drives (or
+   RAM disks on the Macs, flushed to Arch archives over rsync).
+3. Run allow-listed build/test/cleanup jobs on Arch workers, driven
+   by REST and MCP endpoints over the 2.5GbE LAN or SSH tunnels.
+4. Show one dashboard of wear and workload placement across all
+   connected systems, including ones currently powered down
+   (last-seen snapshots, offline badges).
+
+Fleet facts the design assumes:
+
+- `super`: 24x7 Mac Studio M1 Ultra, 64 GB unified memory. Shadow
+  monitor/dashboard and native Apple Silicon builds. Keep heavy
+  churn off its internal SSD.
+- `large12`: 24x7 Arch Linux workstation (Lenovo, 256 GB RAM,
+  RTX 5060 GPU, large HD for archives). Primary controller, web
+  dashboard, Linux build farm.
+- A MacBook Pro M1 Max and many Arch servers with removable
+  HDs/SSDs; USB-C/Thunderbolt enclosures (some need `-d sat` and
+  friends to pass S.M.A.R.T. through); 2.5GbE LAN; intermittent
+  node power is normal, not an error.
+
+## Non-negotiable conventions
+
+From the research conversation; every step obeys these.
+
+- Rust only for CLIs and daemons: no Python, no bash/zsh glue.
+  External tools (`smartctl`, `rsync`, `diskutil`, `hdiutil`,
+  `cargo`) are spawned with `std::process::Command` and explicit
+  argument arrays, never `sh -c` strings.
+- TOML over JSON everywhere state lives (config, snapshots,
+  histories, job manifests, reports). JSON only at wire contracts
+  that require it: `smartctl -j` output, MCP/HTTP payloads.
+- Component layout: `components/<name>/` is its own Cargo
+  workspace of small crates. Caps: at most 5 crates per component,
+  5 modules per crate, 5 functions per module. `main.rs` and
+  `lib.rs` contain zero functions: only `mod`/`pub mod` and
+  `pub use` declarations, with a single call into a submodule entry
+  function in `main.rs`.
+- Per-drive `smartctl` arguments (including USB bridge `-d` hints:
+  `sat`, `sntasmedia`, `sntjmicron`, `sntrealtek`) are configurable
+  per device ID in TOML; unsupported attributes are reported, not
+  guessed.
+- Offline nodes are normal: collection and sync treat SSH timeouts
+  and powered-off hosts as non-fatal skips and record `last_seen`.
+- Never overwrite a running binary in place: stage into a versioned
+  directory and atomically swap a symlink.
+- RAM disks are volatile: everything irreplaceable is flushed to a
+  real drive before detach; full backups before any heavy
+  self-test or drive swap.
+- Tests use committed fixture outputs (real `smartctl -j` samples
+  for NVMe, ATA, and bridge devices); no test talks to hardware.
+  No panics on any input: bad telemetry is a reported error value.
+- ASCII-only markdown docs, American spellings, `sw-checklist` and
+  `sw-markdown-checker` clean. Minimal checks before a commit
+  (fmt, clippy `-D warnings`, tests of touched crates); the fuller
+  gate at step close.
+
+## Repository layout (target)
+
+```
+manage-disk-wear/
+|-- Cargo.toml                  # root workspace, resolver = "2"
+|-- CLAUDE.md / AGENTS.md       # agentrail briefing + repo policy
+|-- docs/                       # plan.md, research.pdf
+|-- config/
+|   |-- fleet.toml              # hosts, roles (mac/arch/cloud), SSH targets
+|   `-- thresholds.toml         # wear alerts, retire %, RAM disk caps, prune rules
+|-- components/
+|   |-- wear-telemetry/         # Saga 1 (4 crates): SMART ingestion, TOML
+|   |                          #   history, wear forecasting, wearctl CLI
+|   |-- arch-workers/           # Saga 2 (4 crates): scoped build/test/log
+|   |                          #   worker (REST + MCP) for Arch nodes
+|   |-- wear-dashboard/         # Saga 3 (4 crates): fleet dashboard,
+|   |                          #   primary on large12
+|   `-- mac-offload/            # Saga 4 (3 crates): macOS RAM disks and
+|                              #   rsync flushes to Arch archives
+`-- snapshots/                  # runtime state (gitignored): per-host,
+                               #   per-drive TOML snapshots
+```
+
+## Saga 1 -- linux-telemetry  [ACTIVE]
+
+Goal: on an Arch Linux node, `wearctl snapshot` walks every
+configured drive, runs `smartctl -x -j` (with per-device bridge
+hints where needed), normalizes NVMe and ATA wear fields, appends a
+TOML snapshot per drive serial, and `wearctl forecast` prints wear
+velocity and projected threshold dates from at least two samples.
+A systemd service + timer runs collection on a schedule and
+tolerates missing drives and dead nodes without failing.
+
+| #  | Step slug          | Delivers |
+| -- | ------------------ | -------- |
+| 1  | telemetry-scaffold | `components/wear-telemetry` workspace with `smart-probe`, `wear-store`, `wear-forecast`, `wearctl` stubs; `config/fleet.toml` and `config/thresholds.toml` schemas plus loaders; zero-function mains; `cargo check --workspace` zero warnings; `wearctl --version` |
+| 2  | smart-probe        | run `smartctl -x -j` per configured device (per-device args from TOML, bridge `-d` hints), parse NVMe (`percentage_used`, `available_spare`, `available_spare_threshold`, `media_errors`, `data_units_written`) and ATA attributes/health into one normalized report; committed fixtures for NVMe, SATA SSD, spinning HD, and a bridge device; unsupported fields flagged, never guessed |
+| 3  | wear-store         | snapshot files at `snapshots/<host>-<serial>.toml` (`collected_at`, host, device, model, serial, wear fields), append-only history, a compact TOML index, prune by age and count from `thresholds.toml`; single-writer file locking |
+| 4  | wear-forecast      | wear velocity (`pct/day`, `TB/day`) from two or more samples, projected dates for configurable thresholds (50/80/100%), an explicit insufficient-history result below two samples; unit and property tests on the math |
+| 5  | wearctl-cli        | clap CLI: `snapshot`, `forecast`, `status`, `prune` subcommands; human and TOML output modes; exit codes and error text pinned by tests |
+| 6  | arch-collector     | systemd service + timer units invoking collection on an Arch node; multi-device scans skip missing drives non-fatally; logs land in a rotated directory; collection after a reboot appends new entries correctly |
+
+## Saga 2 -- arch-workers  [PLANNED]
+
+Goal: an Arch node with removable storage serves a scoped build/test
+worker: agents trigger allow-listed cargo jobs and cleanup tasks
+over REST/MCP; all writes stay on the target removable mount; the
+daemon runs under systemd.
+
+Planned steps: `job-runner` (TOML job specs, allow-list of commands
+and workspace roots, `CARGO_TARGET_DIR` on the removable drive,
+scratch cleanup), `worker-http` (axum REST: trigger job, poll
+status, disk and wear summary; token auth; bind to the private
+interface only), `arch-workerd` (daemon binary: config load,
+lifecycle, logging, systemd unit), `worker-mcp` (MCP tools: run
+scoped build, fetch log tail, clean scratch, report status).
+
+## Saga 3 -- wear-dashboard  [PLANNED]
+
+Goal: `large12` serves the primary fleet dashboard: every host and
+drive with current wear, daily/weekly rates, projected replacement
+dates, and online/offline badges (last-seen age), plus scoped
+control actions (trigger a probe, update thresholds, request a
+sync). State stays TOML on `large12`; powered-down nodes show their
+last snapshot, never a gap.
+
+Planned steps: `dash-store` (central store, pull snapshots from
+nodes over SSH/rsync, online/offline/last-seen tracking),
+`dash-api` (REST for fleet wear, forecasts, offline status, scoped
+control), `dash-ui` + `wear-dashd` (embedded HTML dashboard and
+daemon, systemd service, LAN/Tailscale binding, token for control
+endpoints).
+
+## Saga 4 -- mac-offload  [PLANNED]
+
+Goal: on the Macs, builds run inside an APFS RAM disk
+(`CARGO_TARGET_DIR` in the mount), finished binaries are copied out
+to staging and flushed to an Arch HD over rsync, and the RAM disk
+is detached to give memory back to local LLMs. macOS tools only;
+the Arch side already exists from Sagas 1-3.
+
+Planned steps: `ramdisk-ctl` (free-memory check, create/mount/
+detach RAM disks via `diskutil`/`hdiutil`, conservative sizing),
+`ssh-sync` (rsync over SSH with dry-run, TOML sync profiles, no
+macOS-only flags like `-E`), `offload-cli` (combined CLI: ramdisk
+lifecycle, flush, prune; the sequential build-and-copy loop for
+per-component target directories).
+
+## Saga 5 -- shadow-and-farm  [PLANNED]
+
+Goal: resilience and distribution. `super` mirrors the fleet TOML
+state and serves the shadow dashboard; a build farm on `large12`
+builds Linux targets (and cross targets where clean) while `super`
+natively builds Apple targets; artifacts are staged under
+`artifacts/<repo>/<commit>/<target>/<binary>` and installed by
+atomic symlink swap.
+
+Planned steps: `shadow-sync` (primary-to-shadow TOML replication
+with `updated_at`/lease rule against split brain), `dashd-shadow`
+(wear-dashd on `super`, launchd), `build-farm` (change notification,
+isolated checkouts, per-target directories on replaceable drives),
+`artifact-delivery` (staging layout, `current` symlink, never
+overwrite a running binary).

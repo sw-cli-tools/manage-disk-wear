@@ -1,0 +1,9 @@
+number = 1
+slug = "telemetry-scaffold"
+status = "pending"
+description = "Build the repository skeleton for docs/plan.md Saga 1 step 1. Create a root C..."
+role = "production"
+context_files = []
+created_at = "2026-12-15T16:45:40"
+task_type = "rust-scaffold"
+commits = []

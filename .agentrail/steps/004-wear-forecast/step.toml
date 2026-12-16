@@ -1,0 +1,9 @@
+number = 4
+slug = "wear-forecast"
+status = "pending"
+description = "Implement the wear-forecast crate for docs/plan.md Saga 1 step 4, test-first...."
+role = "production"
+context_files = []
+created_at = "2026-12-15T16:45:54"
+task_type = "projections"
+commits = []

@@ -1,0 +1,9 @@
+number = 3
+slug = "wear-store"
+status = "pending"
+description = "Implement the wear-store crate for docs/plan.md Saga 1 step 3, test-first. Sn..."
+role = "production"
+context_files = []
+created_at = "2026-12-15T16:45:50"
+task_type = "toml-storage"
+commits = []

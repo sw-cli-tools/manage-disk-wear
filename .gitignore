@@ -1,0 +1,5 @@
+# Rust
+/target/
+
+# Runtime state: collected telemetry from real machines never gets committed
+/snapshots/
