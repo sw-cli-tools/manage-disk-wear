@@ -1,9 +1,10 @@
 number = 2
 slug = "smart-probe"
-status = "in-progress"
+status = "completed"
 description = "Implement the smart-probe crate for docs/plan.md Saga 1 step 2, test-first. A..."
 role = "production"
 context_files = []
 created_at = "2026-12-15T16:45:45"
+completed_at = "2026-12-20T14:53:04"
 task_type = "telemetry-parsing"
-commits = []
+commits = ["8ace45d6884021464f96339197e47233405ca36a"]
