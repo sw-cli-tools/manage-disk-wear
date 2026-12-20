@@ -1,0 +1,20 @@
+{
+  "device": {"name": "/dev/sdb", "type": "ata", "protocol": "ATA"},
+  "model_family": "HGST He10",
+  "model_name": "HGST HUH721010ALE604",
+  "serial_number": "2YG7XAWD",
+  "smart_status": {"passed": true},
+  "temperature": {"current": 34},
+  "power_on_time": {"hours": 38760},
+  "ata_smart_attributes": {
+    "revision": 16,
+    "table": [
+      {"id": 1, "name": "Raw_Read_Error_Rate", "flags": "0x0000000b504c", "raw": {"value": 38654705674, "string": "0"}},
+      {"id": 5, "name": "Reallocated_Sector_Ct", "flags": "0x0000000b5005", "raw": {"value": 8, "string": "8"}},
+      {"id": 9, "name": "Power_On_Hours", "flags": "0x0000000b5002", "raw": {"value": 38760, "string": "38760"}},
+      {"id": 197, "name": "Current_Pending_Sector", "flags": "0x0000000b5000", "raw": {"value": 2, "string": "2"}},
+      {"id": 198, "name": "Offline_Uncorrectable", "flags": "0x0000000b5000", "raw": {"value": 1, "string": "1"}}
+    ]
+  },
+  "ata_smart_error_log": {"revision": 1, "count": 3}
+}

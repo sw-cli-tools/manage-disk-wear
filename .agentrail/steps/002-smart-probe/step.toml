@@ -1,6 +1,6 @@
 number = 2
 slug = "smart-probe"
-status = "pending"
+status = "in-progress"
 description = "Implement the smart-probe crate for docs/plan.md Saga 1 step 2, test-first. A..."
 role = "production"
 context_files = []

@@ -1,0 +1,17 @@
+{
+  "device": {"name": "/dev/sdc", "type": "sat", "protocol": "ATA"},
+  "model_name": "ORICO MT2121C3-T0",
+  "serial_number": "YS2024079572911337HP",
+  "smart_status": {"passed": true},
+  "temperature": {"current": 29},
+  "power_on_time": {"hours": 1102},
+  "ata_smart_attributes": {
+    "revision": 2,
+    "table": [
+      {"id": 5, "name": "Reallocated_Sector_Ct", "flags": "0x000000000005", "raw": {"value": 1, "string": "1"}},
+      {"id": 197, "name": "Current_Pending_Sector", "flags": "0x000000000000", "raw": {"value": 0, "string": "0"}},
+      {"id": 198, "name": "Offline_Uncorrectable", "flags": "0x000000000000", "raw": {"value": 0, "string": "0"}}
+    ]
+  },
+  "ata_smart_error_log": {"revision": 1, "count": 0}
+}

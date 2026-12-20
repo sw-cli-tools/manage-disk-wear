@@ -1,0 +1,21 @@
+{
+  "device": {"name": "/dev/sda", "type": "ata", "protocol": "ATA"},
+  "model_family": "Samsung based SSDs",
+  "model_name": "Samsung SSD 870 EVO 1TB",
+  "serial_number": "S6PXNZ0R604211L",
+  "smart_status": {"passed": true},
+  "temperature": {"current": 32},
+  "power_on_time": {"hours": 9104},
+  "ata_smart_attributes": {
+    "revision": 1,
+    "table": [
+      {"id": 5, "name": "Reallocated_Sector_Ct", "flags": "0x000000000000", "raw": {"value": 0, "string": "0"}},
+      {"id": 9, "name": "Power_On_Hours", "flags": "0x000000000002", "raw": {"value": 9104, "string": "9104"}},
+      {"id": 177, "name": "Wear_Leveling_Count", "flags": "0x000000000000", "raw": {"value": 3, "string": "3"}},
+      {"id": 197, "name": "Current_Pending_Sector", "flags": "0x000000000000", "raw": {"value": 0, "string": "0"}},
+      {"id": 198, "name": "Offline_Uncorrectable", "flags": "0x000000000000", "raw": {"value": 0, "string": "0"}},
+      {"id": 199, "name": "UDMA_CRC_Error_Count", "flags": "0x000000000000", "raw": {"value": 0, "string": "0"}}
+    ]
+  },
+  "ata_smart_error_log": {"revision": 1, "count": 0}
+}

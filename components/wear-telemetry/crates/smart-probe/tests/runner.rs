@@ -1,0 +1,69 @@
+//! Runner tests: argument construction, nonzero exits that keep
+//! their output, and missing binaries -- using stub programs, no
+//! real smartctl and no hardware.
+
+use std::path::PathBuf;
+
+use smart_probe::{ProbeError, run};
+use wear_store::config::{DeviceConfig, DeviceKind};
+
+fn device(path: &str, extra: &[&str]) -> DeviceConfig {
+    DeviceConfig {
+        path: path.to_owned(),
+        kind: Some(DeviceKind::Ata),
+        extra_args: extra.iter().map(|s| (*s).to_owned()).collect(),
+    }
+}
+
+fn temp_script(name: &str, body: &str) -> PathBuf {
+    let path = std::env::temp_dir().join(format!("smart-probe-{name}-{}.sh", std::process::id()));
+    std::fs::write(&path, body).expect("script written");
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+        .expect("script made executable");
+    path
+}
+
+#[test]
+fn arguments_are_explicit_array_plus_extra_args() {
+    // /bin/echo prints its argument list: the runner must have
+    // passed exactly "-x -j DEVICE ..." with extra args last.
+    let out = run(
+        std::path::Path::new("/bin/echo"),
+        &device("/dev/sda", &["-d", "sat"]),
+    )
+    .expect("echo succeeds");
+    assert_eq!(out.trim(), "-x -j /dev/sda -d sat");
+}
+
+#[test]
+fn nonzero_exit_keeps_the_json_it_printed() {
+    // smartctl exits nonzero in cases that still print JSON; the
+    // error value must carry it.
+    let script = temp_script("nonzero", "#!/bin/sh\ncat /dev/null; echo '{}'; exit 4\n");
+    let err = run(&script, &device("/dev/sda", &[])).expect_err("exit 4 is an error");
+    match err {
+        ProbeError::Failed {
+            device,
+            exit,
+            stdout,
+            ..
+        } => {
+            assert_eq!(device, "/dev/sda");
+            assert_eq!(exit, 4);
+            assert_eq!(stdout.trim(), "{}");
+        }
+        other => panic!("expected Failed, got {other:?}"),
+    }
+    std::fs::remove_file(&script).ok();
+}
+
+#[test]
+fn missing_binary_is_a_spawn_error() {
+    let err = run(
+        std::path::Path::new("/nonexistent/smartctl"),
+        &device("/dev/sda", &[]),
+    )
+    .expect_err("missing binary");
+    assert!(matches!(err, ProbeError::Spawn { .. }), "got {err}");
+}

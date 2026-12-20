@@ -1,0 +1,130 @@
+//! Parser tests against the committed fixtures: one test per
+//! drive shape, asserting the normalized fields exactly.
+
+use std::path::PathBuf;
+
+use smart_probe::report::DriveKind;
+use smart_probe::{DriveReport, normalize};
+use wear_store::config::{DeviceConfig, DeviceKind};
+
+/// This crate's fixtures directory.
+fn fixtures() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures")
+}
+
+/// Load and parse one fixture for a device with the given kind.
+fn parse(name: &str, kind: Option<DeviceKind>) -> DriveReport {
+    let raw = std::fs::read_to_string(fixtures().join(name)).expect("fixture readable");
+    let root: serde_json::Value = serde_json::from_str(&raw).expect("fixture is valid JSON");
+    let device = DeviceConfig {
+        path: "/dev/test".to_owned(),
+        kind,
+        extra_args: Vec::new(),
+    };
+    normalize(&root, &device)
+}
+
+#[test]
+fn nvme_fixture() {
+    let report = parse("nvme.json", Some(DeviceKind::Nvme));
+    assert_eq!(report.kind, DriveKind::Nvme);
+    assert_eq!(report.model.as_deref(), Some("NX-2TB 2280"));
+    assert_eq!(report.serial.as_deref(), Some("0025553000012"));
+    assert_eq!(report.temperature_c, Some(41.0));
+    let wear = report.nvme.expect("nvme wear parsed");
+    assert_eq!(wear.percentage_used, Some(4.0));
+    assert_eq!(wear.available_spare_pct, Some(100.0));
+    assert_eq!(wear.available_spare_threshold_pct, Some(10.0));
+    assert_eq!(wear.media_errors, Some(0));
+    // 71875 data units x 0.000256 TB/unit = 18.4 TB.
+    let tb = wear.data_units_written_tb.expect("TB computed");
+    assert!((tb - 18.4).abs() < 1e-9, "TB was {tb}");
+    assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
+    assert!(report.ata.is_none());
+}
+
+#[test]
+fn sata_ssd_fixture() {
+    let report = parse("sata-ssd.json", Some(DeviceKind::Ata));
+    assert_eq!(report.kind, DriveKind::Ata);
+    assert_eq!(report.model.as_deref(), Some("Samsung SSD 870 EVO 1TB"));
+    assert_eq!(report.temperature_c, Some(32.0));
+    let wear = report.ata.expect("ata wear parsed");
+    assert_eq!(wear.health.as_deref(), Some("passed"));
+    assert_eq!(wear.reallocated_sectors, Some(0));
+    assert_eq!(wear.pending_sectors, Some(0));
+    assert_eq!(wear.uncorrectable_sectors, Some(0));
+    assert_eq!(wear.error_log_count, Some(0));
+    assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
+    assert!(report.nvme.is_none());
+}
+
+#[test]
+fn spinning_hd_fixture() {
+    let report = parse("spinning-hd.json", Some(DeviceKind::Ata));
+    assert_eq!(report.kind, DriveKind::Ata);
+    assert_eq!(report.model.as_deref(), Some("HGST HUH721010ALE604"));
+    let wear = report.ata.expect("ata wear parsed");
+    assert_eq!(wear.health.as_deref(), Some("passed"));
+    assert_eq!(wear.reallocated_sectors, Some(8));
+    assert_eq!(wear.pending_sectors, Some(2));
+    assert_eq!(wear.uncorrectable_sectors, Some(1));
+    assert_eq!(wear.error_log_count, Some(3));
+    assert_eq!(report.temperature_c, Some(34.0));
+    assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
+}
+
+#[test]
+fn usb_bridge_fixture() {
+    // Device type "sat" (a USB SAT bridge) is ATA.
+    let report = parse("usb-bridge.json", None);
+    assert_eq!(report.kind, DriveKind::Ata);
+    assert_eq!(report.model.as_deref(), Some("ORICO MT2121C3-T0"));
+    let wear = report.ata.expect("ata wear parsed through the bridge");
+    assert_eq!(wear.reallocated_sectors, Some(1));
+    assert_eq!(wear.pending_sectors, Some(0));
+    assert_eq!(wear.uncorrectable_sectors, Some(0));
+    assert_eq!(report.temperature_c, Some(29.0));
+    assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
+}
+
+#[test]
+fn missing_fields_are_named_not_guessed() {
+    // A drive whose health log lacks several tracked fields: the
+    // report names each gap instead of inventing a value.
+    let root: serde_json::Value = serde_json::from_str(
+        r#"{
+        "device": {"name": "/dev/nvme9", "type": "nvme", "protocol": "NVMe"},
+        "model_name": "Sparse NVMe",
+        "nvme_smart_health_information_log": {
+            "percentage_used": 11,
+            "temperature": 40
+        },
+        "temperature": {"current": 40}
+    }"#,
+    )
+    .expect("inline json");
+    let device = DeviceConfig {
+        path: "/dev/nvme9".to_owned(),
+        kind: Some(DeviceKind::Nvme),
+        extra_args: Vec::new(),
+    };
+    let report = normalize(&root, &device);
+    let wear = report.nvme.expect("wear object exists");
+    assert_eq!(wear.percentage_used, Some(11.0));
+    assert_eq!(wear.available_spare_pct, None);
+    assert_eq!(wear.data_units_written_tb, None);
+    for name in [
+        "nvme.available_spare",
+        "nvme.available_spare_threshold",
+        "nvme.media_errors",
+        "nvme.data_units_written",
+    ] {
+        assert!(
+            report.unsupported.iter().any(|u| u == name),
+            "unsupported should name {name}: {:?}",
+            report.unsupported
+        );
+    }
+    assert_eq!(report.serial, None);
+}
