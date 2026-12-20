@@ -1,6 +1,6 @@
 number = 3
 slug = "wear-store"
-status = "pending"
+status = "in-progress"
 description = "Implement the wear-store crate for docs/plan.md Saga 1 step 3, test-first. Sn..."
 role = "production"
 context_files = []

@@ -30,15 +30,15 @@ fn nvme_fixture() {
     assert_eq!(report.kind, DriveKind::Nvme);
     assert_eq!(report.model.as_deref(), Some("NX-2TB 2280"));
     assert_eq!(report.serial.as_deref(), Some("0025553000012"));
-    assert_eq!(report.temperature_c, Some(41.0));
+    assert_eq!(report.temperature_c, Some(32.0));
     let wear = report.nvme.expect("nvme wear parsed");
-    assert_eq!(wear.percentage_used, Some(4.0));
+    assert_eq!(wear.percentage_used, Some(0.0));
     assert_eq!(wear.available_spare_pct, Some(100.0));
-    assert_eq!(wear.available_spare_threshold_pct, Some(10.0));
+    assert_eq!(wear.available_spare_threshold_pct, Some(1.0));
     assert_eq!(wear.media_errors, Some(0));
-    // 71875 data units x 0.000256 TB/unit = 18.4 TB.
+    // 826239 data units x 0.000256 TB/unit (live capture).
     let tb = wear.data_units_written_tb.expect("TB computed");
-    assert!((tb - 18.4).abs() < 1e-9, "TB was {tb}");
+    assert!((tb - 211.517184).abs() < 1e-6, "TB was {tb}");
     assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
     assert!(report.ata.is_none());
 }
@@ -64,13 +64,16 @@ fn spinning_hd_fixture() {
     let report = parse("spinning-hd.json", Some(DeviceKind::Ata));
     assert_eq!(report.kind, DriveKind::Ata);
     assert_eq!(report.model.as_deref(), Some("HGST HUH721010ALE604"));
+    assert_eq!(report.serial.as_deref(), Some("2YG7XAWD"));
     let wear = report.ata.expect("ata wear parsed");
     assert_eq!(wear.health.as_deref(), Some("passed"));
-    assert_eq!(wear.reallocated_sectors, Some(8));
-    assert_eq!(wear.pending_sectors, Some(2));
-    assert_eq!(wear.uncorrectable_sectors, Some(1));
-    assert_eq!(wear.error_log_count, Some(3));
-    assert_eq!(report.temperature_c, Some(34.0));
+    assert_eq!(wear.reallocated_sectors, Some(0));
+    assert_eq!(wear.pending_sectors, Some(0));
+    assert_eq!(wear.uncorrectable_sectors, Some(0));
+    // This drive exposes no ata_smart_error_log in its JSON: the
+    // field stays None, never zero.
+    assert_eq!(wear.error_log_count, None);
+    assert_eq!(report.temperature_c, Some(32.0));
     assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
 }
 
@@ -79,12 +82,14 @@ fn usb_bridge_fixture() {
     // Device type "sat" (a USB SAT bridge) is ATA.
     let report = parse("usb-bridge.json", None);
     assert_eq!(report.kind, DriveKind::Ata);
-    assert_eq!(report.model.as_deref(), Some("ORICO MT2121C3-T0"));
+    assert_eq!(report.model.as_deref(), Some("ORICO"));
+    assert_eq!(report.serial.as_deref(), Some("YS2024079572911337HP"));
     let wear = report.ata.expect("ata wear parsed through the bridge");
-    assert_eq!(wear.reallocated_sectors, Some(1));
+    assert_eq!(wear.reallocated_sectors, Some(0));
     assert_eq!(wear.pending_sectors, Some(0));
     assert_eq!(wear.uncorrectable_sectors, Some(0));
-    assert_eq!(report.temperature_c, Some(29.0));
+    assert_eq!(wear.error_log_count, None);
+    assert_eq!(report.temperature_c, Some(33.0));
     assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
 }
 
