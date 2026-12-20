@@ -1,9 +1,10 @@
 number = 3
 slug = "wear-store"
-status = "in-progress"
+status = "completed"
 description = "Implement the wear-store crate for docs/plan.md Saga 1 step 3, test-first. Sn..."
 role = "production"
 context_files = []
 created_at = "2026-12-15T16:45:50"
+completed_at = "2026-12-20T15:01:33"
 task_type = "toml-storage"
-commits = []
+commits = ["615a4d921fbe6113a3c71ec64ecc2dee56e490bf"]

@@ -1,0 +1,11 @@
+{
+  "task_type": "toml-storage",
+  "state": {
+    "number": 3,
+    "step": "wear-store"
+  },
+  "action": "wrote sample/series/index modules against failing tests first (14 new tests: construction, round-trip, append ordering, count+age prune, floor guarantee, unparseable-timestamp retention, concurrent append serialization, index upsert/reopen/corruption); replaced fixtures with live captures and updated expectations; wrote the first wear-status entry; fmt/clippy/test and sw-checklist cycles to zero failures",
+  "result": "success",
+  "reward": 1,
+  "timestamp": "2026-12-20T15:01:33"
+}
