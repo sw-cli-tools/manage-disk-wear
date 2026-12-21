@@ -1,4 +1,4 @@
-number = 5
+number = 7
 slug = "wear-forecast"
 status = "pending"
 description = "Implement the wear-forecast crate for docs/plan.md Saga 1 step 4, test-first...."

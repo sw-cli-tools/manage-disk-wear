@@ -1,0 +1,8 @@
+number = 6
+slug = "nvme-data-unit-fix"
+status = "pending"
+description = "Fix the NVMe data_units_written conversion, test-first. smart-probe (crates/s..."
+role = "production"
+context_files = []
+created_at = "2026-12-20T16:24:47"
+commits = []
