@@ -27,6 +27,8 @@ by hand and appended; once the collector runs it owns the entries.
   `- /dev/nvme0n1 (MODEL, SN SERIAL): wear N%, spare N%, N.N TB written, media errors N, N C`
   ATA (SATA SSD, spinning HD, USB bridge):
   `- /dev/sda (MODEL, SN SERIAL): health passed|failed, reallocated N, pending N, uncorrectable N, log errors N, N C`
+  SCSI/SAS (SAS SSD, SAS HDD):
+  `- /dev/sdb (MODEL, SN SERIAL): health passed|failed, endurance used N%, defects N, uncorrected r/w/v N/N/N, N C`
 - A field the drive does not report is written `unknown` -- never
   guessed, never zero.
 - Timestamps carry the machine's UTC offset.
@@ -43,7 +45,12 @@ The JSON fields behind each number: NVMe, from
 x 0.000256 = TB), `media_errors`. ATA: attribute ids 5
 (reallocated), 197 (pending), 198 (offline uncorrectable) from
 `ata_smart_attributes.table` raw values, `ata_smart_error_log.count`,
-`smart_status.passed` (health), `temperature.current`.
+`smart_status.passed` (health), `temperature.current`. SCSI/SAS:
+`smart_status.passed` (health), `endurance_used.current_percent`
+(endurance %; SAS HDDs report none, so it is `unknown`),
+`scsi_grown_defect_list` (defects), `scsi_error_counter_log`
+read/write/verify `total_uncorrected_errors` (r/w/v),
+`temperature.current`.
 
 Hosts with the full pipeline instead run `wearctl snapshot` and
 `wearctl forecast`; the TOML snapshots it writes are the source of

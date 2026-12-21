@@ -47,14 +47,18 @@ fn nvme_fixture() {
 fn sata_ssd_fixture() {
     let report = parse("sata-ssd.json", Some(DeviceKind::Ata));
     assert_eq!(report.kind, DriveKind::Ata);
-    assert_eq!(report.model.as_deref(), Some("Samsung SSD 870 EVO 1TB"));
-    assert_eq!(report.temperature_c, Some(32.0));
+    assert_eq!(report.model.as_deref(), Some("CT1000BX500SSD1"));
+    assert_eq!(report.serial.as_deref(), Some("2432E8BE0D9B"));
+    assert_eq!(report.temperature_c, Some(29.0));
     let wear = report.ata.expect("ata wear parsed");
     assert_eq!(wear.health.as_deref(), Some("passed"));
     assert_eq!(wear.reallocated_sectors, Some(0));
     assert_eq!(wear.pending_sectors, Some(0));
     assert_eq!(wear.uncorrectable_sectors, Some(0));
-    assert_eq!(wear.error_log_count, Some(0));
+    // Live direct-ATA capture (beast48): this Crucial drive
+    // exposes no ata_smart_error_log in its JSON, so the field
+    // stays None, never zero.
+    assert_eq!(wear.error_log_count, None);
     assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
     assert!(report.nvme.is_none());
 }

@@ -1,4 +1,4 @@
-number = 5
+number = 6
 slug = "wearctl-cli"
 status = "pending"
 description = "Implement the wearctl CLI for docs/plan.md Saga 1 step 5, test-first. Subcomm..."

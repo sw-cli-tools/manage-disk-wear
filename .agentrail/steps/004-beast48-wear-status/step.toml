@@ -1,0 +1,9 @@
+number = 4
+slug = "beast48-wear-status"
+status = "in-progress"
+description = "Extend docs/wear-status.md with a SCSI/SAS bullet shape (health, endurance us..."
+role = "production"
+context_files = []
+created_at = "2026-12-20T16:19:34"
+task_type = "docs"
+commits = []
