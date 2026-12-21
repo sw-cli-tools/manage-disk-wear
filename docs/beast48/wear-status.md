@@ -20,6 +20,23 @@ mass-storage devices (File-Stor Gadget 21.2G, USB 3.2.1 FD
 
 Entries (newest first):
 
+## 2026-12-20T16:46:00-08:00
+
+- /dev/nvme0n1 (CT2000P3SSD8, SN 2410E89D3C14): wear 0%, spare 100%, 0.99 TB written, media errors 0, 40 C
+- /dev/sda (CT1000BX500SSD1, SN 2432E8BE0D9B): health passed, reallocated 0, pending 0, uncorrectable 0, log errors unknown, 29 C
+- /dev/sdb (X438_S1635400ATD, SN S2GUNAAH503749): health passed, endurance used 0%, defects 0, uncorrected r/w/v 0/0/0, 45 C
+- /dev/sdc (ST4000NM0063, SN Z1Z7W154): health passed, endurance used unknown, defects 0, uncorrected r/w/v 0/0/0, 55 C
+- /dev/sdd (ST4000NM0063, SN Z1Z50H0F): health passed, endurance used unknown, defects 0, uncorrected r/w/v 0/0/0, 60 C
+- /dev/sde (X438_S1635400ATD, SN S2GUNAAH503722): health passed, endurance used 0%, defects 0, uncorrected r/w/v 0/0/0, 43 C
+
+ISSUE-1: the 16:15 entry below overstated TB written 500x (units
+x 0.000256 instead of units x 512,000 / 10^12); it stays for
+history. Raw data units written this capture: 1,931,668
+(= 0.99 TB), power-on 1,904 h, lifetime average 0.52 GB per
+power-on hour. Power-on hours this capture: sda 3,221, sdb
+57,932, sdc 58,968, sdd 58,829, sde 57,931. The NVMe absorbed
+952 units (487 MB) between the 16:15 and 16:46 captures.
+
 ## 2026-12-20T16:15:00-08:00
 
 - /dev/nvme0n1 (CT2000P3SSD8, SN 2410E89D3C14): wear 0%, spare 100%, 494.3 TB written, media errors 0, 39 C
