@@ -13,6 +13,17 @@ through SAT bridges (smartctl device type "sat").
 
 Entries (newest first):
 
+## 2026-12-20T16:50:29-08:00
+
+- /dev/nvme0n1 (NX-2TB 2280, SN 0025553000012): wear 0%, spare 100%, 0.42 TB written, media errors 0, 31 C
+- /dev/sda (ORICO, SN YS2024079572911337HP): health passed, reallocated 0, pending 0, uncorrectable 0, log errors unknown, 33 C
+- /dev/sdb (HGST HUH721010ALE604, SN 2YG7XAWD): health passed, reallocated 0, pending 0, uncorrectable 0, log errors unknown, 32 C
+
+ISSUE-1: the 14:55 entry below overstated NVMe TB written 500x
+(one data unit is 512,000 bytes, not 256 MB). Raw units recorded
+here: 826239 = 0.423 TB. The NVMe is nowhere near a write-rate
+concern at 0.42 TB against 0% wear.
+
 ## 2026-12-20T14:55:00-08:00
 
 - /dev/nvme0n1 (NX-2TB 2280, SN 0025553000012): wear 0%, spare 100%, 211.5 TB written, media errors 0, 32 C
@@ -25,3 +36,8 @@ the endurance estimate has barely moved, but the write rate makes
 weekly tracking worthwhile. The SATA drives expose no ATA error
 log over their bridges; "unknown" until a capture path provides
 one.
+
+Superseded by the 16:50 entry above: the TB figure here was
+computed with the wrong data-unit size (ISSUE-1). The SATA values
+and temperatures remain accurate; the NVMe's real total is 0.42
+TB, and the write-rate concern was unfounded.

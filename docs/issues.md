@@ -16,9 +16,10 @@ Status values: open, fix queued (saga step named), fixed.
 
 - Status: code and formula fixed in saga step 007-nvme-data-unit-fix
   (smart-probe constant, docs/wear-status.md formula, tests pinned
-  to the true large12 and max values). Corrected entry added for
-  beast48 in step 009-fleet-wear-baseline; the large12 host entry
-  still needs one (checklist below).
+  to the true large12 and max values). Corrected entries added for
+  beast48 (step 009-fleet-wear-baseline) and large12 (recapture
+  2026-12-20T16:50:29-08:00, checklist ticked below); max needed
+  no change.
 - Affected: `components/wear-telemetry/crates/smart-probe/src/nvme.rs`
   and `report.rs` (doc comments and the conversion constant),
   `docs/wear-status.md` (formula "x 0.000256 = TB"),
@@ -42,11 +43,12 @@ Status values: open, fix queued (saga step named), fixed.
 | max     | /dev/disk0   | 278302746  | 142.5 TB  | 142.5 TB (ok)  |
 
 - What to do per host:
-  - [ ] large12: add a new entry with the correct TB written and a
+  - [x] large12: add a new entry with the correct TB written and a
     note "ISSUE-1: 2026-12-20 entry overstated TB written 500x".
     The note under the first entry ("the write rate makes weekly
     tracking worthwhile") rests on the wrong number; say so in
-    the new entry.
+    the new entry. (Recaptured 2026-12-20T16:50:29-08:00: raw
+    826239 units = 0.42 TB, wear 0%, 31 C.)
   - [x] beast48: recapture `smartctl -x -j /dev/nvme0n1`, record the
     raw unit count, and add a corrected entry with the same note.
   - [x] max: recorded with the correct unit; nothing to do.
