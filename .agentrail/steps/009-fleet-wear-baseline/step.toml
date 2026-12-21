@@ -1,6 +1,6 @@
 number = 9
 slug = "fleet-wear-baseline"
-status = "pending"
+status = "in-progress"
 description = "Measure where every system stands before any work is moved. 1) Every host (la..."
 role = "production"
 context_files = []
