@@ -1,0 +1,1 @@
+Fixed NVMe TB conversion (512,000 bytes/unit) test-first; large12 fixture now 0.423 TB, added apple-nvme.json fixture from max (142.49 TB, exit 4 complete JSON); fixed docs/wear-status.md formula; ISSUE-1 marked fixed in code with large12/beast48 entries pending.
