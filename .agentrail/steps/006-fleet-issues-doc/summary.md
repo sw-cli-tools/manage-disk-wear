@@ -1,0 +1,1 @@
+Wrote docs/issues.md: ISSUE-1 NVMe data unit 500x (corrected table, per-host checklist; fix in 007), ISSUE-2 smartctl exit-4 bitmask handling, ISSUE-3 missing SAS kind/parser, ISSUE-4 macOS differences, ISSUE-5 unknown ATA error logs.
