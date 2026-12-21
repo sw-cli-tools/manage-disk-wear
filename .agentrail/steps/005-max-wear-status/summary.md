@@ -1,0 +1,1 @@
+Created docs/max/wear-status.md: host facts, drive table, first entry for the internal APPLE SSD AP1024R (wear 12%, spare 100%, 142.5 TB written with the correct 512,000-byte NVMe data unit, media errors 0, 32 C). Found the 0.000256 TB/unit bug (500x overstatement in large12/beast48 entries and smart-probe); queued as step 006-nvme-data-unit-fix before wear-forecast.

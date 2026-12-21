@@ -1,8 +1,9 @@
 number = 5
 slug = "max-wear-status"
-status = "in-progress"
+status = "completed"
 description = "Create docs/max/wear-status.md for max (MacBook Pro M1 Max, macOS 26.5) follo..."
 role = "production"
 context_files = []
 created_at = "2026-12-20T16:24:47"
-commits = []
+completed_at = "2026-12-20T16:25:03"
+commits = ["d6270208c0628b62a436c4f2d7d5a3178b078973"]
