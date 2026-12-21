@@ -1,0 +1,8 @@
+number = 8
+slug = "fleet-wear-baseline"
+status = "pending"
+description = "Measure where every system stands before any work is moved. 1) Every host (la..."
+role = "production"
+context_files = []
+created_at = "2026-12-20T16:30:19"
+commits = []
