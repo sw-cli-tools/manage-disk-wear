@@ -1,0 +1,1 @@
+Added wearctl capture (macOS and Linux): smart_probe::usable_output accepts exit bits 2-7 with JSON; wearctl lib+bin prints ready-to-paste wear-status entries; config/fleet-mac.toml; Mac runbook in docs/wear-status.md; issues.md statuses updated. Live capture on max matches the hand capture. 53 tests.
