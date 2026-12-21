@@ -1,0 +1,8 @@
+number = 9
+slug = "sas-drive-support"
+status = "pending"
+description = "Add SAS (SCSI) drive support, test-first (docs/issues.md ISSUE-3). Add a 'scs..."
+role = "production"
+context_files = []
+created_at = "2026-12-20T16:28:20"
+commits = []
