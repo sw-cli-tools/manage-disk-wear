@@ -1,0 +1,118 @@
+# Fleet wear-status issues
+
+Problems found while capturing the first wear-status entries on
+large12, beast48 and max (2026-12-20). Agents on any host: read
+this before adding a wear-status entry, and fix your host's log
+the way docs/wear-status.md allows: add a new dated entry with
+correct values (and a one-line note pointing at the issue id).
+Never rewrite or delete an old entry.
+
+When you act on an issue, update its status line and the per-host
+checklist here in the same commit.
+
+Status values: open, fix queued (saga step named), fixed.
+
+## ISSUE-1: NVMe "TB written" is 500x too high
+
+- Status: open; code and formula fix queued as saga step
+  007-nvme-data-unit-fix (must land before wear-forecast).
+- Affected: `components/wear-telemetry/crates/smart-probe/src/nvme.rs`
+  and `report.rs` (doc comments and the conversion constant),
+  `docs/wear-status.md` (formula "x 0.000256 = TB"),
+  `docs/large12/wear-status.md`, `docs/beast48/wear-status.md`.
+- Cause: the code and docs count one NVMe data unit as
+  500,000 x 512 bytes (256 MB, 0.000256 TB). The NVMe spec unit
+  is 1000 x 512 bytes = 512,000 bytes (0.000000512 TB).
+- Evidence: on max, raw `data_units_written` 278302746; smartctl's
+  own text output (`smartctl -A disk0`) prints "[142 TB]".
+  278302746 x 512,000 bytes = 142.5 TB. The old constant would
+  give about 71,245 TB.
+- Correct formula: TB = data_units_written x 512,000 / 10^12
+  (= units x 0.000000512). Cross-check against the bracketed value
+  in `smartctl -A` output.
+- Corrected values for existing entries:
+
+| Host    | Device       | Raw units  | Recorded  | Correct        |
+| ------- | ------------ | ---------- | --------- | -------------- |
+| large12 | /dev/nvme0n1 | 826239     | 211.5 TB  | 0.42 TB        |
+| beast48 | /dev/nvme0n1 | not kept   | 494.3 TB  | about 0.99 TB  |
+| max     | /dev/disk0   | 278302746  | 142.5 TB  | 142.5 TB (ok)  |
+
+- What to do per host:
+  - [ ] large12: add a new entry with the correct TB written and a
+    note "ISSUE-1: 2026-12-20 entry overstated TB written 500x".
+    The note under the first entry ("the write rate makes weekly
+    tracking worthwhile") rests on the wrong number; say so in
+    the new entry.
+  - [ ] beast48: recapture `smartctl -x -j /dev/nvme0n1`, record the
+    raw unit count, and add a corrected entry with the same note.
+  - [x] max: recorded with the correct unit; nothing to do.
+- Until step 007 lands, compute TB by hand with the correct
+  formula, not with smart-probe.
+
+## ISSUE-2: smartctl exit 4 is normal on some drives
+
+- Status: open; owner is the wearctl CLI step (009-wearctl-cli)
+  or the arch collector (010-arch-collector), whichever wires
+  `runner::run` up first.
+- Affected: max (Apple NVMe, macOS) and beast48 (all four SAS
+  drives). Both print complete, valid JSON and exit 4.
+- Cause: smartctl's exit status is a bit mask. Bit 2 (value 4)
+  means "some SMART or other ATA/NVMe command failed". On macOS
+  the Error Information Log page is refused (GetLogPage code 745);
+  on SAS some ATA-style commands do not apply.
+- Code today: `smart-probe/src/runner.rs` returns
+  `ProbeError::Failed` for any nonzero exit, keeping stdout. That
+  is correct as far as it goes, but a caller that treats every
+  `Failed` as "no data" would drop these drives.
+- What to do: the caller should decode the bits. Bits 0-1
+  (command line parse, device open) are real failures; bit 2
+  alone, with parseable JSON on stdout, is a successful probe
+  with a flagged warning; bit 3+ (disk failing, prefail, error
+  logs) are health signals to record, not discard. Add fixtures
+  and tests for exit 4 when the step that owns it runs.
+
+## ISSUE-3: SAS (SCSI) drives have no parser or device kind
+
+- Status: open; not yet assigned to a saga step.
+- Affected: beast48 /dev/sdb, /dev/sdc, /dev/sdd, /dev/sde.
+- Cause: beast48 added a SCSI/SAS bullet shape to
+  docs/wear-status.md, but `wear-store` `DeviceKind` has only
+  `nvme` and `ata`, and smart-probe has `nvme.rs` and `ata.rs`
+  only. No SAS fixture is committed.
+- What to do: add a `scsi` device kind, a `scsi.rs` parser for
+  `endurance_used.current_percent`, `scsi_grown_defect_list`, and
+  `scsi_error_counter_log`, and a real SAS fixture from beast48
+  (one SSD, one HDD). Suggested via `agentrail insert` before
+  the wearctl CLI step.
+
+## ISSUE-4: macOS drives differ from the Linux assumptions
+
+- Status: open; relevant to the macOS sagas (4-5) and to any
+  step that runs smartctl on a Mac.
+- Affected: max (and any other Apple silicon Mac in the fleet).
+- Findings:
+  - The device is `disk0`, not `/dev/nvme0`. `smartctl --scan`
+    prints an IOService path; `disk0` works and needs no sudo.
+    `config/fleet.toml` only shows the Linux form.
+  - `user_capacity` is absent from the JSON for the Apple SSD; size
+    must come from `diskutil list physical`. Parsers must treat
+    capacity as optional (flag it, never default it).
+  - Apple sets `available_spare_threshold` to 99% while spare is
+    100%: a 1-point drop in spare trips the NVMe critical warning.
+    Forecasting should not read that as imminent failure without
+    the wear and error counters.
+  - The internal SSD is not replaceable, and max writes about
+    23 GB per power-on hour (12% wear after 142.5 TB). That makes
+    it the fleet's priority for moving churn off the drive.
+- What to do: add an Apple NVMe fixture (`smartctl -x -j disk0`
+  from max) when the probe gains macOS coverage; show a
+  `role = "mac"` example in config/fleet.toml.
+
+## ISSUE-5: ATA error log unknown on several SATA drives
+
+- Status: known, documented; no fix planned.
+- Affected: large12 /dev/sda and /dev/sdb (SAT bridges), beast48
+  /dev/sda (Crucial BX500, direct SATA).
+- Notes: these drives expose no `ata_smart_error_log`, so "log
+  errors" stays `unknown` per the rules. Do not write 0.

@@ -1,0 +1,1 @@
+Write docs/issues.md: a shared, ASCII-only list of problems found while capturing wear status on large12, beast48 and max, for other host agents to read and act on (update their wear-status.md via a new dated entry, never by rewriting history). Each issue: id, status, affected hosts/files, evidence, what each host should do, and which saga step owns the fix. Docs only.

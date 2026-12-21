@@ -1,0 +1,8 @@
+number = 6
+slug = "fleet-issues-doc"
+status = "in-progress"
+description = "Write docs/issues.md: a shared, ASCII-only list of problems found while captu..."
+role = "production"
+context_files = []
+created_at = "2026-12-20T16:26:22"
+commits = []
