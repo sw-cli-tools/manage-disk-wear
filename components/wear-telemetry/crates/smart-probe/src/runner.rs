@@ -67,3 +67,21 @@ fn build_args(device: &DeviceConfig) -> Vec<String> {
     args.extend(device.extra_args.iter().cloned());
     args
 }
+
+/// The JSON a nonzero exit still delivered, when it is usable.
+///
+/// smartctl's exit status is a bit mask. Bits 0 (command line did
+/// not parse) and 1 (device open failed) mean there is no data.
+/// Bit 2 (some command failed: macOS refuses the NVMe error log,
+/// SAS drives reject ATA-only commands) and the health bits 3-7
+/// still come with complete JSON, so the output is kept.
+pub fn usable_output(err: &ProbeError) -> Option<&str> {
+    match err {
+        ProbeError::Failed { exit, stdout, .. }
+            if *exit > 0 && exit & 0b11 == 0 && !stdout.trim().is_empty() =>
+        {
+            Some(stdout)
+        }
+        _ => None,
+    }
+}

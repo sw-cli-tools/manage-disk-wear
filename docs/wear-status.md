@@ -1,9 +1,10 @@
 # Drive wear status convention
 
 Every host keeps a markdown log at `docs/<hostname>/wear-status.md`
-(plain ASCII, American spellings). Until a host runs the wearctl
-collector (Saga 1 step 6), numbers are collected with `smartctl`
-by hand and appended; once the collector runs it owns the entries.
+(plain ASCII, American spellings). Until a host runs the scheduled
+collector, entries come from `wearctl capture` (prints a
+ready-to-paste entry) or from `smartctl` by hand; once the
+collector runs it owns the entries.
 
 ## File layout
 
@@ -33,7 +34,44 @@ by hand and appended; once the collector runs it owns the entries.
   guessed, never zero.
 - Timestamps carry the machine's UTC offset.
 
-## Collecting on any Arch host (until the collector exists)
+## Collecting on a Mac (wearctl capture)
+
+Works on any Apple silicon Mac; no sudo needed. From a clone of
+this repository:
+
+    brew install smartmontools rustup   # once; then: rustup default stable
+    git pull
+    (cd components/wear-telemetry && cargo build --release)
+    diskutil list physical              # note any external drives
+    ./target/release/wearctl capture --config config/fleet-mac.toml
+
+`config/fleet-mac.toml` lists the internal SSD (`/dev/disk0`) and
+is usable as is. If `diskutil` shows external physical drives you
+want tracked, copy the file outside the repository, add one
+`[[devices]]` entry per drive (with `extra_args = ["-d", "sat"]`
+or another bridge hint when smartctl needs one), and pass that
+copy to `--config`.
+
+The command prints one `## <timestamp>` entry. For a new host,
+create `docs/<hostname>/wear-status.md` with the layout above
+(host facts from `system_profiler SPHardwareDataType` and
+`sw_vers`, the drive table from `diskutil list physical`) and
+paste the entry under "Entries (newest first):". Add a short
+notes paragraph under the entry with the raw
+`data_units_written` and `power_on_hours` (`smartctl -x -j
+/dev/disk0`), which the fleet baseline uses for write rates.
+
+Expected on Apple SSDs: smartctl itself exits 4 (macOS refuses
+the Error Information Log page); wearctl treats that as a
+complete capture. The spare threshold is 99%, so a 1-point drop
+in spare trips the NVMe critical warning (docs/issues.md ISSUE-4).
+wearctl exits 0 when every drive was captured, 1 when some were
+skipped (reasons on stderr), 2 when the config did not load.
+
+wearctl capture works the same on Arch hosts with
+`--config config/fleet.toml` (run with sudo there).
+
+## Collecting on any Arch host by hand
 
     sudo pacman -S --needed smartmontools
     sudo smartctl -x -j /dev/nvme0n1 > /tmp/nvme.json

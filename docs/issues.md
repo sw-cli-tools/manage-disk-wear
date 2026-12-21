@@ -54,9 +54,10 @@ Status values: open, fix queued (saga step named), fixed.
 
 ## ISSUE-2: smartctl exit 4 is normal on some drives
 
-- Status: open; owner is the wearctl CLI step (009-wearctl-cli)
-  or the arch collector (010-arch-collector), whichever wires
-  `runner::run` up first.
+- Status: fixed for capture in saga step 008-mac-wear-capture:
+  `smart_probe::usable_output` keeps the JSON when only bits 2-7
+  are set, and `wearctl capture` uses it. The scheduled collector
+  (013-arch-collector) must call it the same way.
 - Affected: max (Apple NVMe, macOS) and beast48 (all four SAS
   drives). Both print complete, valid JSON and exit 4.
 - Cause: smartctl's exit status is a bit mask. Bit 2 (value 4)
@@ -76,7 +77,7 @@ Status values: open, fix queued (saga step named), fixed.
 
 ## ISSUE-3: SAS (SCSI) drives have no parser or device kind
 
-- Status: open; not yet assigned to a saga step.
+- Status: fix queued as saga step 011-sas-drive-support.
 - Affected: beast48 /dev/sdb, /dev/sdc, /dev/sdd, /dev/sde.
 - Cause: beast48 added a SCSI/SAS bullet shape to
   docs/wear-status.md, but `wear-store` `DeviceKind` has only
@@ -90,8 +91,10 @@ Status values: open, fix queued (saga step named), fixed.
 
 ## ISSUE-4: macOS drives differ from the Linux assumptions
 
-- Status: open; relevant to the macOS sagas (4-5) and to any
-  step that runs smartctl on a Mac.
+- Status: partly fixed in 008-mac-wear-capture (Apple fixture,
+  config/fleet-mac.toml, wearctl capture on macOS, docs). Open:
+  spare-threshold handling in wear-forecast, and a scheduled Mac
+  collector (no saga step yet).
 - Affected: max (and any other Apple silicon Mac in the fleet).
 - Findings:
   - The device is `disk0`, not `/dev/nvme0`. `smartctl --scan`
@@ -107,9 +110,9 @@ Status values: open, fix queued (saga step named), fixed.
   - The internal SSD is not replaceable, and max writes about
     23 GB per power-on hour (12% wear after 142.5 TB). That makes
     it the fleet's priority for moving churn off the drive.
-- What to do: add an Apple NVMe fixture (`smartctl -x -j disk0`
-  from max) when the probe gains macOS coverage; show a
-  `role = "mac"` example in config/fleet.toml.
+- Done: Apple NVMe fixture (apple-nvme.json from max) and a
+  `role = "mac"` example in config/fleet-mac.toml, using
+  `/dev/disk0`.
 
 ## ISSUE-5: ATA error log unknown on several SATA drives
 

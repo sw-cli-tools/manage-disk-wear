@@ -1,0 +1,15 @@
+# Fleet layout for an Apple silicon Mac (schema in
+# components/wear-telemetry/crates/wear-store/src/config.rs).
+# Copy and edit per Mac. The internal SSD is disk0; smartctl from
+# Homebrew reads it without sudo. Add external drives (Thunderbolt
+# or USB enclosures) as further [[devices]] entries, with "-d sat"
+# style hints in extra_args where a bridge needs one.
+
+[host]
+name = "example-mac"
+role = "mac"                       # arch | mac | cloud
+
+# The internal (soldered or proprietary-module) Apple NVMe SSD.
+[[devices]]
+path = "/dev/disk0"
+kind = "nvme"

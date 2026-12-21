@@ -1,0 +1,8 @@
+number = 8
+slug = "mac-wear-capture"
+status = "in-progress"
+description = "Make wearctl capture wear status on macOS (and Linux) so the other Macs can b..."
+role = "production"
+context_files = []
+created_at = "2026-12-20T16:32:38"
+commits = []

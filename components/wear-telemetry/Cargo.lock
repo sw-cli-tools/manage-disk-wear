@@ -581,6 +581,9 @@ dependencies = [
  "chrono",
  "clap",
  "hostname",
+ "serde_json",
+ "smart-probe",
+ "wear-store",
 ]
 
 [[package]]

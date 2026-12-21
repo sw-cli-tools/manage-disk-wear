@@ -25,4 +25,5 @@ clap = { version = "4", features = ["derive"] }
 chrono = "0.4"
 fs2 = "0.4"
 hostname = "0.4"
+smart-probe = { path = "crates/smart-probe" }
 wear-store = { path = "crates/wear-store" }

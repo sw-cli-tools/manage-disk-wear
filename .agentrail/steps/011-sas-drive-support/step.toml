@@ -1,4 +1,4 @@
-number = 10
+number = 11
 slug = "sas-drive-support"
 status = "pending"
 description = "Add SAS (SCSI) drive support, test-first (docs/issues.md ISSUE-3). Add a 'scs..."

@@ -12,4 +12,4 @@ pub mod report;
 pub mod runner;
 
 pub use report::{AtaWear, DriveKind, DriveReport, NvmeWear, normalize};
-pub use runner::{ProbeError, run};
+pub use runner::{ProbeError, run, usable_output};

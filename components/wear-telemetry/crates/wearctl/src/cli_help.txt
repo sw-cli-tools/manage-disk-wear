@@ -4,6 +4,13 @@ NOTES:
   and config/thresholds.toml (wear alert thresholds and snapshot
   retention rules), both at the repository root.
 
+  wearctl capture probes every drive in the fleet file once and
+  prints a ready-to-paste docs/<host>/wear-status.md entry. On a
+  Mac: wearctl capture --config config/fleet-mac.toml (Homebrew
+  smartmontools, no sudo). smartctl exit 4 with complete JSON is
+  a capture, not a failure. Exit 0: all drives captured; 1: some
+  skipped (reasons on stderr); 2: configuration did not load.
+
   The snapshot, forecast, status, and prune subcommands are the
   interface for scheduled collection on a node; a systemd timer
   runs collection and treats a missing drive as a skip, never a

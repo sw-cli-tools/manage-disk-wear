@@ -1,6 +1,3 @@
-mod args;
-mod commands;
-
 fn main() {
-    std::process::exit(commands::run());
+    std::process::exit(wearctl::cli::run());
 }

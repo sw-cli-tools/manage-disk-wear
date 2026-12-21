@@ -1,4 +1,4 @@
-number = 12
+number = 13
 slug = "arch-collector"
 status = "pending"
 description = "Make scheduled collection real on an Arch Linux node for docs/plan.md Saga 1 ..."

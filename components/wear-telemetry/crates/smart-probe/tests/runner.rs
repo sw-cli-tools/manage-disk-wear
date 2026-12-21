@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use smart_probe::{ProbeError, run};
+use smart_probe::{ProbeError, run, usable_output};
 use wear_store::config::{DeviceConfig, DeviceKind};
 
 fn device(path: &str, extra: &[&str]) -> DeviceConfig {
@@ -66,4 +66,47 @@ fn missing_binary_is_a_spawn_error() {
     )
     .expect_err("missing binary");
     assert!(matches!(err, ProbeError::Spawn { .. }), "got {err}");
+}
+
+fn failed(exit: i32, stdout: &str) -> ProbeError {
+    ProbeError::Failed {
+        device: "disk0".to_owned(),
+        exit,
+        stdout: stdout.to_owned(),
+        stderr: String::new(),
+    }
+}
+
+#[test]
+fn exit_4_with_json_is_usable() {
+    // macOS refuses the NVMe error log; SAS drives fail ATA-only
+    // commands. Bit 2 alone still means complete JSON.
+    let err = failed(4, "{\"device\": {}}\n");
+    assert_eq!(usable_output(&err), Some("{\"device\": {}}\n"));
+}
+
+#[test]
+fn health_bits_with_json_are_usable() {
+    // Bits 3-7 report drive health; the data is what we want.
+    assert!(usable_output(&failed(4 | 8 | 64, "{}")).is_some());
+}
+
+#[test]
+fn parse_and_open_failures_are_not_usable() {
+    // Bit 0: command line did not parse; bit 1: device open failed.
+    assert_eq!(usable_output(&failed(1, "{}")), None);
+    assert_eq!(usable_output(&failed(2, "{}")), None);
+    assert_eq!(usable_output(&failed(2 | 4, "{}")), None);
+}
+
+#[test]
+fn empty_output_and_signals_are_not_usable() {
+    assert_eq!(usable_output(&failed(4, "  \n")), None);
+    assert_eq!(usable_output(&failed(-1, "{}")), None);
+    let spawn = run(
+        std::path::Path::new("/nonexistent/smartctl"),
+        &device("/dev/sda", &[]),
+    )
+    .expect_err("missing binary");
+    assert_eq!(usable_output(&spawn), None);
 }

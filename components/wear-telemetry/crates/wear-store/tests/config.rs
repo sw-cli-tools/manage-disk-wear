@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use wear_store::config::{ConfigError, HostRole, load_fleet, load_thresholds};
+use wear_store::config::{ConfigError, DeviceKind, HostRole, load_fleet, load_thresholds};
 
 /// Repository root: four levels up from this crate's manifest
 /// (crates/wear-store -> crates -> wear-telemetry -> components -> root).
@@ -24,6 +24,16 @@ fn example_fleet_loads() {
     assert_eq!(fleet.host.role, HostRole::Arch);
     assert!(!fleet.devices.is_empty(), "example fleet lists devices");
     assert!(fleet.devices.iter().all(|device| !device.path.is_empty()));
+}
+
+#[test]
+fn example_mac_fleet_loads() {
+    let fleet = load_fleet(&repo_root().join("config/fleet-mac.toml"))
+        .expect("example fleet-mac.toml loads");
+    assert_eq!(fleet.host.role, HostRole::Mac);
+    assert_eq!(fleet.devices.len(), 1, "internal SSD only");
+    assert_eq!(fleet.devices[0].path, "/dev/disk0");
+    assert_eq!(fleet.devices[0].kind, Some(DeviceKind::Nvme));
 }
 
 #[test]
