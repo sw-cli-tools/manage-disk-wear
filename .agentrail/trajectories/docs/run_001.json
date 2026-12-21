@@ -1,0 +1,11 @@
+{
+  "task_type": "docs",
+  "state": {
+    "number": 4,
+    "step": "beast48-wear-status"
+  },
+  "action": "Read AGENTS.md/plan.md; agentrail insert for unplanned work; lsblk; sudo smartctl -x -j via user-run capture script; jq field extraction; edit/write for docs and fixture; cargo fmt/clippy/test in component dir; sw-checklist and sw-markdown-checker at repo root; git add of explicit paths plus -A scoped to .agentrail/steps",
+  "result": "success",
+  "reward": 1,
+  "timestamp": "2026-12-20T16:22:07"
+}

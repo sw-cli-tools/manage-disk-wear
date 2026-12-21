@@ -1,9 +1,10 @@
 number = 4
 slug = "beast48-wear-status"
-status = "in-progress"
+status = "completed"
 description = "Extend docs/wear-status.md with a SCSI/SAS bullet shape (health, endurance us..."
 role = "production"
 context_files = []
 created_at = "2026-12-20T16:19:34"
+completed_at = "2026-12-20T16:22:07"
 task_type = "docs"
-commits = []
+commits = ["d253e4154f7769066ebd2c125ef80cfe45240cc0"]
