@@ -15,9 +15,15 @@ Live captures with smartmontools 7.5, taken 2026-12-20:
                                  no bridge hint). Reports no
                                  ata_smart_error_log, so parser
                                  tests pin error_log_count = None.
+- apple-nvme.json  disk0        APPLE SSD AP1024R internal SSD
+                                 from `max` (macOS 26.5, Homebrew
+                                 smartctl, no sudo). smartctl
+                                 exits 4 (macOS refuses the Error
+                                 Information Log); JSON complete.
 
 To refresh after recapturing:
 
     sudo smartctl -x -j /dev/nvme0n1 > nvme.json
     sudo smartctl -x -j /dev/sdc -d sat > usb-bridge.json
     sudo smartctl -x -j /dev/sda > sata-ssd.json
+    smartctl -x -j disk0 > apple-nvme.json   # macOS

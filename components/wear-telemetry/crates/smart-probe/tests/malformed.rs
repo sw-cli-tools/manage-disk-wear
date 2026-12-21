@@ -94,7 +94,7 @@ fn huge_and_negative_numbers_stay_typed() {
     assert_eq!(wear.percentage_used, Some(-1e9), "kept as-is, not clamped");
     assert_eq!(
         wear.data_units_written_tb,
-        Some(u64::MAX as f64 * 0.000_256),
+        Some(u64::MAX as f64 * 512_000.0 / 1e12),
         "u64 ceiling converts"
     );
 }

@@ -36,9 +36,10 @@ fn nvme_fixture() {
     assert_eq!(wear.available_spare_pct, Some(100.0));
     assert_eq!(wear.available_spare_threshold_pct, Some(1.0));
     assert_eq!(wear.media_errors, Some(0));
-    // 826239 data units x 0.000256 TB/unit (live capture).
+    // 826239 data units x 512,000 bytes (NVMe unit: 1000 x 512
+    // bytes) = 0.423034368 TB (live capture).
     let tb = wear.data_units_written_tb.expect("TB computed");
-    assert!((tb - 211.517184).abs() < 1e-6, "TB was {tb}");
+    assert!((tb - 0.423_034_368).abs() < 1e-9, "TB was {tb}");
     assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
     assert!(report.ata.is_none());
 }
@@ -136,4 +137,25 @@ fn missing_fields_are_named_not_guessed() {
         );
     }
     assert_eq!(report.serial, None);
+}
+
+#[test]
+fn apple_nvme_fixture() {
+    // Internal Apple SSD on macOS (max, smartctl 7.5, disk0).
+    // smartctl exits 4 for it (Error Information Log refused) but
+    // the health log is complete.
+    let report = parse("apple-nvme.json", Some(DeviceKind::Nvme));
+    assert_eq!(report.kind, DriveKind::Nvme);
+    assert_eq!(report.model.as_deref(), Some("APPLE SSD AP1024R"));
+    assert_eq!(report.serial.as_deref(), Some("0ba01883a1a88233"));
+    assert_eq!(report.temperature_c, Some(32.0));
+    let wear = report.nvme.expect("nvme wear parsed");
+    assert_eq!(wear.percentage_used, Some(12.0));
+    assert_eq!(wear.available_spare_pct, Some(100.0));
+    assert_eq!(wear.available_spare_threshold_pct, Some(99.0));
+    assert_eq!(wear.media_errors, Some(0));
+    // 278302746 units x 512,000 bytes; smartctl prints "[142 TB]".
+    let tb = wear.data_units_written_tb.expect("TB computed");
+    assert!((tb - 142.491_005_952).abs() < 1e-6, "TB was {tb}");
+    assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
 }

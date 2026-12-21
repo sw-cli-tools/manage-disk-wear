@@ -1,6 +1,6 @@
 number = 7
 slug = "nvme-data-unit-fix"
-status = "pending"
+status = "in-progress"
 description = "Fix the NVMe data_units_written conversion, test-first. smart-probe (crates/s..."
 role = "production"
 context_files = []

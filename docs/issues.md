@@ -14,8 +14,10 @@ Status values: open, fix queued (saga step named), fixed.
 
 ## ISSUE-1: NVMe "TB written" is 500x too high
 
-- Status: open; code and formula fix queued as saga step
-  007-nvme-data-unit-fix (must land before wear-forecast).
+- Status: code and formula fixed in saga step 007-nvme-data-unit-fix
+  (smart-probe constant, docs/wear-status.md formula, tests pinned
+  to the true large12 and max values). Host entries for large12
+  and beast48 still need corrected entries (checklist below).
 - Affected: `components/wear-telemetry/crates/smart-probe/src/nvme.rs`
   and `report.rs` (doc comments and the conversion constant),
   `docs/wear-status.md` (formula "x 0.000256 = TB"),
@@ -47,8 +49,8 @@ Status values: open, fix queued (saga step named), fixed.
   - [ ] beast48: recapture `smartctl -x -j /dev/nvme0n1`, record the
     raw unit count, and add a corrected entry with the same note.
   - [x] max: recorded with the correct unit; nothing to do.
-- Until step 007 lands, compute TB by hand with the correct
-  formula, not with smart-probe.
+- smart-probe now computes TB correctly; hand captures use the
+  formula in docs/wear-status.md.
 
 ## ISSUE-2: smartctl exit 4 is normal on some drives
 

@@ -4,9 +4,10 @@ use serde_json::Value;
 
 use crate::report::{DriveKind, DriveReport, NvmeWear};
 
-/// One data unit of `data_units_written` is 500,000 sectors of
-/// 512 bytes: 256,000,000 bytes = 0.000256 TB per unit.
-const TB_PER_DATA_UNIT: f64 = 0.000_256;
+/// One NVMe data unit of `data_units_written` is 1000 sectors of
+/// 512 bytes: 512,000 bytes = 0.000000512 TB per unit (smartctl
+/// prints the same conversion in brackets).
+const TB_PER_DATA_UNIT: f64 = 512_000.0 / 1e12;
 
 /// Fill the NVMe half of `report`; each tracked field the log
 /// omits is named in `unsupported` and left `None`.

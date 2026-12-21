@@ -41,8 +41,11 @@ by hand and appended; once the collector runs it owns the entries.
 
 The JSON fields behind each number: NVMe, from
 `nvme_smart_health_information_log`: `percentage_used` (wear %),
-`available_spare` (spare %), `data_units_written` (raw units;
-x 0.000256 = TB), `media_errors`. ATA: attribute ids 5
+`available_spare` (spare %), `data_units_written` (raw units of
+1000 x 512 bytes: TB = units x 512,000 / 10^12, the same value
+smartctl prints in brackets; an earlier constant of
+0.000256 overstated it 500x, see docs/issues.md ISSUE-1),
+`media_errors`. ATA: attribute ids 5
 (reallocated), 197 (pending), 198 (offline uncorrectable) from
 `ata_smart_attributes.table` raw values, `ata_smart_error_log.count`,
 `smart_status.passed` (health), `temperature.current`. SCSI/SAS:

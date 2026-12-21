@@ -29,7 +29,7 @@ pub struct NvmeWear {
     /// `media_errors`: unrecovered read/write errors.
     pub media_errors: Option<u64>,
     /// `data_units_written` converted to terabytes (one unit is
-    /// 500,000 x 512 bytes = 256 MB).
+    /// 1000 x 512 bytes = 512,000 bytes).
     pub data_units_written_tb: Option<f64>,
 }
 
