@@ -237,3 +237,16 @@ Linux. Carried into Saga 7:
   (SYS-3), and space by category (SYS-4).
 - `wearctl snapshot` (Saga 1) must exist before `fleetctl system`
   has stored wear to show; until then the drive list is empty.
+
+Build cleanup was pulled ahead of the web UI (saga step 021)
+after the first scan of max showed 372 GiB of build output on a
+94%-full soldered SSD: `fleetctl clean <checkout> --level
+incremental|keep-binaries|profile|target` (CLN-1..4, crate
+`build-clean` in `components/fleet-node`), a dry run unless
+`--confirm <checkout name>` is given, and `fleetctl projects
+--sort build` with a totals line. Cargo has two profile layouts
+(older: `deps/` and `.fingerprint/`; newer: everything under
+`build/<package>/<hash>/`, plus two more lock files); the scanner
+and the cleaner handle both, pinned by tests that run real
+`cargo`. Saga 7 keeps the cleanup UI (dry-run list and confirm in
+the browser) and bulk cleanup (CLN-5).

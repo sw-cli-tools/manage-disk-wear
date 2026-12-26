@@ -65,7 +65,11 @@ fn human_bytes_uses_binary_units() {
 fn human_table_has_a_heading_and_one_line_per_placement() {
     let text = render(&report(), Format::Human, table);
     let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines.len(), 3, "{text}");
+    assert_eq!(lines.len(), 4, "{text}");
+    assert_eq!(
+        lines[3],
+        "2 checkouts (1 with uncommitted changes): 3.0 GiB on disk = 1.5 GiB build output + 0 B git + 1.0 KiB source"
+    );
     assert!(lines[0].starts_with("PROJECT"), "{text}");
     for want in [
         "github.com/o/full",
@@ -93,14 +97,16 @@ fn unknown_values_say_unknown() {
 }
 
 #[test]
-fn empty_report_is_just_the_heading() {
+fn empty_report_is_the_heading_and_zero_totals() {
     let empty = NodeReport {
         node: "n".to_string(),
         generated_at: None,
         problems: vec![],
         placements: vec![],
     };
-    assert_eq!(render(&empty, Format::Human, table).lines().count(), 1);
+    let text = render(&empty, Format::Human, table);
+    assert_eq!(text.lines().count(), 2);
+    assert!(text.ends_with("0 checkouts (0 with uncommitted changes): 0 B on disk = 0 B build output + 0 B git + 0 B source\n"));
 }
 
 #[test]

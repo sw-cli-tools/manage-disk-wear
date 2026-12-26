@@ -58,6 +58,7 @@ fn config(root: &Path) -> NodeConfig {
         },
         wear: None,
         serve: Default::default(),
+        clean: Default::default(),
     }
 }
 
@@ -245,4 +246,27 @@ fn placement_carries_saga_status_and_reports_a_bad_record() {
     let saga = placements[1].saga.as_ref().expect("saga read");
     assert_eq!((saga.name.as_str(), saga.current_step), ("s", 2));
     assert!(placements[1].errors.is_empty());
+}
+
+#[test]
+fn newer_cargo_layout_profiles_are_found() {
+    // Newer Cargo has no deps/ or .fingerprint/ in the profile
+    // directory: state lives under build/<package>/<hash>/.
+    let root = tmp("newlayout");
+    let path = repo(&root, "proj");
+    let target = path.join("target");
+    write(&target.join("CACHEDIR.TAG"), 10);
+    write(&target.join("debug/.cargo-lock"), 0);
+    write(&target.join("debug/build/proj/5a5f/out/proj"), 300_000);
+    write(
+        &target.join("release/build/proj/77aa/fingerprint/bin-proj"),
+        1_000,
+    );
+    write(&target.join("doc/proj/index.html"), 1_000);
+    let (_, dirs) = measure(&path).expect("measured");
+    let names: Vec<_> = dirs
+        .iter()
+        .map(|d| d.path.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(names, ["target/debug", "target/release"]);
 }

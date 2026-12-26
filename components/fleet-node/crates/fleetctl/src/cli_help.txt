@@ -14,6 +14,25 @@ NOTES:
   the human format, in the report for toml and json); 2: the
   configuration did not load.
 
+  fleetctl projects --sort build puts the largest build output
+  first; the last line of the human table totals the node.
+
+  fleetctl clean <checkout> --level <level> removes rebuildable
+  Cargo build output from one checkout. Without --confirm it is a
+  dry run: it lists each path with the bytes it would free and
+  deletes nothing. To delete, repeat the command with --confirm
+  <the checkout's directory name>. Levels, smallest loss first:
+  incremental (only incremental/); keep-binaries (everything in
+  each profile except the executables and libraries at its top:
+  they keep working, the next build starts from zero); profile
+  (target/debug and friends, whole); target (the whole target
+  directory). Only checkouts under the configured scan roots can
+  be cleaned, symlinks are never followed, nothing is removed
+  while a build holds Cargo's lock, and every removed path is
+  appended to [clean] audit_log. Exit 0: plan printed or all of
+  it removed; 1: a build is running or a path failed; 2:
+  configuration, checkout, or --confirm refused.
+
   fleetctl system prints this node as a machine: OS, CPUs, memory,
   uptime; every mounted file system with size, used, and free (from
   df -kP); and the latest stored wear reading of each drive, read

@@ -1,8 +1,8 @@
 # Fleet console -- features
 
 Status: Saga 6 is built (`fleetctl projects`, `fleetctl system`,
-`fleetctl serve`; Linux only so far); everything else here is
-design. `docs/plan.md` says what is done and what is next. This document
+`fleetctl serve`) and so is build cleanup as a command
+(`fleetctl clean`, CLN-1..4); everything else here is design. `docs/plan.md` says what is done and what is next. This document
 describes the web front-end for managing projects across the Mac
 and Arch Linux systems, the node manager that backs it, and the
 features considered for later. `docs/plan.md` stays the normative
@@ -277,8 +277,15 @@ Why level (b) is safe: Cargo places a profile's final executables
 at the top of `target/<profile>/` as links to (or copies of) the
 files under `deps/`, so removing `deps/` leaves the executable's
 data in place. The cost is a full rebuild of that profile next
-time. The step that implements `CLN-2` must pin this with a test
-on a real small crate on both Linux and macOS before it ships.
+time. This is pinned by a test that builds a real small crate,
+cleans it at level (b), and runs the surviving executable; it has
+passed on Linux and must be run on macOS (`cargo test` in
+`components/fleet-node`) before level (b) is used on a Mac.
+
+Newer Cargo lays a profile out differently: there is no `deps/`
+or `.fingerprint/`; intermediates live under
+`build/<package>/<hash>/`. Level (b) removes `build/` as well, so
+it covers both layouts.
 
 ## 5. Design rationale
 

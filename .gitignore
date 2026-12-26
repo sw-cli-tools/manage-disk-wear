@@ -3,3 +3,6 @@
 
 # Runtime state: collected telemetry from real machines never gets committed
 /snapshots/
+
+# fleetctl runtime state (the clean audit log)
+/state/

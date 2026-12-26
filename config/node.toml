@@ -29,3 +29,9 @@ snapshots = "snapshots"
 bind = "127.0.0.1:7600"
 # token_file = "/etc/fleetctl/token"
 refresh_secs = 300                 # seconds between background scans
+
+# Where `fleetctl clean` appends one entry per path it deletes
+# (relative paths are relative to where fleetctl runs; state/ is
+# gitignored).
+[clean]
+audit_log = "state/clean-audit.toml"

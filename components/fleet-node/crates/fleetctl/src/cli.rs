@@ -55,6 +55,27 @@ pub enum Command {
         /// git binary (looked up on PATH by default).
         #[arg(long, default_value = "git")]
         git: PathBuf,
+        /// Row order of the human table and the reports.
+        #[arg(long, value_enum, default_value_t = Sort::Path)]
+        sort: Sort,
+    },
+    /// Remove rebuildable build output from one checkout (dry run
+    /// unless --confirm names it).
+    Clean {
+        /// The checkout to clean; must be under the scan roots.
+        checkout: PathBuf,
+        /// How much to remove.
+        #[arg(long, value_enum)]
+        level: CleanLevel,
+        /// Delete for real: the checkout's directory name.
+        #[arg(long, value_name = "NAME")]
+        confirm: Option<String>,
+        /// Node configuration for this host.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = Format::Human)]
+        format: Format,
     },
     /// Print this node's host header, file systems, and drive wear.
     System {
@@ -93,6 +114,31 @@ pub enum Format {
     Json,
 }
 
+/// Row orders of `fleetctl projects`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Sort {
+    /// By checkout path.
+    Path,
+    /// Largest build output first.
+    Build,
+    /// Largest total size first.
+    Total,
+}
+
+/// Cleanup levels of `fleetctl clean`, smallest loss first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum CleanLevel {
+    /// Only incremental/ in each profile.
+    Incremental,
+    /// Everything but the executables and libraries at the top of
+    /// each profile; the next build starts from zero.
+    KeepBinaries,
+    /// Each profile directory whole (target/debug, ...).
+    Profile,
+    /// Each Cargo target directory whole.
+    Target,
+}
+
 /// Parse arguments and run. Returns the process exit code.
 pub fn run() -> i32 {
     match Cli::parse().command {
@@ -100,7 +146,23 @@ pub fn run() -> i32 {
             config,
             format,
             git,
-        }) => crate::projects::run(&config, format, &git),
+            sort,
+        }) => crate::projects::run(&config, format, &git, sort),
+        Some(Command::Clean {
+            checkout,
+            level,
+            confirm,
+            config,
+            format,
+        }) => {
+            let level = match level {
+                CleanLevel::Incremental => build_clean::Level::Incremental,
+                CleanLevel::KeepBinaries => build_clean::Level::KeepBinaries,
+                CleanLevel::Profile => build_clean::Level::Profile,
+                CleanLevel::Target => build_clean::Level::Target,
+            };
+            crate::clean::run(&config, &checkout, level, confirm.as_deref(), format)
+        }
         Some(Command::System { config, format, df }) => crate::system::run(&config, format, &df),
         Some(Command::Serve { config, git, df }) => {
             node_api::run(&config, node_api::state::Tools { git, df })

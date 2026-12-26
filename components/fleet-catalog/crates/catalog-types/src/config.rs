@@ -19,6 +19,25 @@ pub struct NodeConfig {
     /// How `fleetctl serve` listens; defaults to loopback.
     #[serde(default)]
     pub serve: ServeSection,
+    /// Where `fleetctl clean` logs what it deletes.
+    #[serde(default)]
+    pub clean: CleanSection,
+}
+
+/// Settings of `fleetctl clean`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct CleanSection {
+    /// The TOML log every deletion is appended to.
+    pub audit_log: PathBuf,
+}
+
+impl Default for CleanSection {
+    fn default() -> Self {
+        Self {
+            audit_log: PathBuf::from("state/clean-audit.toml"),
+        }
+    }
 }
 
 /// How the node manager (`fleetctl serve`) listens.

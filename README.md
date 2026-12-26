@@ -11,6 +11,7 @@ part, the per-node `fleetctl`, works on Linux:
 target/release/fleetctl projects --config config/node.toml   # checkouts, sagas, sizes
 target/release/fleetctl system --config config/node.toml     # file systems, drive wear
 target/release/fleetctl serve --config config/node.toml      # read-only JSON API
+target/release/fleetctl clean <checkout> --level keep-binaries --config config/node.toml   # dry run
 ```
 
 Edit `config/node.toml` first: the node's name and the

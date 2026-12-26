@@ -66,6 +66,7 @@ fn config(wear: Option<PathBuf>) -> NodeConfig {
         },
         wear: wear.map(|snapshots| WearSection { snapshots }),
         serve: Default::default(),
+        clean: Default::default(),
     }
 }
 

@@ -8,6 +8,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+build-clean.workspace = true
 catalog-types.workspace = true
 clap.workspace = true
 node-api.workspace = true
@@ -16,6 +17,9 @@ project-scan.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
+
+[dev-dependencies]
+build-clean.workspace = true
 
 [build-dependencies]
 chrono.workspace = true

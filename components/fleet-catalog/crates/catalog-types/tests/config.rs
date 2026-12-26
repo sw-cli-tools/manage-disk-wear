@@ -38,6 +38,10 @@ fn defaults_apply_when_omitted() {
     assert_eq!(config.serve.bind, "127.0.0.1:7600");
     assert_eq!(config.serve.refresh_secs, 300);
     assert!(config.serve.token_file.is_none());
+    assert_eq!(
+        config.clean.audit_log,
+        PathBuf::from("state/clean-audit.toml")
+    );
 }
 
 #[test]

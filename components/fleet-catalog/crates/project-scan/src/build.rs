@@ -2,7 +2,10 @@
 //! directory Cargo has marked (`CACHEDIR.TAG` or
 //! `.rustc_info.json`), whatever it is called and wherever it
 //! sits in the checkout; a profile directory is one holding
-//! Cargo's `deps` or `.fingerprint`.
+//! Cargo's per-profile state. Two layouts exist: older Cargo
+//! keeps `deps/` and `.fingerprint/` in the profile directory,
+//! newer Cargo keeps everything under `build/<package>/<hash>/`.
+//! Both write a `.cargo-lock` file there.
 
 use std::path::{Path, PathBuf};
 
@@ -51,7 +54,10 @@ pub fn profiles(target: &Path) -> Vec<Profile> {
 
 /// Whether `dir` holds Cargo's per-profile build state.
 fn is_profile(dir: &Path) -> bool {
-    dir.join("deps").is_dir() || dir.join(".fingerprint").is_dir()
+    dir.join(".cargo-lock").is_file()
+        || ["deps", ".fingerprint", "build"]
+            .iter()
+            .any(|name| dir.join(name).is_dir())
 }
 
 /// Real subdirectories of `dir` (symlinks excluded) with names.
