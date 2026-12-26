@@ -1,8 +1,9 @@
 number = 25
 slug = "fleet-console-terminal"
-status = "pending"
+status = "completed"
 description = "Saga 7 step 4. Hub: /api/terminal (WebSocket proxy to the chosen node's /v1/t..."
 role = "production"
 context_files = []
 created_at = "2026-12-26T22:36:48"
-commits = []
+completed_at = "2026-12-26T22:50:53"
+commits = ["f931bd3fc7300b90882aed0ce3ce81a54c22ca36"]
