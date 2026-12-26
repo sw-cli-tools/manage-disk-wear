@@ -2,9 +2,9 @@
 
 Status: Saga 6 is built (`fleetctl projects`, `fleetctl system`,
 `fleetctl serve`), so is build cleanup as a command
-(`fleetctl clean`, CLN-1..4), and so are the hub and the first
-two web views (Projects and Systems; read-only, no terminal
-yet); everything else here is design. `docs/plan.md` says what is done and what is next. This document
+(`fleetctl clean`, CLN-1..4), and so are the hub and three web
+views: Projects, Systems, and Terminal (PTY-1..4, PTY-6, over
+tmux); everything else here is design. `docs/plan.md` says what is done and what is next. This document
 describes the web front-end for managing projects across the Mac
 and Arch Linux systems, the node manager that backs it, and the
 features considered for later. `docs/plan.md` stays the normative

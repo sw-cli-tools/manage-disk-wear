@@ -21,6 +21,13 @@ shape). Run `fleetctl serve` there and open its address. Nodes
 listen on loopback unless `[serve] token_file` is set; with a
 token set, the page asks for it once per browser tab.
 
+Terminals are off until a node's `config/node.toml` has
+`[terminal] enabled = true`. Then the Terminal view (and the
+Terminal link on each Projects row) opens a tmux session on that
+node; the session keeps running when the tab closes. A terminal
+is a shell as the user running `fleetctl serve`, and traffic is
+not encrypted, so use it on a private LAN only.
+
 
 Edit `config/node.toml` first: the node's name and the
 directories that hold its project checkouts.

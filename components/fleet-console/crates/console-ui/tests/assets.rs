@@ -3,26 +3,63 @@
 
 use console_ui::asset;
 
+/// The files written for this project (not the vendored ones).
+const OWN: [&str; 7] = [
+    "/",
+    "/assets/app.css",
+    "/assets/app.js",
+    "/assets/util.js",
+    "/assets/projects.js",
+    "/assets/systems.js",
+    "/assets/terminal.js",
+];
+
+/// Every `/assets/...` path a file names.
+fn referenced(text: &str) -> Vec<&str> {
+    text.match_indices("/assets/")
+        .map(|(at, _)| {
+            let rest = &text[at..];
+            let end = rest.find(['"', '\'', ')', ' ', '`']).unwrap_or(rest.len());
+            &rest[..end]
+        })
+        .collect()
+}
+
 #[test]
-fn index_and_every_file_it_references_are_served() {
+fn every_file_the_ui_references_is_served() {
     let (content_type, index) = asset("/").expect("index");
     assert!(content_type.starts_with("text/html"));
-    for path in ["/assets/app.css", "/assets/app.js"] {
-        assert!(index.contains(path), "{path} referenced by the page");
-        assert!(asset(path).is_some(), "{path} served");
-    }
-    let (content_type, app) = asset("/assets/app.js").expect("app.js");
-    assert!(content_type.starts_with("text/javascript"));
-    for module in [
-        "/assets/util.js",
-        "/assets/projects.js",
-        "/assets/systems.js",
+    let named = referenced(index);
+    for path in [
+        "/assets/app.css",
+        "/assets/app.js",
+        "/assets/xterm.js",
+        "/assets/addon-fit.js",
+        "/assets/xterm.css",
     ] {
-        assert!(
-            app.contains(module) || asset("/assets/projects.js").expect("js").1.contains(module)
-        );
-        assert!(asset(module).is_some(), "{module} served");
+        assert!(named.contains(&path), "{path} referenced by the page");
     }
+    for own in OWN {
+        let (_, text) = asset(own).expect("served");
+        for path in referenced(text) {
+            assert!(
+                asset(path).is_some(),
+                "{own} names {path}, which is not served"
+            );
+        }
+    }
+    assert!(
+        asset("/assets/app.js")
+            .expect("js")
+            .0
+            .starts_with("text/javascript")
+    );
+    assert!(
+        asset("/assets/xterm.css")
+            .expect("css")
+            .0
+            .starts_with("text/css")
+    );
 }
 
 #[test]
@@ -32,6 +69,8 @@ fn unknown_paths_are_not_served() {
         "/index.html",
         "/assets/",
         "/assets/../Cargo.toml",
+        "/assets/vendor/xterm.js",
+        "/assets/LICENSE-xterm",
         "/etc/passwd",
     ] {
         assert!(asset(path).is_none(), "{path:?}");
@@ -40,14 +79,7 @@ fn unknown_paths_are_not_served() {
 
 #[test]
 fn the_page_loads_nothing_from_other_hosts_and_has_no_inline_script() {
-    for path in [
-        "/",
-        "/assets/app.css",
-        "/assets/app.js",
-        "/assets/util.js",
-        "/assets/projects.js",
-        "/assets/systems.js",
-    ] {
+    for path in OWN {
         let (_, text) = asset(path).expect("served");
         assert!(
             !text.contains("http://") && !text.contains("https://"),
@@ -57,13 +89,33 @@ fn the_page_loads_nothing_from_other_hosts_and_has_no_inline_script() {
             !text.contains("innerHTML"),
             "{path} must not build HTML from data"
         );
-        // The content security policy refuses style attributes.
         assert!(
-            !text.contains("style=") && !text.contains("style: `"),
-            "{path} sets a style attribute"
+            !text.contains("eval("),
+            "{path} must not evaluate text as code"
         );
     }
     let (_, index) = asset("/").expect("index");
-    assert_eq!(index.matches("<script").count(), 1);
+    assert_eq!(index.matches("<script").count(), 3);
+    assert_eq!(
+        index.matches("<script src=\"/assets/").count(),
+        2,
+        "vendored scripts are files"
+    );
     assert!(index.contains("<script type=\"module\" src=\"/assets/app.js\"></script>"));
+    assert!(!index.contains(" onclick=") && !index.contains("javascript:"));
+}
+
+#[test]
+fn the_vendored_terminal_emulator_is_the_recorded_version() {
+    let readme = include_str!("../assets/vendor/README.md");
+    assert!(readme.contains("6.0.0") && readme.contains("0.11.0") && readme.contains("MIT"));
+    assert!(
+        include_str!("../assets/vendor/LICENSE-xterm").contains("Permission is hereby granted")
+    );
+    let (_, xterm) = asset("/assets/xterm.js").expect("xterm");
+    assert!(xterm.len() > 100_000 && xterm.contains("Terminal"));
+    assert!(
+        !xterm.contains("sourceMappingURL"),
+        "source maps are not vendored"
+    );
 }

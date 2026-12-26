@@ -27,7 +27,7 @@ node-api = { path = "crates/node-api" }
 axum = { version = "0.8", features = ["ws"] }
 portable-pty = "0.9"
 pty-serve = { path = "crates/pty-serve" }
-tokio-tungstenite = "0.28"
+tokio-tungstenite = "0.29"
 futures-util = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "time", "macros", "io-util", "sync"] }
 tower = { version = "0.5", features = ["util"] }

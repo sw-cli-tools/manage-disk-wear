@@ -1,7 +1,8 @@
 //! The fleet console web UI (`docs/features.md` PRJ-1..4,
-//! SYS-1..3). Plain HTML, CSS, and JavaScript under `assets/`,
+//! SYS-1..3, PTY-6). Plain HTML, CSS, and JavaScript under `assets/`,
 //! compiled into the binary: no bundler, no `node_modules`, no
-//! network needed to serve it. The UI only reads `/api/fleet`.
+//! network needed to serve it. The one third-party part is the
+//! terminal emulator xterm.js, vendored under `assets/vendor/`.
 //!
 //! Modules: `assets` (the embedded files by request path).
 

@@ -62,3 +62,23 @@ export function writeState(view, params) {
   const query = params.toString();
   history.replaceState(null, "", `#/${view}${query ? `?${query}` : ""}`);
 }
+
+const TOKEN_KEY = "fleet-console-token";
+
+/** The hub token typed in this tab, or "" when none is needed. */
+export function token() {
+  return sessionStorage.getItem(TOKEN_KEY) ?? "";
+}
+
+/** GET a hub API path as JSON. Resolves to { ok, status, data }. */
+export async function api(path) {
+  const held = token();
+  const response = await fetch(path, { headers: held ? { Authorization: `Bearer ${held}` } : {} });
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+  return { ok: response.ok, status: response.status, data };
+}

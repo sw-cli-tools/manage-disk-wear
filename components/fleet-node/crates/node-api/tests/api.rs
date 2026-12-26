@@ -296,14 +296,18 @@ async fn serves_over_a_real_loopback_socket_after_a_background_scan() {
 
 #[tokio::test]
 async fn hub_mode_adds_the_fleet_api_behind_the_token_and_the_ui_without_it() {
-    let nodes = [catalog_types::HubNode {
+    let nodes = vec![catalog_types::HubNode {
         name: "testnode".to_string(),
         url: "http://127.0.0.1:9".to_string(),
         token_file: None,
     }];
-    let hub = |token| {
-        let fleet = hub_store::Fleet::new("testnode", &nodes, vec![]);
-        router_with_hub(state(token), Some(fleet))
+    let hub = |token: Option<&'static str>| {
+        let hub = hub_api::Hub {
+            fleet: hub_store::Fleet::new("testnode", &nodes, vec![]),
+            nodes: nodes.clone().into(),
+            token_ok: Arc::new(move |given| token.is_none_or(|t| t == given)),
+        };
+        router_with_hub(state(token), Some(hub))
     };
     let ask = |router: axum::Router, path: &'static str, auth: Option<String>| async move {
         let mut request = Request::builder().uri(path);

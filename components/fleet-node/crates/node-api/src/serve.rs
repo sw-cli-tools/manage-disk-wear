@@ -93,14 +93,24 @@ pub async fn serve_on(
     tools: Tools,
     state: AppState,
 ) -> Result<(), String> {
-    let fleet = config.hub.enabled.then(|| {
+    let hub = config.hub.enabled.then(|| {
         let (fleet, problems) = hub_store::poll::open(&config.node.name, &config.hub);
         problems.iter().for_each(|p| eprintln!("fleetctl: {p}"));
-        fleet
+        let token = state.token.clone();
+        hub_api::Hub {
+            fleet,
+            nodes: config.hub.nodes.clone().into(),
+            token_ok: Arc::new(move |given| {
+                let header = format!("Bearer {given}");
+                token
+                    .as_deref()
+                    .is_none_or(|token| crate::auth::token_matches(Some(&header), token))
+            }),
+        }
     });
-    let poller = fleet
+    let poller = hub
         .clone()
-        .map(|fleet| tokio::spawn(hub_store::poll::poll(config.hub.clone(), fleet)));
+        .map(|hub| tokio::spawn(hub_store::poll::poll(config.hub.clone(), hub.fleet)));
     let refresher = tokio::spawn(refresh(config, tools, state.clone()));
     let stop = async {
         // If the signal cannot be installed, keep serving.
@@ -108,7 +118,7 @@ pub async fn serve_on(
             std::future::pending::<()>().await;
         }
     };
-    let served = axum::serve(listener, crate::routes::router_with_hub(state, fleet))
+    let served = axum::serve(listener, crate::routes::router_with_hub(state, hub))
         .with_graceful_shutdown(stop)
         .await;
     refresher.abort();

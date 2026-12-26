@@ -16,6 +16,12 @@ const COLUMNS = [
   { key: "path", label: "Path", get: (r) => r.path, cell: (r) => el("td", { class: "path" }, r.path) },
 ];
 
+/** The cell that opens a terminal in a checkout on its node. */
+function terminalCell(r) {
+  const target = new URLSearchParams({ node: r.node, path: r.path });
+  return el("td", {}, r.online ? el("a", { href: `#/terminal?${target}` }, "Terminal") : el("span", { class: "muted" }, "offline"));
+}
+
 /** One table row per placement, with the text each column shows. */
 export function rows(fleet) {
   const out = [];
@@ -96,6 +102,7 @@ export function render(root, fleet) {
     const shown = sort(filter(all, state), state);
     const sortKey = state.get("sort") ?? "project";
     head.replaceChildren(
+      el("th", { scope: "col" }, el("span", { class: "muted" }, "Open")),
       ...COLUMNS.map((c) => {
         const active = c.key === sortKey;
         const direction = state.get("dir") === "desc" ? "descending" : "ascending";
@@ -110,10 +117,10 @@ export function render(root, fleet) {
       }),
     );
     body.replaceChildren(
-      ...shown.map((r) => el("tr", {}, COLUMNS.map((c) => c.cell(r)))),
+      ...shown.map((r) => el("tr", {}, terminalCell(r), COLUMNS.map((c) => c.cell(r)))),
     );
     if (!shown.length) {
-      body.append(el("tr", {}, el("td", { colspan: COLUMNS.length, class: "empty" }, all.length ? "No checkout matches these filters." : "No checkouts reported yet.")));
+      body.append(el("tr", {}, el("td", { colspan: COLUMNS.length + 1, class: "empty" }, all.length ? "No checkout matches these filters." : "No checkouts reported yet.")));
     }
     const sum = (key) => shown.reduce((n, r) => n + (r[key] ?? 0), 0);
     const dirty = shown.filter((r) => r.dirty).length;

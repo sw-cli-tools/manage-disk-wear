@@ -1,11 +1,12 @@
 // Fleet console entry point: fetch /api/fleet from this hub, pick
-// the view from the URL hash, and redraw on refresh. Read-only.
+// the view from the URL hash, and redraw on refresh.
 
 import { render as renderProjects } from "/assets/projects.js";
 import { render as renderSystems } from "/assets/systems.js";
+import { render as renderTerminal, leave as leaveTerminal } from "/assets/terminal.js";
 import { ago } from "/assets/util.js";
 
-const VIEWS = { projects: renderProjects, systems: renderSystems };
+const VIEWS = { projects: renderProjects, systems: renderSystems, terminal: renderTerminal };
 const REFRESH_MS = 30_000;
 const TOKEN_KEY = "fleet-console-token";
 
@@ -26,6 +27,10 @@ function draw() {
   for (const link of document.querySelectorAll("nav a")) {
     link.dataset.view === name ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
   }
+  // The terminal keeps its connection across refreshes; leaving
+  // the view closes it (the tmux session keeps running).
+  if (name !== "terminal") leaveTerminal();
+  document.body.classList.toggle("fills", name === "terminal");
   if (fleet) VIEWS[name](view, fleet);
 }
 

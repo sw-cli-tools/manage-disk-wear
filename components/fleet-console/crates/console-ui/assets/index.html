@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fleet console</title>
+<link rel="stylesheet" href="/assets/xterm.css">
 <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
@@ -12,6 +13,7 @@
   <nav aria-label="Views">
     <a href="#/projects" data-view="projects">Projects</a>
     <a href="#/systems" data-view="systems">Systems</a>
+    <a href="#/terminal" data-view="terminal">Terminal</a>
   </nav>
   <span class="spacer"></span>
   <span id="status" class="status" role="status"></span>
@@ -31,6 +33,8 @@
   </form>
 </dialog>
 
+<script src="/assets/xterm.js"></script>
+<script src="/assets/addon-fit.js"></script>
 <script type="module" src="/assets/app.js"></script>
 </body>
 </html>

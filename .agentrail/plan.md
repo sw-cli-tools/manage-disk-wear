@@ -273,7 +273,45 @@ hub restart. The hub rewrites a node's cache file at most once
 per `cache_write_secs` (default 15 minutes).
 
 Checked in a real browser against three local node managers.
-Not yet done in Saga 7: the terminal (PTY-1..6, the main piece),
-the declared agent and model per checkout (CAT-2, CAT-3), the
-cleanup UI, and TLS (hub-to-node and browser-to-hub traffic is
-plain HTTP with a bearer token: private LAN only).
+
+### Saga 7 terminals (steps 024, 025)
+
+A node manager with `[terminal] enabled = true` serves
+`/v1/terminal` (a WebSocket carrying a PTY) and `/v1/sessions`.
+The PTY runs `tmux new-session -A -s <name> -c <checkout>`, so a
+session outlives the browser tab, the hub, and the node manager;
+without tmux it runs a login shell and says the session is not
+persistent. New crate `pty-serve` in `components/fleet-node`.
+The hub relays `/api/terminal?node=...` to the node with that
+node's token; the browser sends the hub's token in its first
+WebSocket message, because a browser cannot set a header on a
+WebSocket. The Terminal view shows one terminal at a time with a
+switcher over every tmux session and checkout in the fleet
+(`Alt+Shift+Up/Down` steps through them); every Projects row
+links to a terminal in that checkout. The terminal emulator is
+xterm.js 6.0.0, vendored under
+`components/fleet-console/crates/console-ui/assets/vendor/`.
+
+Access rules: terminals are off by default; they need the bearer
+token like every other route; a terminal starts only in a
+checkout the scan reports or in the home directory; a WebSocket
+upgrade whose `Origin` is not the serving host is refused, so a
+web page from elsewhere cannot reach a terminal on a loopback
+server. A terminal is still a shell as the user running
+`fleetctl serve`, for anyone holding the token, and traffic is
+not encrypted: keystrokes and the token cross the LAN in clear
+text. Do not enable terminals on a network you do not trust
+until TLS is added.
+
+Checked in a real browser: tmux session through the hub, resize,
+switcher, re-attach after leaving the view, plain shell on a
+node without tmux, and the message for a node with terminals
+disabled. Not checked: macOS, Safari, Firefox.
+
+Known gaps: two checkouts with the same directory name on one
+node share a default session name; read-only attach (PTY-7) is
+not built; in the headless test browser the last terminal column
+was clipped by a pixel or two.
+
+Not yet done in Saga 7: the declared agent and model per
+checkout (CAT-2, CAT-3), the cleanup UI, and TLS.

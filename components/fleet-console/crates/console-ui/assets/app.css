@@ -191,3 +191,38 @@ dialog .actions { text-align: right; }
   main { padding: 10px; }
   .controls input[type="search"] { min-width: 0; flex-basis: 100%; }
 }
+
+/* Terminal view: one terminal at a time, filling the window. */
+body.fills { height: 100vh; display: flex; flex-direction: column; }
+body.fills main { flex: 1; min-height: 0; display: flex; padding: 8px 16px 12px; }
+.terminal-view { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.terminal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.terminal-bar select { max-width: min(560px, 100%); }
+.terminal-bar .state { color: var(--muted); }
+.terminal-bar .state.warn { color: var(--warn); }
+.terminal-bar .state.error { color: var(--bad); }
+.terminal-bar kbd {
+  font-family: var(--mono);
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.terminal-screen {
+  /* The fit addon reads this element's computed height, which
+     must exclude the padding or the last row is cut off. */
+  box-sizing: content-box;
+  flex: 1;
+  min-height: 0;
+  background: #101214;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px;
+  overflow: hidden;
+}
+/* Room for the emulator's scroll bar: the fit addon subtracts
+   this padding, so the last column is not drawn under it. */
+.terminal-screen .xterm { height: 100%; padding-right: 12px; }
+/* The emulator sizes each row to a whole number of cells, but
+   glyphs can run a pixel or two past it; do not cut them off. */
+.terminal-screen .xterm-rows > div { overflow: visible; }

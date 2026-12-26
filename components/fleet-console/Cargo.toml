@@ -19,10 +19,13 @@ serde_json = "1"
 toml = "0.9"
 chrono = "0.4"
 ureq = { version = "2", default-features = false }
-tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros", "net"] }
 axum = { version = "0.8", features = ["ws"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
+tokio-tungstenite = "0.29"
+futures-util = "0.3"
+pty-serve = { path = "../fleet-node/crates/pty-serve" }
 hub-store = { path = "crates/hub-store" }
 console-ui = { path = "crates/console-ui" }
 catalog-types = { path = "../fleet-catalog/crates/catalog-types" }

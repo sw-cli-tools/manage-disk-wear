@@ -1,12 +1,27 @@
-//! The hub routers over prepared state; no network.
+//! The hub routers: JSON and UI routes over prepared state, and
+//! the terminal relay against a real node terminal (a shell on a
+//! PTY) on a loopback port. No real nodes.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
 
 use axum::body::Body;
-use axum::http::{Request, StatusCode};
+use axum::http::{HeaderValue, Request, StatusCode};
 use catalog_types::{FleetView, HubNode};
+use futures_util::{SinkExt, StreamExt};
 use http_body_util::BodyExt;
-use hub_api::{api_router, ui_router};
+use hub_api::{Hub, api_router, terminal_router, ui_router};
 use hub_store::Fleet;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tower::ServiceExt;
+
+const HUB_TOKEN: &str = "0123456789abcdef-hub";
+const NODE_TOKEN: &str = "0123456789abcdef-node";
+
+type Client =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 async fn get(router: axum::Router, path: &str) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
     let request = Request::builder()
@@ -19,18 +34,105 @@ async fn get(router: axum::Router, path: &str) -> (StatusCode, axum::http::Heade
     (parts.status, parts.headers, bytes)
 }
 
-fn fleet() -> Fleet {
-    let nodes = ["max", "large12"].map(|name| HubNode {
+fn hub(nodes: Vec<HubNode>) -> Hub {
+    Hub {
+        fleet: Fleet::new("large12", &nodes, vec![]),
+        nodes: nodes.into(),
+        token_ok: Arc::new(|given| given == HUB_TOKEN),
+    }
+}
+
+fn node(name: &str, url: &str, token_file: Option<PathBuf>) -> HubNode {
+    HubNode {
         name: name.to_string(),
-        url: format!("http://{name}:7600"),
-        token_file: None,
-    });
-    Fleet::new("large12", &nodes, vec![])
+        url: url.to_string(),
+        token_file,
+    }
+}
+
+fn two_nodes() -> Vec<HubNode> {
+    vec![
+        node("max", "http://max:7600", None),
+        node("large12", "http://large12:7600", None),
+    ]
+}
+
+fn tmp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("hub-api-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("tmp dir created");
+    dir
+}
+
+/// A node manager's terminal routes (a plain shell, no tmux)
+/// behind a check that the caller sent the node's token.
+async fn node_manager(home: PathBuf) -> String {
+    let terminal = pty_serve::Terminal {
+        settings: Arc::new(pty_serve::Settings {
+            enabled: true,
+            tmux: "/nonexistent/tmux".into(),
+            tmux_socket: None,
+            shell: "/bin/sh".into(),
+        }),
+        checkout: Arc::new(|_| None),
+        home,
+    };
+    let guarded = pty_serve::router(terminal).layer(axum::middleware::from_fn(
+        |request: axum::extract::Request, next: axum::middleware::Next| async move {
+            let sent = request
+                .headers()
+                .get("authorization")
+                .and_then(|v| v.to_str().ok());
+            if sent == Some(&format!("Bearer {NODE_TOKEN}")) {
+                next.run(request).await
+            } else {
+                StatusCode::UNAUTHORIZED.into_response()
+            }
+        },
+    ));
+    serve(guarded).await
+}
+
+async fn serve(router: axum::Router) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("binds");
+    let addr = listener.local_addr().expect("addr").to_string();
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    addr
+}
+
+use axum::response::IntoResponse;
+
+async fn read_until(client: &mut Client, needle: &str) -> String {
+    let mut seen = String::new();
+    let wait = async {
+        while let Some(Ok(message)) = client.next().await {
+            match message {
+                Message::Binary(bytes) => seen.push_str(&String::from_utf8_lossy(&bytes)),
+                Message::Text(text) => seen.push_str(text.as_str()),
+                _ => {}
+            }
+            if seen.contains(needle) {
+                return;
+            }
+        }
+    };
+    let done = tokio::time::timeout(Duration::from_secs(10), wait).await;
+    assert!(
+        done.is_ok() && seen.contains(needle),
+        "wanted {needle:?} in {seen:?}"
+    );
+    seen
+}
+
+async fn say(client: &mut Client, text: &str) {
+    client.send(Message::Text(text.into())).await.expect("sent");
 }
 
 #[tokio::test]
 async fn api_serves_the_fleet_view() {
-    let (status, _, body) = get(api_router(fleet()), "/api/fleet").await;
+    let (status, _, body) = get(api_router(hub(two_nodes())), "/api/fleet").await;
     assert_eq!(status, StatusCode::OK);
     let view: FleetView = serde_json::from_slice(&body).expect("FleetView");
     assert_eq!(view.hub, "large12");
@@ -41,7 +143,7 @@ async fn api_serves_the_fleet_view() {
 }
 
 #[tokio::test]
-async fn ui_files_are_served_with_a_strict_content_policy() {
+async fn ui_files_are_served_with_a_content_policy() {
     for (path, kind) in [
         ("/", "text/html"),
         ("/assets/app.js", "text/javascript"),
@@ -56,12 +158,8 @@ async fn ui_files_are_served_with_a_strict_content_policy() {
                 .starts_with(kind),
             "{path}"
         );
-        assert!(
-            headers["content-security-policy"]
-                .to_str()
-                .expect("csp")
-                .contains("script-src 'self'")
-        );
+        let policy = headers["content-security-policy"].to_str().expect("csp");
+        assert!(policy.contains("script-src 'self';") && policy.contains("default-src 'self'"));
         assert_eq!(headers["x-content-type-options"], "nosniff");
         assert!(!body.is_empty());
     }
@@ -71,6 +169,7 @@ async fn ui_files_are_served_with_a_strict_content_policy() {
 async fn the_ui_router_has_no_data_and_no_other_files() {
     for path in [
         "/api/fleet",
+        "/api/terminal",
         "/assets/nope.js",
         "/assets/../Cargo.toml",
         "/index.html",
@@ -83,6 +182,147 @@ async fn the_ui_router_has_no_data_and_no_other_files() {
         .uri("/api/fleet")
         .body(Body::empty())
         .expect("request");
-    let response = api_router(fleet()).oneshot(request).await.expect("answers");
+    let response = api_router(hub(two_nodes()))
+        .oneshot(request)
+        .await
+        .expect("answers");
     assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+}
+
+#[tokio::test]
+async fn a_terminal_is_relayed_to_the_node_with_the_nodes_token() {
+    let dir = tmp("relay");
+    std::fs::write(dir.join("node.token"), format!("{NODE_TOKEN}\n")).expect("token file");
+    let node_addr = node_manager(dir.clone()).await;
+    let nodes = vec![node(
+        "max",
+        &format!("http://{node_addr}"),
+        Some(dir.join("node.token")),
+    )];
+    let hub_addr = serve(terminal_router(hub(nodes))).await;
+    let url = format!("ws://{hub_addr}/api/terminal?node=max&cols=90&rows=20");
+
+    let (mut client, _) = tokio_tungstenite::connect_async(url)
+        .await
+        .expect("connects");
+    say(
+        &mut client,
+        &format!(r#"{{"type":"auth","token":"{HUB_TOKEN}"}}"#),
+    )
+    .await;
+    let hello = read_until(&mut client, "hello").await;
+    assert!(hello.contains(r#""persistent":false"#), "{hello}");
+
+    client
+        .send(Message::Binary(
+            b"echo relay-$((6*7)); stty size\n".to_vec().into(),
+        ))
+        .await
+        .expect("sent");
+    read_until(&mut client, "relay-42").await;
+    read_until(&mut client, "20 90").await;
+    say(&mut client, r#"{"type":"resize","cols":70,"rows":10}"#).await;
+    client
+        .send(Message::Binary(b"stty size\n".to_vec().into()))
+        .await
+        .expect("sent");
+    read_until(&mut client, "10 70").await;
+}
+
+#[tokio::test]
+async fn a_terminal_needs_the_hub_token_first_and_says_why_it_failed() {
+    let dir = tmp("auth");
+    std::fs::write(dir.join("wrong.token"), "not-the-node-token\n").expect("token file");
+    let node_addr = node_manager(dir.clone()).await;
+    let nodes = vec![
+        node("max", &format!("http://{node_addr}"), None),
+        node(
+            "stale",
+            &format!("http://{node_addr}"),
+            Some(dir.join("wrong.token")),
+        ),
+        node("down", "http://127.0.0.1:9", None),
+    ];
+    let hub_addr = serve(terminal_router(hub(nodes))).await;
+    let ask = |node: &'static str, first: &'static str| {
+        let url = format!("ws://{hub_addr}/api/terminal?node={node}");
+        async move {
+            let (mut client, _) = tokio_tungstenite::connect_async(url)
+                .await
+                .expect("connects");
+            say(&mut client, first).await;
+            read_until(&mut client, "error").await
+        }
+    };
+    let good = r#"{"type":"auth","token":"0123456789abcdef-hub"}"#;
+    for first in [
+        r#"{"type":"auth","token":"wrong"}"#,
+        r#"{"type":"auth"}"#,
+        r#"{"type":"resize","cols":1,"rows":1}"#,
+        "ls",
+    ] {
+        let said = ask("max", first).await;
+        assert!(said.contains("missing or wrong token"), "{first}: {said}");
+    }
+    // The hub's own token is not the node's: the node refuses.
+    assert!(ask("max", good).await.contains("HTTP 401"));
+    assert!(ask("stale", good).await.contains("HTTP 401"));
+    assert!(ask("down", good).await.contains("down: "));
+}
+
+#[tokio::test]
+async fn terminal_upgrades_are_refused_for_other_origins_and_unknown_nodes() {
+    let hub_addr = serve(terminal_router(hub(two_nodes()))).await;
+    let refused = |url: String, origin: Option<&'static str>| async move {
+        let mut request = url.into_client_request().expect("request");
+        if let Some(origin) = origin {
+            request
+                .headers_mut()
+                .insert("origin", HeaderValue::from_static(origin));
+        }
+        match tokio_tungstenite::connect_async(request).await {
+            Err(tokio_tungstenite::tungstenite::Error::Http(response)) => {
+                response.status().as_u16()
+            }
+            other => panic!(
+                "expected a refusal, got {:?}",
+                other.map(|_| "a connection")
+            ),
+        }
+    };
+    let base = format!("ws://{hub_addr}/api/terminal");
+    assert_eq!(
+        refused(format!("{base}?node=max"), Some("http://evil.example")).await,
+        403
+    );
+    assert_eq!(refused(format!("{base}?node=nope"), None).await, 404);
+    assert_eq!(refused(base, None).await, 404);
+}
+
+#[tokio::test]
+async fn sessions_of_a_node_are_asked_live() {
+    let dir = tmp("sessions");
+    std::fs::write(dir.join("node.token"), format!("{NODE_TOKEN}\n")).expect("token file");
+    let node_addr = node_manager(dir.clone()).await;
+    let nodes = vec![
+        node(
+            "max",
+            &format!("http://{node_addr}"),
+            Some(dir.join("node.token")),
+        ),
+        node("down", "http://127.0.0.1:9", None),
+    ];
+    let router = || api_router(hub(nodes.clone()));
+    let (status, _, body) = get(router(), "/api/sessions/max").await;
+    assert_eq!(status, StatusCode::OK);
+    let list: pty_serve::sessions::SessionList =
+        serde_json::from_slice(&body).expect("SessionList");
+    assert!(!list.tmux && list.sessions.is_empty());
+    let (status, _, body) = get(router(), "/api/sessions/down").await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(String::from_utf8_lossy(&body).contains("error"));
+    assert_eq!(
+        get(router(), "/api/sessions/nope").await.0,
+        StatusCode::NOT_FOUND
+    );
 }

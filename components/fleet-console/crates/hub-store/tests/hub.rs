@@ -44,7 +44,10 @@ fn node_manager(
             let (status, body) = if broken.load(Ordering::SeqCst) {
                 ("500 Internal Server Error", "{}".to_string())
             } else if !authorized {
-                ("401 Unauthorized", "{\"error\":\"token\"}".to_string())
+                (
+                    "401 Unauthorized",
+                    "{\"error\":\"wrong bearer token\"}".to_string(),
+                )
             } else if request.starts_with("GET /v1/projects ") {
                 let body = format!(
                     "{{\"node\":\"{name}\",\"generated_at\":\"2026-12-26T10:00:00+00:00\",\"placements\":[\
@@ -179,7 +182,7 @@ fn each_node_is_sent_its_own_token() {
     let view = fleet.view("t");
     assert!(find(&view.nodes, "good-token").online);
     for (name, reason) in [
-        ("bad-token", "HTTP 401"),
+        ("bad-token", "HTTP 401: wrong bearer token"),
         ("none", "HTTP 401"),
         ("missing-token", "cannot read token file"),
     ] {

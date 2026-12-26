@@ -2,7 +2,6 @@
 //! `GET /v1/system`, with that node's bearer token. Plain HTTP on
 //! the private LAN; anything else is a typed reason string.
 
-use std::path::Path;
 use std::time::Duration;
 
 use catalog_types::{HubNode, NodeFacts, NodeReport};
@@ -10,43 +9,52 @@ use serde::de::DeserializeOwned;
 
 /// Pull a node's project report and system facts.
 pub fn pull(node: &HubNode, timeout: Duration) -> Result<(NodeReport, NodeFacts), String> {
-    let token = match &node.token_file {
-        Some(path) => Some(token(path)?),
-        None => None,
-    };
-    let base = node.url.trim_end_matches('/');
-    let report = get_json(&format!("{base}/v1/projects"), token.as_deref(), timeout)?;
-    let facts = get_json(&format!("{base}/v1/system"), token.as_deref(), timeout)?;
-    Ok((report, facts))
+    let parse = |path: &str| -> Result<String, String> { fetch(node, path, timeout) };
+    let report = parse("/v1/projects")?;
+    let facts = parse("/v1/system")?;
+    Ok((shaped(node, &report)?, shaped(node, &facts)?))
 }
 
-/// The bearer token in a token file: its first line, trimmed.
-fn token(path: &Path) -> Result<String, String> {
+/// Parse a node's JSON answer into the expected shape.
+fn shaped<T: DeserializeOwned>(node: &HubNode, body: &str) -> Result<T, String> {
+    serde_json::from_str(body).map_err(|e| format!("{}: unexpected answer: {e}", node.url))
+}
+
+/// The bearer token a node expects, from its token file: the
+/// first line, trimmed. `None` for a node without one.
+pub fn token_of(node: &HubNode) -> Result<Option<String>, String> {
+    let Some(path) = &node.token_file else {
+        return Ok(None);
+    };
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read token file {}: {e}", path.display()))?;
-    Ok(text.lines().next().unwrap_or("").trim().to_string())
+    Ok(Some(text.lines().next().unwrap_or("").trim().to_string()))
 }
 
-/// `GET url` and parse the JSON body. Offline hosts, refusals,
-/// timeouts, HTTP errors, and wrong shapes all come back as the
-/// reason, never a panic.
-fn get_json<T: DeserializeOwned>(
-    url: &str,
-    token: Option<&str>,
-    timeout: Duration,
-) -> Result<T, String> {
+/// `GET` one path of a node manager and return the body. Offline
+/// hosts, refusals, timeouts, and HTTP errors all come back as
+/// the reason, never a panic.
+pub fn fetch(node: &HubNode, path: &str, timeout: Duration) -> Result<String, String> {
+    let url = format!("{}{path}", node.url.trim_end_matches('/'));
     let agent = ureq::AgentBuilder::new().timeout(timeout).build();
-    let mut request = agent.get(url);
-    if let Some(token) = token {
+    let mut request = agent.get(&url);
+    if let Some(token) = token_of(node)? {
         request = request.set("Authorization", &format!("Bearer {token}"));
     }
     let response = request.call().map_err(|e| match e {
-        ureq::Error::Status(code, _) => format!("{url}: HTTP {code}"),
+        // A node manager explains a refusal as {"error": "..."}.
+        ureq::Error::Status(code, refusal) => {
+            let said = refusal.into_string().unwrap_or_default();
+            let reason = serde_json::from_str::<serde_json::Value>(&said)
+                .ok()
+                .and_then(|v| v["error"].as_str().map(|why| format!(": {why}")))
+                .unwrap_or_default();
+            format!("{url}: HTTP {code}{reason}")
+        }
         // ureq's transport error already names the URL.
         ureq::Error::Transport(t) => t.to_string(),
     })?;
-    let body = response
+    response
         .into_string()
-        .map_err(|e| format!("{url}: cannot read answer: {e}"))?;
-    serde_json::from_str(&body).map_err(|e| format!("{url}: unexpected answer: {e}"))
+        .map_err(|e| format!("{url}: cannot read answer: {e}"))
 }

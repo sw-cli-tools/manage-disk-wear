@@ -1,24 +1,50 @@
-//! `GET /api/fleet` and the UI files. Read-only, like everything
-//! a node manager serves.
+//! The hub's routers, `GET /api/fleet`, and the UI files.
+
+use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use catalog_types::HubNode;
 use hub_store::Fleet;
 
 /// What the UI is allowed to load and run: only this hub's own
-/// files. No inline script, no other hosts.
-const CONTENT_SECURITY_POLICY: &str =
-    "default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'";
+/// files, no inline script, no other hosts. Inline styles are
+/// allowed because the terminal emulator creates its own style
+/// sheets at run time.
+const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'";
+
+/// Decides whether a token typed into the UI is this hub's.
+pub type TokenCheck = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
+/// What the hub routes share.
+#[derive(Clone)]
+pub struct Hub {
+    /// The hub's view of the fleet.
+    pub fleet: Fleet,
+    /// The node managers this hub reaches.
+    pub nodes: Arc<[HubNode]>,
+    /// The hub's own token rule, for the terminal's first message.
+    pub token_ok: TokenCheck,
+}
 
 /// The data routes of a hub. The caller puts them behind its
 /// token check.
-pub fn api_router(fleet: Fleet) -> Router {
+pub fn api_router(hub: Hub) -> Router {
     Router::new()
         .route("/api/fleet", get(fleet_view))
-        .with_state(fleet)
+        .route("/api/sessions/{node}", get(crate::sessions::node_sessions))
+        .with_state(hub)
+}
+
+/// The terminal route. It checks the token itself, in the first
+/// WebSocket message, so the caller adds no token check.
+pub fn terminal_router(hub: Hub) -> Router {
+    Router::new()
+        .route("/api/terminal", get(crate::terminal::open))
+        .with_state(hub)
 }
 
 /// The UI file routes; they need no token.
@@ -29,9 +55,9 @@ pub fn ui_router() -> Router {
 }
 
 /// `GET /api/fleet`: every configured node as this hub sees it.
-async fn fleet_view(State(fleet): State<Fleet>) -> Response {
+async fn fleet_view(State(hub): State<Hub>) -> Response {
     let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    Json(fleet.view(&now)).into_response()
+    Json(hub.fleet.view(&now)).into_response()
 }
 
 /// One embedded UI file, or 404. `no-cache` so a rebuilt hub's

@@ -19,10 +19,12 @@ pub fn router(state: AppState) -> Router {
 }
 
 /// Build the router of a node manager that may also be a hub.
-/// With a fleet, `/api/fleet` joins the routes behind the token
-/// check, and the web UI files are served without one: they hold
-/// no data, and the page must load before a token can be typed.
-pub fn router_with_hub(state: AppState, fleet: Option<hub_store::Fleet>) -> Router {
+/// With a hub, the fleet API joins the routes behind the token
+/// check; the terminal relay checks the token itself, in its
+/// first message; and the web UI files are served without one:
+/// they hold no data, and the page must load before a token can
+/// be typed.
+pub fn router_with_hub(state: AppState, hub: Option<hub_api::Hub>) -> Router {
     let node = Router::new()
         .route("/v1/", get(crate::meta::index))
         .route("/v1/health", get(crate::meta::health))
@@ -31,10 +33,11 @@ pub fn router_with_hub(state: AppState, fleet: Option<hub_store::Fleet>) -> Rout
         .with_state(state.clone())
         .merge(pty_serve::router(crate::state::terminal(&state)));
     let token_check = axum::middleware::from_fn_with_state(state, crate::auth::require_token);
-    match fleet {
-        Some(fleet) => node
-            .merge(hub_api::api_router(fleet))
+    match hub {
+        Some(hub) => node
+            .merge(hub_api::api_router(hub.clone()))
             .layer(token_check)
+            .merge(hub_api::terminal_router(hub))
             .merge(hub_api::ui_router()),
         None => node.layer(token_check),
     }
