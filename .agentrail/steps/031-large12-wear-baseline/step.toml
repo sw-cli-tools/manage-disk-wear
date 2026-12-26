@@ -1,0 +1,9 @@
+number = 31
+slug = "large12-wear-baseline"
+status = "pending"
+description = "On large12: this machine's part of step 009-fleet-wear-baseline. Add a fresh ..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T23:32:34"
+commits = []
+reserved_for = "large12"

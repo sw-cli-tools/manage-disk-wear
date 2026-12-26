@@ -1,0 +1,9 @@
+number = 27
+slug = "large12-fleet-node"
+status = "pending"
+description = "On large12: bring up this machine's node manager. Stages 0 to 2 of docs/fleet..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T23:31:58"
+commits = []
+reserved_for = "large12"

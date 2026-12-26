@@ -341,3 +341,29 @@ bearer token.
 
 Not yet done in Saga 7: the declared agent and model per
 checkout (CAT-2, CAT-3) and the cleanup UI.
+
+## Per-node work [OPEN, IN PARALLEL]
+
+Work that must run on a particular machine is a saga step
+reserved for that machine (`agentrail status` shows `[r]`).
+Each machine's agent does its own steps and records them with
+`agentrail close <slug>`; the rules are in CLAUDE.md ("Per-node
+work"). The machines can work at the same time; the only order
+is within a row, left to right, and the hub last.
+
+| Machine | Steps, in order |
+| --- | --- |
+| large12 (Arch, hub) | `large12-fleet-node`, `large12-wear-baseline`, `large12-fleet-hub` (after the other machines' `-fleet-node` steps) |
+| beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline` |
+| max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline` |
+| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline` |
+
+The `-wear-baseline` steps are the per-machine half of step 009;
+when all four are closed, the coordinating session writes
+`docs/fleet-wear.md` and completes 009. Machines not listed here
+(other Arch servers) get their own steps the same way:
+`agentrail add --slug <host>-fleet-node ...` then
+`agentrail reserve <host>-fleet-node --for <host>`.
+
+The coordinating session keeps the unreserved steps: 009 to 013
+(Saga 1) and whatever Saga 7 and 8 work is added next.

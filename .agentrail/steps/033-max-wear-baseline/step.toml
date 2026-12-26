@@ -1,0 +1,9 @@
+number = 33
+slug = "max-wear-baseline"
+status = "pending"
+description = "On max: this machine's part of step 009-fleet-wear-baseline. Add a fresh entr..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T23:32:34"
+commits = []
+reserved_for = "max"

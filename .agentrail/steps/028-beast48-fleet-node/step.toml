@@ -1,0 +1,9 @@
+number = 28
+slug = "beast48-fleet-node"
+status = "pending"
+description = "On beast48: bring up this machine's node manager. Stages 0 to 2 of docs/fleet..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T23:32:34"
+commits = []
+reserved_for = "beast48"

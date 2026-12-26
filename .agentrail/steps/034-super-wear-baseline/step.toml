@@ -1,0 +1,9 @@
+number = 34
+slug = "super-wear-baseline"
+status = "pending"
+description = "On super: this machine's part of step 009-fleet-wear-baseline. Add a fresh en..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T23:32:34"
+commits = []
+reserved_for = "super"
