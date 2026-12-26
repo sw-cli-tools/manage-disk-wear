@@ -1,0 +1,21 @@
+# systemd unit for the fleet console node manager (example).
+[Unit]
+Description=Fleet console node manager (fleetctl serve)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=example
+WorkingDirectory=/home/example/github/manage-disk-wear
+ExecStart=/opt/fleetctl/current/fleetctl serve --config config/node.toml
+Restart=on-failure
+RestartSec=10
+# Read-only service: it scans and serves, it never writes.
+ProtectSystem=strict
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

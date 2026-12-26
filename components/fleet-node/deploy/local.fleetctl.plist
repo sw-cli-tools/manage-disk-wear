@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- launchd agent for the fleet console node manager (example). -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.fleetctl</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/example/fleetctl/current/fleetctl</string>
+        <string>serve</string>
+        <string>--config</string>
+        <string>config/node.toml</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/example/github/manage-disk-wear</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardErrorPath</key>
+    <string>/tmp/fleetctl.err.log</string>
+</dict>
+</plist>

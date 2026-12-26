@@ -1,0 +1,21 @@
+[package]
+name = "node-api"
+description = "The node manager's read-only JSON API: projects and system facts of one node."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+axum.workspace = true
+catalog-types.workspace = true
+chrono.workspace = true
+node-facts.workspace = true
+project-scan.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+http-body-util.workspace = true
+tower.workspace = true

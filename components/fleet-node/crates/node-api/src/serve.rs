@@ -1,0 +1,107 @@
+//! `fleetctl serve`: load the configuration, apply the bind
+//! rules, then serve the API while a background task rescans the
+//! node on an interval. Stops cleanly on Ctrl-C.
+
+use std::net::SocketAddr;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use catalog_types::NodeConfig;
+use tokio::net::TcpListener;
+
+use crate::state::{AppState, Tools, gather, publish};
+
+/// Run the node manager until interrupted. Exit 0: stopped
+/// cleanly; 1: the server failed while running; 2: the
+/// configuration, token, or bind address was refused.
+pub fn run(config: &Path, tools: Tools) -> i32 {
+    let (config, state, addr) = match prepare(config) {
+        Ok(ready) => ready,
+        Err(why) => {
+            eprintln!("fleetctl: {why}");
+            return 2;
+        }
+    };
+    let runtime = match tokio::runtime::Runtime::new() {
+        Ok(runtime) => runtime,
+        Err(e) => {
+            eprintln!("fleetctl: cannot start async runtime: {e}");
+            return 1;
+        }
+    };
+    let served = runtime.block_on(async {
+        let listener = TcpListener::bind(addr)
+            .await
+            .map_err(|e| format!("cannot listen on {addr}: {e}"))?;
+        eprintln!(
+            "fleetctl: node {} serving http://{addr}/v1/",
+            config.node.name
+        );
+        serve_on(listener, config, tools, state).await
+    });
+    served.map_or_else(
+        |why| {
+            eprintln!("fleetctl: {why}");
+            1
+        },
+        |()| 0,
+    )
+}
+
+/// Load configuration and token, and check the bind address.
+pub fn prepare(config: &Path) -> Result<(NodeConfig, AppState, SocketAddr), String> {
+    let config = catalog_types::config::load(config).map_err(|e| e.to_string())?;
+    let addr: SocketAddr = config
+        .serve
+        .bind
+        .parse()
+        .map_err(|e| format!("[serve] bind = {:?} is not ip:port: {e}", config.serve.bind))?;
+    let token = match &config.serve.token_file {
+        Some(path) => Some(crate::auth::load_token(path)?),
+        None => None,
+    };
+    crate::auth::bind_allowed(&addr, token.is_some())?;
+    let state = AppState {
+        node: Arc::from(config.node.name.as_str()),
+        token: token.map(Arc::from),
+        snapshot: Arc::default(),
+    };
+    Ok((config, state, addr))
+}
+
+/// Serve on an already bound listener until Ctrl-C.
+pub async fn serve_on(
+    listener: TcpListener,
+    config: NodeConfig,
+    tools: Tools,
+    state: AppState,
+) -> Result<(), String> {
+    let refresher = tokio::spawn(refresh(config, tools, state.clone()));
+    let stop = async {
+        // If the signal cannot be installed, keep serving.
+        if tokio::signal::ctrl_c().await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    };
+    let served = axum::serve(listener, crate::routes::router(state))
+        .with_graceful_shutdown(stop)
+        .await;
+    refresher.abort();
+    served.map_err(|e| format!("server stopped: {e}"))
+}
+
+/// Rescan the node forever: once at start, then every
+/// `refresh_secs` (at least one second) after a scan ends.
+async fn refresh(config: NodeConfig, tools: Tools, state: AppState) {
+    let pause = Duration::from_secs(config.serve.refresh_secs.max(1));
+    let shared = Arc::new((config, tools));
+    loop {
+        let job = shared.clone();
+        // A scan walks the file system: keep it off the runtime.
+        if let Ok(snapshot) = tokio::task::spawn_blocking(move || gather(&job.0, &job.1)).await {
+            publish(&state, snapshot);
+        }
+        tokio::time::sleep(pause).await;
+    }
+}

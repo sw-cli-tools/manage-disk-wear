@@ -21,6 +21,8 @@ fn committed_example_parses() {
     assert_eq!(config.node.role.as_deref(), Some("arch"));
     let wear = config.wear.expect("wear section");
     assert_eq!(wear.snapshots, PathBuf::from("snapshots"));
+    assert_eq!(config.serve.bind, "127.0.0.1:7600");
+    assert_eq!(config.serve.refresh_secs, 300);
     assert_eq!(config.scan.roots, [PathBuf::from("/home/example/github")]);
     assert_eq!(config.scan.max_depth, 6);
     assert_eq!(config.scan.skip, ["target", "node_modules"]);
@@ -33,6 +35,9 @@ fn defaults_apply_when_omitted() {
     assert_eq!(config.scan.max_depth, 6);
     assert_eq!(config.scan.skip, ["target", "node_modules"]);
     assert!(config.node.role.is_none() && config.wear.is_none());
+    assert_eq!(config.serve.bind, "127.0.0.1:7600");
+    assert_eq!(config.serve.refresh_secs, 300);
+    assert!(config.serve.token_file.is_none());
 }
 
 #[test]

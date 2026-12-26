@@ -196,7 +196,7 @@ isolated checkouts, per-target directories on replaceable drives),
 `artifact-delivery` (staging layout, `current` symlink, never
 overwrite a running binary).
 
-## Sagas 6-8 -- fleet console  [SAGA 6 IN PROGRESS]
+## Sagas 6-8 -- fleet console  [SAGA 6 DONE, 7 NEXT]
 
 Goal: a web front-end for managing projects across every Mac,
 Arch Linux, and cloud system: a node manager per system serving
@@ -221,3 +221,19 @@ leaving the Saga 1 cursor where it is.
 | 6 fleet-node    | `fleet-catalog`, `fleet-node`   | `catalog-types` (shared TOML/JSON types), `project-scan` (repositories under configured roots, git state, on-disk usage, build dirs: CAT-1, PRJ-5, CLN-1), `saga-read` (read-only `.agentrail/` status: CAT-2), `node-facts` (file systems, wear from the snapshot store: SYS-1..4), `fleetctl` (one binary: `fleetctl projects` and friends, then `fleetctl serve` as the node manager with a read-only JSON API, systemd and launchd units: ARC-1, ARC-4) |
 | 7 fleet-console | `fleet-node`, `fleet-console`   | `hub-store` (pull, cache, last-seen: ARC-2, ARC-3), `console-ui` Systems and Projects views (SYS, PRJ-1..4), `pty-serve` + terminal page (tmux attach over WebSocket, one terminal at a time: PTY-1..4, PTY-6), `agent-detect` + session catalog (CAT-3..5), `build-clean` (levels, dry run, audit log: CLN-2..4) |
 | 8 fleet-models  | `fleet-models`, `fleet-console` | `model-inventory` (LLM-1, LLM-2), `model-serve` (TOML server definitions, start/stop/status: LLM-3..5), `gpu-facts` (nvidia-smi and Apple silicon sources: GPU-1..3), session launch with declared CLI and model (PTY-5, CAT-6) |
+
+Saga 6 as built (saga steps 015-019): `components/fleet-catalog`
+(`catalog-types`, `project-scan`, `saga-read`) and
+`components/fleet-node` (`node-facts`, `node-api`, `fleetctl`).
+`fleetctl projects`, `fleetctl system`, and `fleetctl serve`
+(`GET /v1/`, `/v1/health`, `/v1/projects`, `/v1/system`) work on
+Linux. Carried into Saga 7:
+
+- Run and fix on macOS; replace the hand-written macOS fixtures
+  in `components/fleet-node/crates/node-facts/fixtures/` with
+  real captures from max or super.
+- Build output redirected outside the checkout (PRJ-6), drive
+  size and replaceability (SYS-2), partition-to-drive mapping
+  (SYS-3), and space by category (SYS-4).
+- `wearctl snapshot` (Saga 1) must exist before `fleetctl system`
+  has stored wear to show; until then the drive list is empty.

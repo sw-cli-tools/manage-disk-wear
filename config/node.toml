@@ -19,3 +19,13 @@ skip = ["target", "node_modules"]  # names never entered
 # this section `fleetctl system` lists no drive wear.
 [wear]
 snapshots = "snapshots"
+
+# How `fleetctl serve` (the node manager) listens. Everything it
+# serves is read-only. Without a token file it refuses any
+# address that is not loopback; to serve the LAN, bind the private
+# interface and name a file holding a long random token (keep
+# that file out of the repository).
+[serve]
+bind = "127.0.0.1:7600"
+# token_file = "/etc/fleetctl/token"
+refresh_secs = 300                 # seconds between background scans

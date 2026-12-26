@@ -13,7 +13,7 @@ pub mod placement;
 pub mod project;
 pub mod system;
 
-pub use config::{ConfigError, NodeConfig, ScanConfig};
+pub use config::{ConfigError, NodeConfig, ScanConfig, ServeSection};
 pub use placement::{BuildDir, GitState, NodeReport, Placement, SagaStatus, Usage};
 pub use project::project_id;
 pub use system::{DriveWear, FileSystem, HostFacts, NodeFacts};

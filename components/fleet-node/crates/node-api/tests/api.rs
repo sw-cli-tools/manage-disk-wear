@@ -1,0 +1,286 @@
+//! The API over a router with prepared state (no network), the
+//! access rules, and one request through a real loopback socket.
+
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use catalog_types::config::{NodeConfig, NodeSection, ScanConfig};
+use catalog_types::{NodeFacts, NodeReport};
+use http_body_util::BodyExt;
+use node_api::auth::{bind_allowed, load_token, token_matches};
+use node_api::routes::router;
+use node_api::serve::{prepare, serve_on};
+use node_api::state::{AppState, Tools, gather, publish};
+use tower::ServiceExt;
+
+const TOKEN: &str = "0123456789abcdef-test-token";
+
+fn tmp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("node-api-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("tmp dir created");
+    dir
+}
+
+fn config(root: &Path) -> NodeConfig {
+    NodeConfig {
+        node: NodeSection {
+            name: "testnode".to_string(),
+            role: None,
+        },
+        scan: ScanConfig {
+            roots: vec![root.to_path_buf()],
+            max_depth: 2,
+            skip: vec![],
+        },
+        wear: None,
+        serve: Default::default(),
+    }
+}
+
+fn tools() -> Tools {
+    Tools {
+        git: PathBuf::from("git"),
+        df: PathBuf::from("df"),
+    }
+}
+
+fn state(token: Option<&str>) -> AppState {
+    AppState {
+        node: Arc::from("testnode"),
+        token: token.map(Arc::from),
+        snapshot: Arc::default(),
+    }
+}
+
+/// State with one scanned snapshot of a root holding one checkout.
+fn scanned(name: &str, token: Option<&str>) -> AppState {
+    let root = tmp(name);
+    std::fs::create_dir_all(root.join("proj/.git")).expect("fake checkout");
+    let state = state(token);
+    publish(&state, gather(&config(&root), &tools()));
+    state
+}
+
+async fn get(state: AppState, path: &str, auth: Option<&str>) -> (StatusCode, serde_json::Value) {
+    let mut request = Request::builder().uri(path);
+    if let Some(value) = auth {
+        request = request.header("authorization", value);
+    }
+    let response = router(state)
+        .oneshot(request.body(Body::empty()).expect("request"))
+        .await
+        .expect("router answers");
+    let status = response.status();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+    )
+}
+
+#[tokio::test]
+async fn index_lists_every_endpoint() {
+    let (status, body) = get(state(None), "/v1/", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["node"], "testnode");
+    assert_eq!(body["read_only"], true);
+    let paths: Vec<_> = body["endpoints"]
+        .as_array()
+        .expect("endpoints")
+        .iter()
+        .map(|e| e["path"].as_str().expect("path").to_string())
+        .collect();
+    assert_eq!(paths, ["/v1/", "/v1/health", "/v1/projects", "/v1/system"]);
+    for path in &paths {
+        let (status, _) = get(scanned("index", None), path, None).await;
+        assert_eq!(status, StatusCode::OK, "{path} is routed");
+    }
+}
+
+#[tokio::test]
+async fn data_endpoints_answer_503_before_the_first_scan() {
+    for path in ["/v1/projects", "/v1/system"] {
+        let (status, body) = get(state(None), path, None).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
+        assert!(
+            body["error"]
+                .as_str()
+                .expect("error")
+                .contains("first scan")
+        );
+    }
+    let (status, body) = get(state(None), "/v1/health", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["scan_ready"], false);
+}
+
+#[tokio::test]
+async fn projects_and_system_serve_the_shared_types() {
+    let state = scanned("types", None);
+    let (status, body) = get(state.clone(), "/v1/projects", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let report: NodeReport = serde_json::from_value(body).expect("NodeReport");
+    assert_eq!(report.node, "testnode");
+    assert_eq!(report.placements.len(), 1);
+    assert_eq!(report.placements[0].project, "local/proj");
+    assert!(report.generated_at.is_some());
+
+    let (status, body) = get(state.clone(), "/v1/system", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let facts: NodeFacts = serde_json::from_value(body).expect("NodeFacts");
+    assert_eq!(facts.generated_at, report.generated_at);
+    assert!(!facts.filesystems.is_empty());
+
+    let (_, health) = get(state, "/v1/health", None).await;
+    assert_eq!(health["scan_ready"], true);
+}
+
+#[tokio::test]
+async fn there_are_no_write_endpoints() {
+    for (method, path) in [
+        ("POST", "/v1/projects"),
+        ("DELETE", "/v1/system"),
+        ("PUT", "/v1/"),
+    ] {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .body(Body::empty())
+            .expect("request");
+        let response = router(state(None)).oneshot(request).await.expect("answers");
+        assert_eq!(
+            response.status(),
+            StatusCode::METHOD_NOT_ALLOWED,
+            "{method} {path}"
+        );
+    }
+    let (status, _) = get(state(None), "/v1/nope", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn token_is_required_on_every_route_when_configured() {
+    let good = format!("Bearer {TOKEN}");
+    for path in ["/v1/", "/v1/health", "/v1/projects", "/v1/system"] {
+        for bad in [None, Some("Bearer wrong"), Some(TOKEN), Some("Basic abc")] {
+            let (status, body) = get(scanned("auth", Some(TOKEN)), path, bad).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{path} {bad:?}");
+            assert!(body["error"].is_string());
+        }
+        let (status, _) = get(scanned("auth", Some(TOKEN)), path, Some(&good)).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+    }
+}
+
+#[test]
+fn token_comparison() {
+    assert!(token_matches(Some("Bearer abc"), "abc"));
+    for given in [
+        None,
+        Some("Bearer ab"),
+        Some("Bearer abcd"),
+        Some("bearer abc"),
+        Some("abc"),
+    ] {
+        assert!(!token_matches(given, "abc"), "{given:?}");
+    }
+}
+
+#[test]
+fn without_a_token_only_loopback_may_be_bound() {
+    let lan: SocketAddr = "192.168.1.20:7600".parse().expect("addr");
+    let any: SocketAddr = "0.0.0.0:7600".parse().expect("addr");
+    let local: SocketAddr = "127.0.0.1:7600".parse().expect("addr");
+    let local6: SocketAddr = "[::1]:7600".parse().expect("addr");
+    assert!(bind_allowed(&local, false).is_ok());
+    assert!(bind_allowed(&local6, false).is_ok());
+    assert!(bind_allowed(&lan, true).is_ok());
+    for addr in [lan, any] {
+        let why = bind_allowed(&addr, false).expect_err("refused");
+        assert!(why.contains("token"), "{why}");
+    }
+}
+
+#[test]
+fn token_file_rules() {
+    let dir = tmp("tokenfile");
+    let file = dir.join("token");
+    std::fs::write(&file, format!("  {TOKEN}  \nsecond line ignored\n")).expect("written");
+    assert_eq!(load_token(&file).expect("loads"), TOKEN);
+    std::fs::write(&file, "short\n").expect("written");
+    assert!(load_token(&file).expect_err("refused").contains("shorter"));
+    std::fs::write(&file, "").expect("written");
+    assert!(
+        load_token(&file).is_err(),
+        "an empty file must not open the API"
+    );
+    assert!(
+        load_token(&dir.join("missing"))
+            .expect_err("refused")
+            .contains("cannot read")
+    );
+}
+
+#[test]
+fn prepare_refuses_bad_configuration() {
+    let dir = tmp("prepare");
+    let file = dir.join("node.toml");
+    let base = "[node]\nname = \"n\"\n[scan]\nroots = []\n";
+    let check = |serve: &str| {
+        std::fs::write(&file, format!("{base}{serve}")).expect("written");
+        prepare(&file).map(|(_, state, addr)| (state.token.is_some(), addr))
+    };
+    let (has_token, addr) = check("").expect("defaults are fine");
+    assert!(!has_token && addr.ip().is_loopback());
+    assert!(
+        check("[serve]\nbind = \"0.0.0.0:7600\"\n")
+            .expect_err("refused")
+            .contains("token")
+    );
+    assert!(
+        check("[serve]\nbind = \"large12\"\n")
+            .expect_err("refused")
+            .contains("ip:port")
+    );
+    assert!(check("[serve]\ntoken_file = \"/nonexistent/t\"\n").is_err());
+    assert!(prepare(&dir.join("missing.toml")).is_err());
+}
+
+#[tokio::test]
+async fn serves_over_a_real_loopback_socket_after_a_background_scan() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let root = tmp("socket");
+    std::fs::create_dir_all(root.join("proj/.git")).expect("fake checkout");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("binds");
+    let addr = listener.local_addr().expect("addr");
+    let server = tokio::spawn(serve_on(listener, config(&root), tools(), state(None)));
+
+    let mut answer = String::new();
+    for _ in 0..100 {
+        let mut stream = tokio::net::TcpStream::connect(addr)
+            .await
+            .expect("connects");
+        let request = "GET /v1/projects HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n";
+        stream.write_all(request.as_bytes()).await.expect("sends");
+        answer.clear();
+        stream.read_to_string(&mut answer).await.expect("reads");
+        if answer.starts_with("HTTP/1.1 200") {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    server.abort();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert!(answer.contains("\"project\":\"local/proj\""), "{answer}");
+}

@@ -1,6 +1,8 @@
 # Fleet console -- features
 
-Status: design; Saga 6 is in progress (see `docs/plan.md`). This document
+Status: Saga 6 is built (`fleetctl projects`, `fleetctl system`,
+`fleetctl serve`; Linux only so far); everything else here is
+design. `docs/plan.md` says what is done and what is next. This document
 describes the web front-end for managing projects across the Mac
 and Arch Linux systems, the node manager that backs it, and the
 features considered for later. `docs/plan.md` stays the normative

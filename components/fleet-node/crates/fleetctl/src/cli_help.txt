@@ -21,6 +21,16 @@ NOTES:
   configuration (wearctl writes it; fleetctl never probes a drive).
   Same exit codes as projects.
 
+  fleetctl serve runs the node manager: the same two reports as
+  JSON over HTTP, read-only, at GET /v1/projects and /v1/system
+  (GET /v1/ lists every endpoint). Scans run in the background
+  every [serve] refresh_secs and requests are answered from the
+  last finished scan. With [serve] token_file set, every request
+  needs "Authorization: Bearer <token>"; without it the server
+  refuses any bind address that is not loopback. Exit 0: stopped
+  by Ctrl-C; 1: failed while running; 2: configuration, token, or
+  bind address refused.
+
 AI CODING AGENT INSTRUCTIONS:
   1. The report schemas are NodeReport (projects) and NodeFacts
      (system) in components/fleet-catalog/crates/catalog-types;

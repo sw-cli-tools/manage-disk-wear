@@ -4,7 +4,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/fleetctl", "crates/node-facts"]
+members = ["crates/fleetctl", "crates/node-facts", "crates/node-api"]
 
 [workspace.package]
 version = "0.1.0"
@@ -21,6 +21,11 @@ clap = { version = "4", features = ["derive"] }
 chrono = "0.4"
 hostname = "0.4"
 catalog-types = { path = "../fleet-catalog/crates/catalog-types" }
+node-api = { path = "crates/node-api" }
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "time", "macros", "io-util"] }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
 node-facts = { path = "crates/node-facts" }
 wear-store = { path = "../wear-telemetry/crates/wear-store" }
 project-scan = { path = "../fleet-catalog/crates/project-scan" }

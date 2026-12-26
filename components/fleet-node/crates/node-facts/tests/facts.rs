@@ -65,6 +65,7 @@ fn config(wear: Option<PathBuf>) -> NodeConfig {
             skip: vec![],
         },
         wear: wear.map(|snapshots| WearSection { snapshots }),
+        serve: Default::default(),
     }
 }
 

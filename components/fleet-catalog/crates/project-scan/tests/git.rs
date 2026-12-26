@@ -1,6 +1,6 @@
 //! Parsing of `git status --porcelain=v2 --branch` output.
 
-use project_scan::git::parse_status;
+use project_scan::git::{parse_status, without_credentials};
 
 #[test]
 fn clean_branch_with_upstream() {
@@ -36,4 +36,28 @@ fn any_entry_line_is_dirty() {
 fn junk_does_not_panic() {
     let state = parse_status("# branch.ab nonsense\n# branch.ab +x -y\n\n");
     assert_eq!((state.ahead, state.behind), (None, None));
+}
+
+#[test]
+fn http_credentials_never_reach_the_catalog() {
+    for (url, want) in [
+        (
+            "https://user:s3cret@github.com/o/r.git",
+            "https://github.com/o/r.git",
+        ),
+        ("https://ghp_token@github.com/o/r", "https://github.com/o/r"),
+        (
+            "http://u:p@host.example:8080/o/r",
+            "http://host.example:8080/o/r",
+        ),
+        ("https://github.com/o/r@v2", "https://github.com/o/r@v2"),
+        ("git@github.com:o/r.git", "git@github.com:o/r.git"),
+        (
+            "ssh://git@github.com/o/r.git",
+            "ssh://git@github.com/o/r.git",
+        ),
+        ("", ""),
+    ] {
+        assert_eq!(without_credentials(url), want, "{url}");
+    }
 }

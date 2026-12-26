@@ -16,6 +16,32 @@ pub struct NodeConfig {
     /// Where this node's wear snapshots are; optional.
     #[serde(default)]
     pub wear: Option<WearSection>,
+    /// How `fleetctl serve` listens; defaults to loopback.
+    #[serde(default)]
+    pub serve: ServeSection,
+}
+
+/// How the node manager (`fleetctl serve`) listens.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct ServeSection {
+    /// Address and port to bind.
+    pub bind: String,
+    /// File holding the bearer token clients must send. Without
+    /// one the server only binds to a loopback address.
+    pub token_file: Option<PathBuf>,
+    /// Seconds between background scans.
+    pub refresh_secs: u64,
+}
+
+impl Default for ServeSection {
+    fn default() -> Self {
+        Self {
+            bind: "127.0.0.1:7600".to_string(),
+            token_file: None,
+            refresh_secs: 300,
+        }
+    }
 }
 
 /// Where this node's wear snapshots are.

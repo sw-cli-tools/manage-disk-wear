@@ -68,6 +68,18 @@ pub enum Command {
         #[arg(long, default_value = "df")]
         df: PathBuf,
     },
+    /// Run the node manager: serve this node's read-only JSON API.
+    Serve {
+        /// Node configuration for this host.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// git binary (looked up on PATH by default).
+        #[arg(long, default_value = "git")]
+        git: PathBuf,
+        /// df binary (looked up on PATH by default).
+        #[arg(long, default_value = "df")]
+        df: PathBuf,
+    },
 }
 
 /// Output formats of report-printing subcommands.
@@ -90,6 +102,9 @@ pub fn run() -> i32 {
             git,
         }) => crate::projects::run(&config, format, &git),
         Some(Command::System { config, format, df }) => crate::system::run(&config, format, &df),
+        Some(Command::Serve { config, git, df }) => {
+            node_api::run(&config, node_api::state::Tools { git, df })
+        }
         None => Cli::command().print_help().map_or(2, |()| 0),
     }
 }

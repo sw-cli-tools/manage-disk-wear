@@ -57,6 +57,7 @@ fn config(root: &Path) -> NodeConfig {
             skip: vec!["target".to_string()],
         },
         wear: None,
+        serve: Default::default(),
     }
 }
 
