@@ -1,0 +1,8 @@
+[package]
+name = "console-ui"
+description = "The fleet console web UI: static HTML, CSS, and JavaScript compiled into the binary."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true

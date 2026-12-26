@@ -4,7 +4,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/hub-store"]
+members = ["crates/hub-store", "crates/console-ui", "crates/hub-api"]
 
 [workspace.package]
 version = "0.1.0"
@@ -20,4 +20,9 @@ toml = "0.9"
 chrono = "0.4"
 ureq = { version = "2", default-features = false }
 tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
+axum = "0.8"
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+hub-store = { path = "crates/hub-store" }
+console-ui = { path = "crates/console-ui" }
 catalog-types = { path = "../fleet-catalog/crates/catalog-types" }

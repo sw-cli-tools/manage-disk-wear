@@ -42,7 +42,8 @@ fn get_json<T: DeserializeOwned>(
     }
     let response = request.call().map_err(|e| match e {
         ureq::Error::Status(code, _) => format!("{url}: HTTP {code}"),
-        ureq::Error::Transport(t) => format!("{url}: {t}"),
+        // ureq's transport error already names the URL.
+        ureq::Error::Transport(t) => t.to_string(),
     })?;
     let body = response
         .into_string()

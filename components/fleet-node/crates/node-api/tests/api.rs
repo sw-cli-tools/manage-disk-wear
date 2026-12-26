@@ -11,7 +11,7 @@ use catalog_types::config::{NodeConfig, NodeSection, ScanConfig};
 use catalog_types::{NodeFacts, NodeReport};
 use http_body_util::BodyExt;
 use node_api::auth::{bind_allowed, load_token, token_matches};
-use node_api::routes::router;
+use node_api::routes::{router, router_with_hub};
 use node_api::serve::{prepare, serve_on};
 use node_api::state::{AppState, Tools, gather, publish};
 use tower::ServiceExt;
@@ -285,4 +285,61 @@ async fn serves_over_a_real_loopback_socket_after_a_background_scan() {
     server.abort();
     assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
     assert!(answer.contains("\"project\":\"local/proj\""), "{answer}");
+}
+
+#[tokio::test]
+async fn hub_mode_adds_the_fleet_api_behind_the_token_and_the_ui_without_it() {
+    let nodes = [catalog_types::HubNode {
+        name: "testnode".to_string(),
+        url: "http://127.0.0.1:9".to_string(),
+        token_file: None,
+    }];
+    let hub = |token| {
+        let fleet = hub_store::Fleet::new("testnode", &nodes, vec![]);
+        router_with_hub(state(token), Some(fleet))
+    };
+    let ask = |router: axum::Router, path: &'static str, auth: Option<String>| async move {
+        let mut request = Request::builder().uri(path);
+        if let Some(value) = auth {
+            request = request.header("authorization", value);
+        }
+        let response = router
+            .oneshot(request.body(Body::empty()).expect("request"))
+            .await
+            .expect("answers");
+        response.status()
+    };
+    let good = Some(format!("Bearer {TOKEN}"));
+    assert_eq!(
+        ask(hub(Some(TOKEN)), "/api/fleet", None).await,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        ask(hub(Some(TOKEN)), "/api/fleet", good.clone()).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        ask(hub(Some(TOKEN)), "/v1/health", None).await,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        ask(hub(Some(TOKEN)), "/", None).await,
+        StatusCode::OK,
+        "the page itself needs no token"
+    );
+    assert_eq!(
+        ask(hub(Some(TOKEN)), "/assets/app.js", None).await,
+        StatusCode::OK
+    );
+    assert_eq!(ask(hub(None), "/api/fleet", None).await, StatusCode::OK);
+
+    // Without hub mode there is no fleet API and no UI.
+    assert_eq!(
+        ask(router(state(None)), "/api/fleet", None).await,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        ask(router(state(None)), "/", None).await,
+        StatusCode::NOT_FOUND
+    );
 }

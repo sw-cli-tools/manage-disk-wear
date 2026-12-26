@@ -12,19 +12,31 @@ use serde_json::json;
 
 use crate::state::{AppState, current};
 
-/// Build the router over shared state, with the token check on
+/// Build the node manager's router, with the token check on
 /// every route.
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    router_with_hub(state, None)
+}
+
+/// Build the router of a node manager that may also be a hub.
+/// With a fleet, `/api/fleet` joins the routes behind the token
+/// check, and the web UI files are served without one: they hold
+/// no data, and the page must load before a token can be typed.
+pub fn router_with_hub(state: AppState, fleet: Option<hub_store::Fleet>) -> Router {
+    let node = Router::new()
         .route("/v1/", get(crate::meta::index))
         .route("/v1/health", get(crate::meta::health))
         .route("/v1/projects", get(projects))
         .route("/v1/system", get(system))
-        .layer(axum::middleware::from_fn_with_state(
-            state.clone(),
-            crate::auth::require_token,
-        ))
-        .with_state(state)
+        .with_state(state.clone());
+    let token_check = axum::middleware::from_fn_with_state(state, crate::auth::require_token);
+    match fleet {
+        Some(fleet) => node
+            .merge(hub_api::api_router(fleet))
+            .layer(token_check)
+            .merge(hub_api::ui_router()),
+        None => node.layer(token_check),
+    }
 }
 
 /// `GET /v1/projects`: the latest `NodeReport`.

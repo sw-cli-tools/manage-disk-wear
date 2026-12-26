@@ -196,7 +196,7 @@ isolated checkouts, per-target directories on replaceable drives),
 `artifact-delivery` (staging layout, `current` symlink, never
 overwrite a running binary).
 
-## Sagas 6-8 -- fleet console  [SAGA 6 DONE, 7 NEXT]
+## Sagas 6-8 -- fleet console  [SAGA 6 DONE, 7 IN PROGRESS]
 
 Goal: a web front-end for managing projects across every Mac,
 Arch Linux, and cloud system: a node manager per system serving
@@ -250,3 +250,30 @@ incremental|keep-binaries|profile|target` (CLN-1..4, crate
 and the cleaner handle both, pinned by tests that run real
 `cargo`. Saga 7 keeps the cleanup UI (dry-run list and confirm in
 the browser) and bulk cleanup (CLN-5).
+
+### Saga 7 so far (steps 022, 023)
+
+Any node manager becomes a hub by setting `[hub] enabled = true`
+and listing the fleet's node managers under `[[hub.nodes]]` in
+its `config/node.toml`. New component `components/fleet-console`:
+
+| Crate | Role |
+| --- | --- |
+| `hub-store` | Pull `/v1/projects` and `/v1/system` from every node, keep the last answer per node, cache it as TOML |
+| `hub-api` | `GET /api/fleet` (behind the token) and the UI file routes |
+| `console-ui` | The web UI: HTML, CSS, JavaScript compiled into the binary |
+
+The UI has two views. Projects: every checkout in the fleet,
+with search, sort on any column, and filters (node, uncommitted
+changes, build output, saga); the view state is in the URL.
+Systems: one card per node with host facts, file systems, and
+stored drive wear. A node that does not answer is shown offline
+with its last data and the time it was last seen, also after a
+hub restart. The hub rewrites a node's cache file at most once
+per `cache_write_secs` (default 15 minutes).
+
+Checked in a real browser against three local node managers.
+Not yet done in Saga 7: the terminal (PTY-1..6, the main piece),
+the declared agent and model per checkout (CAT-2, CAT-3), the
+cleanup UI, and TLS (hub-to-node and browser-to-hub traffic is
+plain HTTP with a bearer token: private LAN only).

@@ -34,8 +34,12 @@ pub fn run(config: &Path, tools: Tools) -> i32 {
         let listener = TcpListener::bind(addr)
             .await
             .map_err(|e| format!("cannot listen on {addr}: {e}"))?;
+        let console = match config.hub.enabled {
+            true => format!(" and the fleet console at http://{addr}/"),
+            false => String::new(),
+        };
         eprintln!(
-            "fleetctl: node {} serving http://{addr}/v1/",
+            "fleetctl: node {} serving http://{addr}/v1/{console}",
             config.node.name
         );
         serve_on(listener, config, tools, state).await
@@ -77,6 +81,14 @@ pub async fn serve_on(
     tools: Tools,
     state: AppState,
 ) -> Result<(), String> {
+    let fleet = config.hub.enabled.then(|| {
+        let (fleet, problems) = hub_store::poll::open(&config.node.name, &config.hub);
+        problems.iter().for_each(|p| eprintln!("fleetctl: {p}"));
+        fleet
+    });
+    let poller = fleet
+        .clone()
+        .map(|fleet| tokio::spawn(hub_store::poll::poll(config.hub.clone(), fleet)));
     let refresher = tokio::spawn(refresh(config, tools, state.clone()));
     let stop = async {
         // If the signal cannot be installed, keep serving.
@@ -84,10 +96,11 @@ pub async fn serve_on(
             std::future::pending::<()>().await;
         }
     };
-    let served = axum::serve(listener, crate::routes::router(state))
+    let served = axum::serve(listener, crate::routes::router_with_hub(state, fleet))
         .with_graceful_shutdown(stop)
         .await;
     refresher.abort();
+    poller.iter().for_each(tokio::task::JoinHandle::abort);
     served.map_err(|e| format!("server stopped: {e}"))
 }
 
