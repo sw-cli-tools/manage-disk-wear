@@ -1,0 +1,8 @@
+agentrail-rs~|~1~|~2~|~0~|~1~|~/home/example/github/agentrail-rs~|~bash
+agentrail-rs~|~1~|~2~|~1~|~0~|~/home/example/github/agentrail-rs/crates~|~less
+agentrail-rs~|~1~|~2~|~1~|~1~|~/home/example/github/agentrail-rs~|~claude
+llm-qwen~|~0~|~1~|~1~|~1~|~/srv/models~|~llama-server
+broken line without separators
+odd~|~x~|~1~|~1~|~1~|~/tmp~|~sh
+scratch~|~0~|~1~|~1~|~1~|~~|~
+odd path~|~0~|~1~|~1~|~1~|~/srv/a~|~b~|~vim

@@ -1,0 +1,20 @@
+[package]
+name = "pty-serve"
+description = "Browser terminals for the node manager: a PTY attached to a tmux session, streamed over a WebSocket."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+axum.workspace = true
+portable-pty.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+tokio-tungstenite.workspace = true
+tokio = { workspace = true, features = ["net", "io-util"] }

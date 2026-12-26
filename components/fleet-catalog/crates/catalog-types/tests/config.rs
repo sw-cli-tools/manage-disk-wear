@@ -24,6 +24,12 @@ fn committed_example_parses() {
     assert_eq!(config.serve.bind, "127.0.0.1:7600");
     assert_eq!(config.serve.refresh_secs, 300);
     assert_eq!(config.scan.roots, [PathBuf::from("/home/example/github")]);
+    assert!(!config.hub.enabled && config.hub.nodes.is_empty());
+    assert_eq!(
+        config.terminal,
+        catalog_types::config::TerminalSection::default()
+    );
+    assert!(!config.terminal.enabled, "terminals are off unless enabled");
     assert_eq!(config.scan.max_depth, 6);
     assert_eq!(config.scan.skip, ["target", "node_modules"]);
 }

@@ -26,6 +26,26 @@ pub struct NodeConfig {
     /// default.
     #[serde(default)]
     pub hub: crate::hub::HubSection,
+    /// Browser terminals on this node; off by default.
+    #[serde(default)]
+    pub terminal: TerminalSection,
+}
+
+/// Whether and how this node manager serves terminals
+/// (`docs/features.md` PTY-1..4). A terminal is a shell as the
+/// user running `fleetctl serve`, so it is off unless enabled.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct TerminalSection {
+    /// Whether `/v1/terminal` and `/v1/sessions` are served.
+    pub enabled: bool,
+    /// The `tmux` program; `None` means `tmux` on the PATH.
+    pub tmux: Option<PathBuf>,
+    /// A private tmux socket name (`tmux -L`); `None` uses the
+    /// user's default server, so sessions started over SSH show.
+    pub tmux_socket: Option<String>,
+    /// The shell used when tmux is absent; `None` means `$SHELL`.
+    pub shell: Option<PathBuf>,
 }
 
 /// Settings of `fleetctl clean`.

@@ -20,7 +20,7 @@ toml = "0.9"
 chrono = "0.4"
 ureq = { version = "2", default-features = false }
 tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 hub-store = { path = "crates/hub-store" }

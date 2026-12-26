@@ -28,7 +28,8 @@ pub fn router_with_hub(state: AppState, fleet: Option<hub_store::Fleet>) -> Rout
         .route("/v1/health", get(crate::meta::health))
         .route("/v1/projects", get(projects))
         .route("/v1/system", get(system))
-        .with_state(state.clone());
+        .with_state(state.clone())
+        .merge(pty_serve::router(crate::state::terminal(&state)));
     let token_check = axum::middleware::from_fn_with_state(state, crate::auth::require_token);
     match fleet {
         Some(fleet) => node

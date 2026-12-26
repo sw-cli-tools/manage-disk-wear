@@ -40,6 +40,7 @@ fn config(root: &Path) -> NodeConfig {
         serve: Default::default(),
         clean: Default::default(),
         hub: Default::default(),
+        terminal: Default::default(),
     }
 }
 
@@ -55,6 +56,12 @@ fn state(token: Option<&str>) -> AppState {
         node: Arc::from("testnode"),
         token: token.map(Arc::from),
         snapshot: Arc::default(),
+        terminal: Arc::new(pty_serve::Settings {
+            enabled: false,
+            tmux: "tmux".into(),
+            tmux_socket: None,
+            shell: "/bin/sh".into(),
+        }),
     }
 }
 
@@ -342,4 +349,27 @@ async fn hub_mode_adds_the_fleet_api_behind_the_token_and_the_ui_without_it() {
         ask(router(state(None)), "/", None).await,
         StatusCode::NOT_FOUND
     );
+}
+
+#[tokio::test]
+async fn terminal_routes_sit_behind_the_token_and_are_off_by_default() {
+    let ask = |token: Option<&'static str>, auth: Option<String>| async move {
+        let mut request = Request::builder().uri("/v1/sessions");
+        if let Some(value) = auth {
+            request = request.header("authorization", value);
+        }
+        let response = router(state(token))
+            .oneshot(request.body(Body::empty()).expect("request"))
+            .await
+            .expect("answers");
+        response.status()
+    };
+    assert_eq!(ask(Some(TOKEN), None).await, StatusCode::UNAUTHORIZED);
+    let good = Some(format!("Bearer {TOKEN}"));
+    assert_eq!(
+        ask(Some(TOKEN), good).await,
+        StatusCode::FORBIDDEN,
+        "disabled"
+    );
+    assert_eq!(ask(None, None).await, StatusCode::FORBIDDEN, "disabled");
 }

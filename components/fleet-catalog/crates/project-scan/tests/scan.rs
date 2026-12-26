@@ -60,6 +60,7 @@ fn config(root: &Path) -> NodeConfig {
         serve: Default::default(),
         clean: Default::default(),
         hub: Default::default(),
+        terminal: Default::default(),
     }
 }
 

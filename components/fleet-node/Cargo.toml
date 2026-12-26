@@ -4,7 +4,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/fleetctl", "crates/node-facts", "crates/node-api", "crates/build-clean"]
+members = ["crates/fleetctl", "crates/node-facts", "crates/node-api", "crates/build-clean", "crates/pty-serve"]
 
 [workspace.package]
 version = "0.1.0"
@@ -24,8 +24,12 @@ catalog-types = { path = "../fleet-catalog/crates/catalog-types" }
 build-clean = { path = "crates/build-clean" }
 fs2 = "0.4"
 node-api = { path = "crates/node-api" }
-axum = "0.8"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "time", "macros", "io-util"] }
+axum = { version = "0.8", features = ["ws"] }
+portable-pty = "0.9"
+pty-serve = { path = "crates/pty-serve" }
+tokio-tungstenite = "0.28"
+futures-util = "0.3"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "time", "macros", "io-util", "sync"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 node-facts = { path = "crates/node-facts" }

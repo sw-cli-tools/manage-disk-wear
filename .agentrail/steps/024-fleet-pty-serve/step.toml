@@ -1,0 +1,8 @@
+number = 24
+slug = "fleet-pty-serve"
+status = "pending"
+description = "Saga 7 step 3, test-first. Crate pty-serve in components/fleet-node and a [te..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T22:36:48"
+commits = []

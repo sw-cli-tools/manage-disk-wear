@@ -1,0 +1,8 @@
+number = 25
+slug = "fleet-console-terminal"
+status = "pending"
+description = "Saga 7 step 4. Hub: /api/terminal (WebSocket proxy to the chosen node's /v1/t..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T22:36:48"
+commits = []

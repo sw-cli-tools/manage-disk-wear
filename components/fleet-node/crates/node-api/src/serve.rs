@@ -70,6 +70,18 @@ pub fn prepare(config: &Path) -> Result<(NodeConfig, AppState, SocketAddr), Stri
         node: Arc::from(config.node.name.as_str()),
         token: token.map(Arc::from),
         snapshot: Arc::default(),
+        terminal: Arc::new(pty_serve::Settings {
+            enabled: config.terminal.enabled,
+            tmux: config
+                .terminal
+                .tmux
+                .clone()
+                .unwrap_or_else(|| "tmux".into()),
+            tmux_socket: config.terminal.tmux_socket.clone(),
+            shell: config.terminal.shell.clone().unwrap_or_else(|| {
+                std::env::var_os("SHELL").map_or_else(|| "/bin/sh".into(), Into::into)
+            }),
+        }),
     };
     Ok((config, state, addr))
 }

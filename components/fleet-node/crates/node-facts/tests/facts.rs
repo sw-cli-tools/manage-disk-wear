@@ -68,6 +68,7 @@ fn config(wear: Option<PathBuf>) -> NodeConfig {
         serve: Default::default(),
         clean: Default::default(),
         hub: Default::default(),
+        terminal: Default::default(),
     }
 }
 

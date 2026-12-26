@@ -56,3 +56,13 @@ cache_write_secs = 900
 # name = "max"
 # url = "http://max.local:7600"
 # token_file = "/etc/fleetctl/max.token"   # the token max expects
+
+# Browser terminals (docs/features.md PTY-1..4). Off by default:
+# a terminal is a shell as the user running `fleetctl serve`, for
+# anyone who holds this node's token. Sessions live in tmux, so
+# they outlive the browser tab, the hub, and the node manager.
+[terminal]
+enabled = false
+# tmux = "/usr/bin/tmux"     # default: tmux on the PATH
+# tmux_socket = "fleet"      # default: your normal tmux server
+# shell = "/bin/zsh"         # used only when tmux is absent

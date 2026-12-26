@@ -35,6 +35,8 @@ pub struct AppState {
     pub token: Option<Arc<str>>,
     /// The latest snapshot; `None` until the first scan ends.
     pub snapshot: Arc<RwLock<Option<Arc<Snapshot>>>>,
+    /// How this node serves browser terminals.
+    pub terminal: Arc<pty_serve::Settings>,
 }
 
 /// Scan the node once. Blocking: call it off the async runtime.
@@ -69,4 +71,24 @@ pub fn current(state: &AppState) -> Option<Arc<Snapshot>> {
         .read()
         .unwrap_or_else(|e| e.into_inner())
         .clone()
+}
+
+/// The terminal routes' view of this node: its settings, and the
+/// rule that a terminal may only start in a checkout the latest
+/// scan reports (or the home directory).
+pub fn terminal(state: &AppState) -> pty_serve::Terminal {
+    let scans = state.clone();
+    pty_serve::Terminal {
+        settings: state.terminal.clone(),
+        checkout: Arc::new(move |path| {
+            let snapshot = current(&scans)?;
+            let known = snapshot
+                .report
+                .placements
+                .iter()
+                .any(|p| p.path == std::path::Path::new(path));
+            known.then(|| PathBuf::from(path))
+        }),
+        home: std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from),
+    }
 }
