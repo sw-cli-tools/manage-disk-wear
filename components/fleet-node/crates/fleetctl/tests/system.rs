@@ -94,7 +94,7 @@ fn toml_and_json_round_trip() {
 }
 
 #[test]
-fn binary_reports_this_machine_and_flags_a_missing_store() {
+fn binary_reports_this_machine_and_only_flags_a_broken_store() {
     let dir = std::env::temp_dir().join(format!("fleetctl-system-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     let config = dir.join("node.toml");
@@ -117,9 +117,24 @@ fn binary_reports_this_machine_and_flags_a_missing_store() {
     assert_eq!(facts.node, "here");
     assert!(facts.filesystems.iter().any(|f| f.mount_point == "/"));
 
-    let out = run(
-        "[node]\nname = \"here\"\n[scan]\nroots = []\n[wear]\nsnapshots = \"/nonexistent/s\"\n",
-    );
+    // A snapshot directory that does not exist yet is not a problem.
+    let wear = |store: &std::path::Path| {
+        format!(
+            "[node]\nname = \"here\"\n[scan]\nroots = []\n[wear]\nsnapshots = \"{}\"\n",
+            store.display()
+        )
+    };
+    let out = run(&wear(&dir.join("no-snapshots-yet")));
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stderr.is_empty());
+    let facts: NodeFacts = serde_json::from_slice(&out.stdout).expect("stdout is JSON");
+    assert!(facts.problems.is_empty() && facts.drives.is_empty());
+
+    // An unreadable series file is.
+    let store = dir.join("snapshots");
+    std::fs::create_dir_all(&store).expect("store dir");
+    std::fs::write(store.join("here-BAD.toml"), "samples = 3").expect("bad series");
+    let out = run(&wear(&store));
     assert_eq!(out.status.code(), Some(1));
     let facts: NodeFacts = serde_json::from_slice(&out.stdout).expect("stdout is JSON");
     assert_eq!(facts.problems.len(), 1);

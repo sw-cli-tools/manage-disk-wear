@@ -102,10 +102,28 @@ fn bad_series_file_is_a_problem_and_the_rest_survive() {
 }
 
 #[test]
-fn missing_store_is_a_problem_not_a_panic() {
+fn missing_store_is_the_same_as_an_empty_one() {
     let (drives, problems) = drive_wear(Path::new("/nonexistent/snapshots"), "large12");
     assert!(drives.is_empty());
-    assert_eq!(problems.len(), 1);
+    assert!(
+        problems.is_empty(),
+        "no snapshots yet is not a problem: {problems:?}"
+    );
+    let (drives, problems) = drive_wear(&tmp("empty-store"), "large12");
+    assert!(drives.is_empty() && problems.is_empty());
+}
+
+#[test]
+fn store_path_that_is_not_a_directory_is_a_problem() {
+    let file = tmp("notdir").join("snapshots");
+    std::fs::write(&file, "a file, not a directory").expect("written");
+    let (drives, problems) = drive_wear(&file, "large12");
+    assert!(drives.is_empty());
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].contains("cannot read wear snapshots"),
+        "{problems:?}"
+    );
 }
 
 #[test]

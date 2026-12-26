@@ -13,6 +13,9 @@ use wear_store::series::{Series, load};
 pub fn drive_wear(store_dir: &Path, node: &str) -> (Vec<DriveWear>, Vec<String>) {
     let entries = match std::fs::read_dir(store_dir) {
         Ok(entries) => entries,
+        // No directory yet means no snapshots yet: `wearctl` has
+        // not run here. Same as an empty store, not a problem.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Vec::new(), Vec::new()),
         Err(e) => {
             let why = format!("cannot read wear snapshots {}: {e}", store_dir.display());
             return (Vec::new(), vec![why]);
