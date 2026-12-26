@@ -35,3 +35,24 @@ refresh_secs = 300                 # seconds between background scans
 # gitignored).
 [clean]
 audit_log = "state/clean-audit.toml"
+
+# Hub mode: this node manager also pulls every node listed here
+# (itself included) and serves the fleet view and the web UI. Any
+# node can be a hub; a browser uses one hub at a time. The hub
+# keeps each node's last answer under cache_dir so powered-down
+# nodes still show, and rewrites a node's cache file at most once
+# per cache_write_secs.
+[hub]
+enabled = false
+poll_secs = 60
+cache_dir = "state/hub"
+cache_write_secs = 900
+
+# [[hub.nodes]]
+# name = "large12"
+# url = "http://127.0.0.1:7600"
+#
+# [[hub.nodes]]
+# name = "max"
+# url = "http://max.local:7600"
+# token_file = "/etc/fleetctl/max.token"   # the token max expects

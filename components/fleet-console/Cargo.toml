@@ -1,0 +1,23 @@
+# Component `fleet-console`: the hub side of the fleet console
+# (docs/features.md, docs/plan.md Saga 7): pull every node manager,
+# cache the answers, serve the fleet view and the web UI.
+
+[workspace]
+resolver = "3"
+members = ["crates/hub-store"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Michael A Wright"]
+repository = "https://github.com/sw-cli-tools/manage-disk-wear"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+chrono = "0.4"
+ureq = { version = "2", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
+catalog-types = { path = "../fleet-catalog/crates/catalog-types" }

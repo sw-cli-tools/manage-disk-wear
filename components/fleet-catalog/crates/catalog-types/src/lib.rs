@@ -5,15 +5,18 @@
 //!
 //! Modules: `placement` (one checkout and its facts), `project`
 //! (project identity from a git remote), `system` (host, file
-//! system, and drive wear facts), `config` (the per-node
+//! system, and drive wear facts), `hub` (what a hub pulls and
+//! serves), `config` (the per-node
 //! `config/node.toml` schema and loader).
 
 pub mod config;
+pub mod hub;
 pub mod placement;
 pub mod project;
 pub mod system;
 
 pub use config::{ConfigError, NodeConfig, ScanConfig, ServeSection};
+pub use hub::{FleetView, HubNode, HubSection, NodeView};
 pub use placement::{BuildDir, GitState, NodeReport, Placement, SagaStatus, Usage};
 pub use project::project_id;
 pub use system::{DriveWear, FileSystem, HostFacts, NodeFacts};

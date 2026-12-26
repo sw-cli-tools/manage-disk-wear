@@ -22,6 +22,10 @@ pub struct NodeConfig {
     /// Where `fleetctl clean` logs what it deletes.
     #[serde(default)]
     pub clean: CleanSection,
+    /// Hub mode: which node managers to pull and serve; off by
+    /// default.
+    #[serde(default)]
+    pub hub: crate::hub::HubSection,
 }
 
 /// Settings of `fleetctl clean`.

@@ -39,6 +39,7 @@ fn config(root: &Path) -> NodeConfig {
         wear: None,
         serve: Default::default(),
         clean: Default::default(),
+        hub: Default::default(),
     }
 }
 

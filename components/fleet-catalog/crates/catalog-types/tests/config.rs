@@ -57,3 +57,24 @@ fn bad_toml_is_a_parse_error() {
     assert!(matches!(err, ConfigError::Parse { .. }), "{err}");
     assert!(err.to_string().contains("node.toml"), "{err}");
 }
+
+#[test]
+fn hub_section_lists_nodes() {
+    let path = tmp_file(
+        "hub",
+        "[node]\nname = \"large12\"\n[scan]\nroots = []\n[hub]\nenabled = true\npoll_secs = 30\n\
+         [[hub.nodes]]\nname = \"large12\"\nurl = \"http://127.0.0.1:7600\"\n\
+         [[hub.nodes]]\nname = \"max\"\nurl = \"http://max:7600\"\ntoken_file = \"/etc/fleetctl/max.token\"\n",
+    );
+    let hub = load(&path).expect("loads").hub;
+    assert!(hub.enabled);
+    assert_eq!(hub.poll_secs, 30);
+    assert_eq!(hub.cache_dir, PathBuf::from("state/hub"));
+    let names: Vec<_> = hub.nodes.iter().map(|n| n.name.as_str()).collect();
+    assert_eq!(names, ["large12", "max"]);
+    assert_eq!(
+        hub.nodes[1].token_file,
+        Some(PathBuf::from("/etc/fleetctl/max.token"))
+    );
+    assert_eq!(hub.nodes[0].token_file, None);
+}
