@@ -12,5 +12,5 @@ pub mod placement;
 pub mod project;
 
 pub use config::{ConfigError, NodeConfig, ScanConfig};
-pub use placement::{BuildDir, GitState, Placement, SagaStatus, Usage};
+pub use placement::{BuildDir, GitState, NodeReport, Placement, SagaStatus, Usage};
 pub use project::project_id;

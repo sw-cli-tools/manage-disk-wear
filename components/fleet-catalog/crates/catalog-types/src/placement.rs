@@ -7,6 +7,21 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+/// What one node reports about its project checkouts: the answer
+/// of `fleetctl projects` and of the node manager's projects
+/// endpoint.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeReport {
+    /// Fleet name of the reporting node.
+    pub node: String,
+    /// Problems that belong to no placement (an unreadable root).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<String>,
+    /// Every placement found, sorted by path.
+    #[serde(default)]
+    pub placements: Vec<Placement>,
+}
+
 /// One checkout of a project: (project, node, path) plus facts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Placement {

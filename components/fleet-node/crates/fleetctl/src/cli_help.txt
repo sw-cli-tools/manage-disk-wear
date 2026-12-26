@@ -1,0 +1,30 @@
+NOTES:
+  Configuration lives in config/node.toml at the repository root:
+  this node's fleet name and the directories that hold its project
+  checkouts.
+
+  fleetctl projects scans those directories and prints one row per
+  placement (a git checkout): project id, path, branch and git
+  state, agentrail saga and step, total size and reclaimable build
+  size. The scan is read-only: it never writes to a checkout, and
+  git is run so that it does not refresh the index. Values the
+  scan could not establish are printed as "unknown", never
+  guessed; the reason is listed per placement. Exit 0: clean scan;
+  1: some placements or roots had problems (reasons on stderr for
+  the human format, in the report for toml and json); 2: the
+  configuration did not load.
+
+AI CODING AGENT INSTRUCTIONS:
+  1. The report schema is NodeReport and Placement in
+     components/fleet-catalog/crates/catalog-types; --format toml
+     and --format json print exactly that type. Parse those, not
+     the human table.
+  2. Feature ids (CAT-1, PRJ-5, ...) refer to docs/features.md;
+     cite them in tests and commits.
+  3. The tests are the record: cargo test --workspace in
+     components/fleet-catalog and components/fleet-node; add a
+     failing test before new behavior. Tests build their own
+     repositories in unique temp directories.
+  4. Before claiming a change is done: cargo fmt, cargo clippy
+     --all-targets --all-features -- -D warnings, cargo test, and
+     sw-checklist, all from the component directory.
