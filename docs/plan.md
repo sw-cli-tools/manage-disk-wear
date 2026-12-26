@@ -196,7 +196,7 @@ isolated checkouts, per-target directories on replaceable drives),
 `artifact-delivery` (staging layout, `current` symlink, never
 overwrite a running binary).
 
-## Sagas 6-8 -- fleet console  [PROPOSED]
+## Sagas 6-8 -- fleet console  [SAGA 6 IN PROGRESS]
 
 Goal: a web front-end for managing projects across every Mac,
 Arch Linux, and cloud system: a node manager per system serving
@@ -208,14 +208,16 @@ cleanup that can keep binaries. `docs/features.md` is the feature
 list, design rationale, and non-functional requirements; feature
 ids below refer to it.
 
-These sagas overlap Sagas 2 and 3 (one daemon per node, one web
-UI). Whether to fold them together, and whether Saga 6 starts
-before Saga 1 finishes, are open decisions D-1 and D-2 in
-`docs/features.md`; this section is not scheduled until they are
-settled.
+These sagas overlap Sagas 2 and 3. Decided 2026-12-26
+(`docs/features.md` D-1, D-2): Saga 3 is folded into the console,
+Saga 2's job runner is served by the node manager, and Saga 6
+runs beside Saga 1. Because `.agentrail/` holds one active saga,
+Saga 6 steps are recorded in the linux-telemetry saga with a
+`fleet` slug prefix and closed out of order (`agentrail close`),
+leaving the Saga 1 cursor where it is.
 
 | Saga | Component(s)                    | Planned steps |
 | ---- | ------------------------------- | ------------- |
-| 6 fleet-node    | `fleet-catalog`, `fleet-node`   | `catalog-types` (shared TOML/JSON types), `project-scan` (repositories under configured roots, git state, on-disk usage, build dirs: CAT-1, PRJ-5, CLN-1), `saga-read` (read-only `.agentrail/` status: CAT-2), `node-facts` (file systems, wear from the snapshot store: SYS-1..4), `node-api` + `fleet-noded` (read-only JSON API, systemd and launchd units, `fleetctl`: ARC-1, ARC-4) |
+| 6 fleet-node    | `fleet-catalog`, `fleet-node`   | `catalog-types` (shared TOML/JSON types), `project-scan` (repositories under configured roots, git state, on-disk usage, build dirs: CAT-1, PRJ-5, CLN-1), `saga-read` (read-only `.agentrail/` status: CAT-2), `node-facts` (file systems, wear from the snapshot store: SYS-1..4), `fleetctl` (one binary: `fleetctl projects` and friends, then `fleetctl serve` as the node manager with a read-only JSON API, systemd and launchd units: ARC-1, ARC-4) |
 | 7 fleet-console | `fleet-node`, `fleet-console`   | `hub-store` (pull, cache, last-seen: ARC-2, ARC-3), `console-ui` Systems and Projects views (SYS, PRJ-1..4), `pty-serve` + terminal page (tmux attach over WebSocket, one terminal at a time: PTY-1..4, PTY-6), `agent-detect` + session catalog (CAT-3..5), `build-clean` (levels, dry run, audit log: CLN-2..4) |
 | 8 fleet-models  | `fleet-models`, `fleet-console` | `model-inventory` (LLM-1, LLM-2), `model-serve` (TOML server definitions, start/stop/status: LLM-3..5), `gpu-facts` (nvidia-smi and Apple silicon sources: GPU-1..3), session launch with declared CLI and model (PTY-5, CAT-6) |

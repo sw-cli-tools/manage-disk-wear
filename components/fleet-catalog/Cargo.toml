@@ -1,0 +1,20 @@
+# Component `fleet-catalog`: shared catalog types and the read-only
+# scanners behind the fleet console (docs/features.md, docs/plan.md
+# Saga 6). No network, no daemon.
+
+[workspace]
+resolver = "3"
+members = ["crates/catalog-types", "crates/project-scan"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Michael A Wright"]
+repository = "https://github.com/sw-cli-tools/manage-disk-wear"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+thiserror = "2"
+catalog-types = { path = "crates/catalog-types" }

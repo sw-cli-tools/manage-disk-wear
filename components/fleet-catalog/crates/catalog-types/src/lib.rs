@@ -1,0 +1,16 @@
+//! Shared types of the fleet catalog (`docs/features.md`): what a
+//! node manager reports about its node and what hubs and the UI
+//! consume. TOML where state lives, JSON on the wire; both come
+//! from the same serde types.
+//!
+//! Modules: `placement` (one checkout and its facts), `project`
+//! (project identity from a git remote), `config` (the per-node
+//! `config/node.toml` schema and loader).
+
+pub mod config;
+pub mod placement;
+pub mod project;
+
+pub use config::{ConfigError, NodeConfig, ScanConfig};
+pub use placement::{BuildDir, GitState, Placement, SagaStatus, Usage};
+pub use project::project_id;

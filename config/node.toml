@@ -1,0 +1,14 @@
+# Node manager configuration for the fleet console (schema in
+# components/fleet-catalog/crates/catalog-types/src/config.rs).
+# Copy and edit per node.
+
+[node]
+name = "example-arch-node"         # same name as config/fleet.toml [host]
+
+# Where project checkouts live on this node. A directory holding
+# `.git` is a placement; the search does not look inside one for
+# more, never follows symlinks, and skips hidden directories.
+[scan]
+roots = ["/home/example/github"]
+max_depth = 6                      # directory levels below a root
+skip = ["target", "node_modules"]  # names never entered

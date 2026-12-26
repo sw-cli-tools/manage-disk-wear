@@ -1,0 +1,78 @@
+//! Per-node configuration (`config/node.toml`): which node this
+//! is and where its project checkouts live. The example file at
+//! the repository root doubles as a test fixture.
+
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+/// The whole of `config/node.toml`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct NodeConfig {
+    /// Identity of this node.
+    pub node: NodeSection,
+    /// Where and how to look for project checkouts.
+    pub scan: ScanConfig,
+}
+
+/// Identity of this node.
+#[derive(Debug, Clone, Deserialize)]
+pub struct NodeSection {
+    /// Stable fleet name (for example `large12`).
+    pub name: String,
+}
+
+/// Where and how to look for project checkouts.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ScanConfig {
+    /// Directories searched for git repositories.
+    pub roots: Vec<PathBuf>,
+    /// How many directory levels below a root to search.
+    #[serde(default = "default_max_depth")]
+    pub max_depth: u32,
+    /// Directory names never entered while searching (hidden
+    /// directories are always skipped).
+    #[serde(default = "default_skip")]
+    pub skip: Vec<String>,
+}
+
+/// Why a node configuration could not be loaded.
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    /// The file could not be read.
+    #[error("cannot read {path}: {source}")]
+    Read {
+        /// File that failed.
+        path: PathBuf,
+        /// Underlying I/O error.
+        source: std::io::Error,
+    },
+    /// The file is not valid TOML for this schema.
+    #[error("cannot parse {path}: {source}")]
+    Parse {
+        /// File that failed.
+        path: PathBuf,
+        /// Underlying TOML error.
+        source: Box<toml::de::Error>,
+    },
+}
+
+/// Load and validate a node configuration file.
+pub fn load(path: &Path) -> Result<NodeConfig, ConfigError> {
+    let text = std::fs::read_to_string(path).map_err(|source| ConfigError::Read {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    toml::from_str(&text).map_err(|source| ConfigError::Parse {
+        path: path.to_path_buf(),
+        source: Box::new(source),
+    })
+}
+
+fn default_max_depth() -> u32 {
+    6
+}
+
+fn default_skip() -> Vec<String> {
+    vec!["target".to_string(), "node_modules".to_string()]
+}

@@ -1,6 +1,6 @@
 # Fleet console -- features
 
-Status: proposed design, nothing here is built yet. This document
+Status: design; Saga 6 is in progress (see `docs/plan.md`). This document
 describes the web front-end for managing projects across the Mac
 and Arch Linux systems, the node manager that backs it, and the
 features considered for later. `docs/plan.md` stays the normative
@@ -49,7 +49,7 @@ binary names here (`fleet-*`) are chosen not to depend on it.
 | Term         | Meaning |
 | ------------ | ------- |
 | node         | One system: a Mac, an Arch Linux machine, or a cloud VM |
-| node manager | The daemon on a node (`fleet-noded`). Owns that node's facts, PTYs, and actions |
+| node manager | The daemon on a node (`fleetctl serve`). Owns that node's facts, PTYs, and actions |
 | hub          | A node manager that also serves the web UI and aggregates the other nodes |
 | project      | One repository, identified by its normalized git remote URL (fallback: directory name) |
 | placement    | One checkout of a project: (project, node, path) |
@@ -120,7 +120,7 @@ module). Proposed split:
 | Component       | Crates (proposed) | Role |
 | --------------- | ----------------- | ---- |
 | `fleet-catalog` | `catalog-types`, `project-scan`, `saga-read`, `agent-detect` | Shared types and the read-only scanners; no network, no daemon |
-| `fleet-node`    | `node-facts`, `build-clean`, `pty-serve`, `node-api`, `fleet-noded` | The per-node daemon |
+| `fleet-node`    | `node-facts`, `build-clean`, `pty-serve`, `node-api`, `fleetctl` | The per-node daemon and its CLI: one binary, `fleetctl serve` is the node manager |
 | `fleet-models`  | `model-inventory`, `model-serve`, `gpu-facts` | Local model listing, server control, GPU telemetry |
 | `fleet-console` | `hub-store`, `hub-api`, `console-ui`, `fleet-consoled` | Aggregation, relay, and the embedded web UI |
 
@@ -140,7 +140,7 @@ wear dashboard on large12 (Saga 3). They overlap with this design:
 Recommendation: one daemon per node and one web UI for the fleet.
 Saga 3 is folded into `fleet-console`; Saga 2's `job-runner` stays
 its own crate and is served by the node manager instead of a
-second daemon. This is an open decision (section 9, D-1).
+second daemon. Decided 2026-12-26 (section 9, D-1).
 
 ## 4. Features
 
@@ -406,12 +406,19 @@ Saga 6 is useful alone: `curl` and `fleetctl` already answer
 "what is where and how big" before any UI exists, and every later
 view is a rendering of an endpoint it ships.
 
-## 9. Open decisions
+## 9. Decisions
+
+Settled 2026-12-26:
+
+| Id  | Question | Decision |
+| --- | -------- | -------- |
+| D-1 | Fold Saga 3 (wear dashboard) into the console and serve Saga 2's job runner from the node manager, or keep three daemons? | Fold: one daemon per node, one UI |
+| D-2 | Start the console sagas now, or after Saga 1 finishes (forecast, SAS support, CLI, collector)? | Saga 6 starts now, beside Saga 1; it reads existing snapshots and needs nothing from the remaining Saga 1 steps |
+
+Open:
 
 | Id  | Question | Recommendation |
 | --- | -------- | -------------- |
-| D-1 | Fold Saga 3 (wear dashboard) into the console and serve Saga 2's job runner from the node manager, or keep three daemons? | Fold: one daemon per node, one UI |
-| D-2 | Start the console sagas now, or after Saga 1 finishes (forecast, SAS support, CLI, collector)? | Saga 6 can start now; it reads existing snapshots and needs nothing from the remaining Saga 1 steps |
 | D-3 | Plain JavaScript UI or Yew/WASM as in ATN? | Plain JavaScript first (section 5) |
 | D-4 | Which Apple silicon GPU source to standardize on (`GPU-2`)? | Try `macmon` first; decide in the step, from real output on max and super |
 | D-5 | TLS on the LAN, or token over HTTP plus Tailscale off-LAN? | Token over HTTP on the private interface first; TLS when a second operator or an untrusted LAN appears |

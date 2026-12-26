@@ -1,0 +1,46 @@
+//! Node configuration loading: the committed example parses,
+//! defaults apply, and bad input is a typed error.
+
+use std::path::PathBuf;
+
+use catalog_types::config::{ConfigError, load};
+
+fn tmp_file(name: &str, text: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("catalog-types-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("tmp dir created");
+    let path = dir.join("node.toml");
+    std::fs::write(&path, text).expect("fixture written");
+    path
+}
+
+#[test]
+fn committed_example_parses() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../config/node.toml");
+    let config = load(&path).expect("example config loads");
+    assert_eq!(config.node.name, "example-arch-node");
+    assert_eq!(config.scan.roots, [PathBuf::from("/home/example/github")]);
+    assert_eq!(config.scan.max_depth, 6);
+    assert_eq!(config.scan.skip, ["target", "node_modules"]);
+}
+
+#[test]
+fn defaults_apply_when_omitted() {
+    let path = tmp_file("defaults", "[node]\nname = \"n\"\n[scan]\nroots = []\n");
+    let config = load(&path).expect("loads");
+    assert_eq!(config.scan.max_depth, 6);
+    assert_eq!(config.scan.skip, ["target", "node_modules"]);
+}
+
+#[test]
+fn missing_file_is_a_read_error() {
+    let err = load(&PathBuf::from("/nonexistent/node.toml")).expect_err("must fail");
+    assert!(matches!(err, ConfigError::Read { .. }), "{err}");
+}
+
+#[test]
+fn bad_toml_is_a_parse_error() {
+    let path = tmp_file("bad", "[node]\nname = 3\n");
+    let err = load(&path).expect_err("must fail");
+    assert!(matches!(err, ConfigError::Parse { .. }), "{err}");
+    assert!(err.to_string().contains("node.toml"), "{err}");
+}
