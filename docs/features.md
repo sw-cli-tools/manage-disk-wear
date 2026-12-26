@@ -1,0 +1,418 @@
+# Fleet console -- features
+
+Status: proposed design, nothing here is built yet. This document
+describes the web front-end for managing projects across the Mac
+and Arch Linux systems, the node manager that backs it, and the
+features considered for later. `docs/plan.md` stays the normative
+roadmap; its "Sagas 6-8" section schedules what is described here.
+
+Feature ids (`SYS-1`, `PRJ-3`, ...) are stable handles: saga step
+prompts, tests, and commit messages cite them so every shipped
+behavior traces back to a line in this file.
+
+## 1. Purpose
+
+The fleet runs many projects at once. Each project has a checkout
+on one or more systems, usually one AI coding agent working an
+agentrail saga, a model behind that agent (cloud or local), and a
+build tree that grows without limit. Today the only way to know
+what is running where is to SSH around and look.
+
+The first goal of this repository is to keep write-heavy work off
+drives that are expensive to replace (the soldered or proprietary
+Mac SSDs) and on drives that are cheap to replace (removable Arch
+SSDs and HDs). That decision needs three things in one place:
+
+1. Where each project is being worked on, by which agent CLI and
+   model, at which saga step.
+2. What each system's drives look like: wear, free space, and how
+   much of the used space is rebuildable build output.
+3. A way to act: open a terminal on any system, clean a build
+   tree, start or stop a local model server.
+
+The fleet console is that place. all-together-now (ATN) solves a
+different problem: it coordinates several agents inside one
+effort, with message routing, a shared wiki, and many terminals
+on screen at once. It is used here as a working reference for one
+thing it already does, serving PTYs that a Rust server owns to
+terminals in a browser, and not as a base to extend. The fleet
+console tracks every project on every system, treats the machines
+themselves (drives, file systems, GPUs, models) as first-class,
+and normally shows one terminal at a time.
+
+The repository is named for its first goal. If the console grows
+past disk wear the repository may be renamed; component and
+binary names here (`fleet-*`) are chosen not to depend on it.
+
+## 2. Vocabulary
+
+| Term         | Meaning |
+| ------------ | ------- |
+| node         | One system: a Mac, an Arch Linux machine, or a cloud VM |
+| node manager | The daemon on a node (`fleet-noded`). Owns that node's facts, PTYs, and actions |
+| hub          | A node manager that also serves the web UI and aggregates the other nodes |
+| project      | One repository, identified by its normalized git remote URL (fallback: directory name) |
+| placement    | One checkout of a project: (project, node, path) |
+| session      | One tmux session on a node, usually an agent CLI working in a placement |
+| catalog      | The fleet-wide set of placements and sessions with agent, model, and saga/step |
+| model server | A long-running local process serving one model (LLM, TTS, image, video) |
+
+## 3. Architecture
+
+```
+  browser (LAN client, one hub at a time)
+     |  HTTPS or HTTP on the LAN: JSON + WebSocket
+     v
+  +---------------------------+        +---------------------------+
+  | hub: large12 (Arch, 24x7) |        | hub: super (Mac, 24x7)    |
+  |  web UI + aggregator      |        |  web UI + aggregator      |
+  |  node manager             |        |  node manager             |
+  +------------+--------------+        +-------------+-------------+
+               |   JSON pull + WebSocket relay       |
+       +-------+-------+---------------+-------------+
+       v               v               v
+  +---------+     +---------+     +----------+
+  | max     |     | beast48 |     | cloud VM |   ... every node runs
+  | node    |     | node    |     | node     |       a node manager
+  | manager |     | manager |     | manager  |
+  +---------+     +---------+     +----------+
+   tmux, PTYs, project scan, wear snapshots, models, GPU
+```
+
+Three rules shape everything else:
+
+- **Each node owns its own truth.** A node manager is the only
+  writer of facts about its node (placements, sessions, drives,
+  models). State is TOML on that node.
+- **Hubs are caches, not authorities.** A hub pulls from every
+  node manager and remembers the last answer so that powered-down
+  nodes still show (with a last-seen age). Hubs never talk to each
+  other and hold nothing that cannot be rebuilt by pulling again.
+  This is why two hubs cannot disagree in a harmful way and why
+  "connect to one hub at a time" needs no failover protocol.
+- **The browser talks only to the hub.** The hub relays requests
+  and terminal streams to node managers. One origin, one login,
+  and nodes that the browser cannot route to (a cloud VM behind an
+  SSH tunnel) still work.
+
+Every node manager binary can act as a hub (`ARC-2`); a node
+becomes one by configuration, not by installing something else.
+
+### 3.1 Two planes (borrowed from ATN)
+
+- **Terminal plane**: raw PTY bytes between a tmux session and an
+  xterm.js terminal in the browser, over a WebSocket, relayed by
+  the hub. Never parsed for state.
+- **Catalog plane**: structured JSON between node managers, hubs,
+  and the UI. Everything the tables show comes from here: files
+  the node manager reads (`.agentrail/`, git metadata, snapshot
+  TOML) and commands it runs with explicit argument arrays.
+
+Scraping terminal output to learn what an agent is doing is ruled
+out; it breaks whenever a CLI changes its screen layout.
+
+### 3.2 Components
+
+`components/<name>/` workspaces under the repository caps (5
+crates per component, 5 modules per crate, 5 functions per
+module). Proposed split:
+
+| Component       | Crates (proposed) | Role |
+| --------------- | ----------------- | ---- |
+| `fleet-catalog` | `catalog-types`, `project-scan`, `saga-read`, `agent-detect` | Shared types and the read-only scanners; no network, no daemon |
+| `fleet-node`    | `node-facts`, `build-clean`, `pty-serve`, `node-api`, `fleet-noded` | The per-node daemon |
+| `fleet-models`  | `model-inventory`, `model-serve`, `gpu-facts` | Local model listing, server control, GPU telemetry |
+| `fleet-console` | `hub-store`, `hub-api`, `console-ui`, `fleet-consoled` | Aggregation, relay, and the embedded web UI |
+
+`wear-telemetry` (Saga 1) is reused as is: the node manager reads
+the snapshot store that `wearctl` writes; it does not probe drives
+itself.
+
+### 3.3 Relationship to the existing plan
+
+`docs/plan.md` already plans an Arch worker daemon (Saga 2) and a
+wear dashboard on large12 (Saga 3). They overlap with this design:
+
+- The wear dashboard is the Systems view (`SYS-*`) of the console.
+- The Arch worker's job runner is an action the node manager can
+  host next to cleanup and model control.
+
+Recommendation: one daemon per node and one web UI for the fleet.
+Saga 3 is folded into `fleet-console`; Saga 2's `job-runner` stays
+its own crate and is served by the node manager instead of a
+second daemon. This is an open decision (section 9, D-1).
+
+## 4. Features
+
+Priority: **P1** first usable console, **P2** follows, **P3**
+later. Section 8 maps priorities to sagas.
+
+### 4.1 Node manager (ARC)
+
+| Id    | P  | Feature |
+| ----- | -- | ------- |
+| ARC-1 | P1 | One node manager per system: macOS (launchd), Arch Linux (systemd), cloud VM. Same binary, per-OS code behind `cfg(target_os)` |
+| ARC-2 | P1 | Hub mode by configuration: serves the web UI, pulls every node in `config/fleet.toml`, caches answers in TOML with `last_seen` |
+| ARC-3 | P1 | Offline nodes are normal: a pull that times out is a skip, the cached answer is shown with an offline badge and its age |
+| ARC-4 | P1 | Read API first: every table in the UI is one `GET` on the node manager, usable with `curl` and from agents |
+| ARC-5 | P2 | Nodes reached over an SSH tunnel or Tailscale (cloud VMs) are ordinary nodes with a different address in `fleet.toml` |
+| ARC-6 | P2 | Agentless fallback: a node that cannot run the daemon is probed by a hub over SSH with a fixed command set (read-only views only) |
+| ARC-7 | P3 | LAN discovery (mDNS) proposes new nodes; a node joins the fleet only when added to `fleet.toml` |
+
+### 4.2 Terminals (PTY)
+
+| Id    | P  | Feature |
+| ----- | -- | ------- |
+| PTY-1 | P1 | Open a terminal in the browser on any online node; the node manager attaches a PTY to a tmux session and streams it over a WebSocket |
+| PTY-2 | P1 | Sessions live in tmux, not in the node manager: closing the tab, restarting the hub, or restarting the node manager leaves the agent running; reopening re-attaches |
+| PTY-3 | P1 | List every tmux session on a node, including ones started outside the console over plain SSH, with pane working directory and foreground command |
+| PTY-4 | P1 | One writer per PTY: keystrokes from all attached browsers go through one queue so input never interleaves (ATN convention) |
+| PTY-5 | P2 | Launch a session in a placement from the UI with a declared agent CLI and model; the declaration is recorded in the catalog (`CAT-3`) |
+| PTY-6 | P2 | One terminal on screen at a time, with a session switcher (by node or by project) and a keyboard shortcut to jump between sessions; resize follows the browser window |
+| PTY-7 | P2 | Read-only attach, so watching a session cannot type into it |
+| PTY-8 | P3 | Scrollback search and saved output (written to a replaceable drive, never to a Mac internal SSD by default) |
+| PTY-9 | P3 | Tiled layout: several terminals side by side. Low priority; the normal use is one terminal at a time, and tmux windows and panes already cover splitting inside it |
+
+Terminals that are not agents use the same path: a shell, `nvtop`,
+`btop`, or `macmon` in a panel is just a session (`GPU-3`).
+
+### 4.3 Catalog: who is working on what (CAT)
+
+For each placement the catalog answers: which agent CLI, using
+which model from which provider, on which agentrail saga and step.
+
+| Id    | P  | Feature |
+| ----- | -- | ------- |
+| CAT-1 | P1 | Placements: the node manager scans configured roots for git repositories and records project id, path, branch, dirty flag, ahead/behind counts, and last commit date |
+| CAT-2 | P1 | Saga and step: read `.agentrail/saga.toml` and the current step's `step.toml` (name, status, step number, slug, step status). Read-only, tolerant of unknown fields, never writes under `.agentrail/` |
+| CAT-3 | P1 | Sessions: each tmux session is tied to a placement by pane working directory and records agent CLI (`claude`, `codex`, `antigravity`, `opencode`, other), model, provider, and where the model runs |
+| CAT-4 | P1 | Declared beats detected: a session launched through the console or through `fleetctl run` carries its declared CLI and model. For sessions started by hand, a per-CLI adapter reads what it can (foreground command, the CLI's own config and flags); anything it cannot establish is shown as `unknown`, never guessed |
+| CAT-5 | P1 | Distributed by construction: each node serves its own catalog; a hub merges them and marks rows from offline nodes with their age |
+| CAT-6 | P2 | Model endpoints are named in TOML (`config/models.toml`): cloud providers (ChatGPT, Claude, Z.ai, others) and local models (`qwen4`, `inkling2`, `dora2`) with the node and port that serve them, so a session row links to the model server row (`LLM-4`) |
+| CAT-7 | P2 | Manual annotation: set or correct agent, model, and a free-text note on a session or placement from the UI; stored on the owning node |
+| CAT-8 | P2 | One project, many placements: the project page lists every checkout across the fleet and flags divergence (different branches, unpushed commits, two active sessions on one saga) |
+| CAT-9 | P3 | History: a dated TOML log of session start, stop, and step changes per project, for "what worked on this last week" |
+
+Out of scope for the catalog: sessions on claude.ai/code. They run
+on Anthropic's infrastructure and write nothing to the fleet's
+drives. Section 7 lists a manual link feature (`FUT-9`).
+
+Cloud use shows up in two ways, both covered: a project whose
+checkout and tools live on a cloud VM is a placement on a cloud
+node (`ARC-5`); a project on a local node whose agent calls a
+cloud model is a session with a cloud provider (`CAT-6`).
+
+### 4.4 Systems view (SYS)
+
+One page per node, plus a fleet summary.
+
+| Id    | P  | Feature |
+| ----- | -- | ------- |
+| SYS-1 | P1 | Node header: OS, role (mac, arch, cloud), CPU, RAM, uptime, online or last seen |
+| SYS-2 | P1 | Drives: model, size, replaceability, wear %, spare vs threshold, TB written, health, from the latest `wear-telemetry` snapshot with its capture time |
+| SYS-3 | P1 | File systems: mount point, device, type, size, used, free, and which drive each sits on, so free space and wear read together |
+| SYS-4 | P1 | Space by category on each file system: project sources, build output (reclaimable), models, other |
+| SYS-5 | P2 | Wear forecast: velocity and projected threshold dates once `wear-forecast` (Saga 1) exists |
+| SYS-6 | P2 | What runs here: sessions, model servers, and running builds on this node |
+| SYS-7 | P2 | Fleet summary: every drive ranked by risk (wear velocity x replacement cost), the `docs/fleet-wear.md` table kept live |
+| SYS-8 | P3 | Write-rate attribution: which processes or projects are writing the most to each drive (Linux `/proc/<pid>/io`; macOS support to be investigated) |
+
+### 4.5 Local models view (LLM, GPU)
+
+Shown for every node with a GPU (NVIDIA on Arch, Apple silicon
+unified memory on the Macs).
+
+| Id    | P  | Feature |
+| ----- | -- | ------- |
+| LLM-1 | P2 | Inventory: every downloaded model under the configured model roots with path, size on disk, modified date, format (GGUF, safetensors, MLX, ...), and kind (coding LLM, chat LLM, TTS, text-to-image, text-to-video, speech-to-text, embedding) |
+| LLM-2 | P2 | Roots and kinds come from TOML per node; a file the scanner cannot classify is listed as `unknown` kind, never dropped |
+| LLM-3 | P2 | Model server definitions in TOML: name, model path, argument array, port, health URL, expected memory. No shell strings |
+| LLM-4 | P2 | Start and stop a server per model from the UI. Each server runs in its own tmux session, so its console is one click away (`PTY-1`) and it outlives the node manager |
+| LLM-5 | P2 | Server status: stopped, starting, healthy, failing; pid, port, uptime, memory and GPU memory held, and which catalog sessions use it |
+| LLM-6 | P3 | Guard rails: warn before a start that would exceed free GPU memory; optional idle stop to give memory back |
+| LLM-7 | P3 | Duplicate report: the same model file on several nodes or in several caches, with the space it would free |
+| GPU-1 | P2 | NVIDIA telemetry from `nvidia-smi` query mode: utilization, memory used and total, temperature, power, per-process memory |
+| GPU-2 | P2 | Apple silicon telemetry from a sudo-free source where one is installed (candidates: `macmon`, `mactop`; `powermetrics` needs root). Fields a source cannot provide are flagged unsupported |
+| GPU-3 | P2 | "Open monitor" button: `nvtop`, `nvidia-smi -l`, or the Mac equivalent in a terminal panel, for the full live picture without reimplementing it |
+
+### 4.6 Projects view (PRJ)
+
+One table of every placement in the fleet.
+
+| Id    | P  | Feature |
+| ----- | -- | ------- |
+| PRJ-1 | P1 | Columns: project, node, path, branch and git state, agent CLI, model, saga, step, session state, total size, build size (reclaimable), last activity |
+| PRJ-2 | P1 | Search across project, node, path, saga, and step text; state lives in the URL so a view can be bookmarked |
+| PRJ-3 | P1 | Sort by any column; filter by node, OS, agent CLI, model, provider, saga status, "has running session", "dirty", "has reclaimable space" |
+| PRJ-4 | P1 | Group by project (all placements together) or by node |
+| PRJ-5 | P1 | Disk usage per placement: on-disk size (allocated blocks, not apparent length), split into source, `.git`, and build output |
+| PRJ-6 | P2 | Build output outside the checkout is still attributed: a `CARGO_TARGET_DIR` or `build.target-dir` redirect (as this repository uses) is followed and charged to the project |
+| PRJ-7 | P2 | Saved filters ("Mac placements over 5 GB of build output", "sagas idle for 14 days") |
+| PRJ-8 | P2 | Project page: placements, sessions, saga plan and step list, recent commits, open terminals |
+| PRJ-9 | P3 | Stale project report: no commits, no session, and no file changes in N days, with archive and delete suggestions |
+
+Usage scans read a lot of metadata. They run on a schedule, are
+cached with their scan time, and can be refreshed per placement.
+
+### 4.7 Build cleanup (CLN)
+
+Rust build trees are the largest reclaimable space in the fleet.
+Cleanup is per placement, from the Projects table or project page,
+and always shows what it would remove first.
+
+| Id    | P  | Feature |
+| ----- | -- | ------- |
+| CLN-1 | P1 | Find build directories: `target/<profile>/` and `target/<triple>/<profile>/` for Rust, including redirected target dirs (`PRJ-6`) |
+| CLN-2 | P1 | Levels, smallest loss first: (a) `incremental/` only; (b) keep binaries: remove `deps/`, `build/`, `incremental/`, `.fingerprint/`, `examples/` and intermediate files, keep the executables at the top of the profile directory; (c) the whole profile directory; (d) the whole `target/` |
+| CLN-3 | P1 | Dry run by default: the UI lists each path and the bytes it would free, and deletes only on an explicit confirm naming the placement |
+| CLN-4 | P1 | Safety: only inside configured project roots; never follows symlinks; refuses when a build holds the target's cargo lock; every deletion appended to a TOML audit log |
+| CLN-5 | P2 | Bulk cleanup from a filtered Projects view ("level b on every Mac placement idle for 7 days"), still through a dry-run list |
+| CLN-6 | P2 | Rebuild-cost hint next to each level: cleaning frees space, but rebuilding on the same drive writes it all again; the hint names a cheaper node when the project has a placement there |
+| CLN-7 | P2 | Other rebuildable trees by configurable pattern: `node_modules/`, `dist/`, `.venv/`, `__pycache__/`, `zig-cache/`, and similar |
+| CLN-8 | P3 | Stage binaries out before a full delete: copy the executables to a versioned directory and swap a symlink (the repository's existing rule), then remove `target/` entirely |
+
+Why level (b) is safe: Cargo places a profile's final executables
+at the top of `target/<profile>/` as links to (or copies of) the
+files under `deps/`, so removing `deps/` leaves the executable's
+data in place. The cost is a full rebuild of that profile next
+time. The step that implements `CLN-2` must pin this with a test
+on a real small crate on both Linux and macOS before it ships.
+
+## 5. Design rationale
+
+**Node manager per system, not SSH from one server.** ATN reaches
+remote agents with `mosh`/`ssh` from a single server. That works
+for PTYs but not for the rest: project scans, usage, wear, model
+inventory, and cleanup need a local process that knows the node
+and can be restricted to a fixed set of actions. A local daemon
+also keeps answering its own node's API when the hub is down.
+
+**tmux under the PTY.** The node manager could own agent
+processes directly, as ATN does locally. Putting tmux in between
+means an agent survives a node manager upgrade, sessions started
+by hand over SSH appear in the console, and the console is never
+the only way in. The cost is a dependency on `tmux` on every
+node, which the fleet already has.
+
+**Hubs as stateless aggregators.** The alternative, a replicated
+catalog database with a primary and a shadow, needs a split-brain
+rule (Saga 5 plans one for wear state). Because every fact has
+exactly one owning node, a hub only needs "pull and remember".
+Two hubs may differ by one poll interval and nothing else.
+
+**Declared over detected.** Detecting which model a running CLI
+is using means reading each tool's private config and flags, which
+change between releases. The console therefore prefers what was
+declared at launch, uses per-CLI adapters as a best effort, and
+shows `unknown` instead of a guess. This follows the repository's
+telemetry rule: unsupported fields are flagged, never defaulted.
+
+**Reading `.agentrail/` directly.** ATN treats agentrail as an
+external binary. For a read-only status line across hundreds of
+placements, spawning a process per placement per poll is wasteful,
+and the node may not have the same agentrail version as the
+project. The catalog reads the two TOML files it needs, ignores
+fields it does not know, and never writes. If agentrail gains a
+stable machine-readable status output, `saga-read` switches to it
+behind the same types.
+
+**Plain HTML, CSS, and JavaScript embedded in the binary.** The
+UI is tables, forms, and terminals. Shipping it as static files
+compiled into `fleet-consoled` (with xterm.js vendored as the one
+third-party asset) means no bundler, no `node_modules`, no WASM
+target tree, and a hub that works with no internet access. A
+Yew/WASM front-end like ATN's remains possible later behind the
+same JSON API; it was not chosen first because its build output
+is exactly the kind of churn this project exists to reduce.
+
+**One terminal at a time.** ATN's UI is built around many agent
+panels (tiling, treemap, pins) because its operator watches agents
+talk to each other. Here the operator picks a project from a table
+and works in its terminal, so the UI spends its effort on the
+tables and the switcher, and the terminal page is one full-size
+xterm.js instance. Tiling is `PTY-9`, not scheduled.
+
+**WebSocket for terminals.** ATN streams output over SSE and
+sends input over HTTP posts. A terminal is a two-way byte stream
+with resize events; one WebSocket per attached terminal is the
+simpler contract and relays cleanly through a hub.
+
+**TOML for state, JSON on the wire.** Unchanged from the rest of
+the repository. Config, catalog caches, session declarations, and
+audit logs are TOML; HTTP payloads are JSON; PTY frames are bytes.
+
+**The console must not wear the drives it protects.** Node
+managers keep live state in memory and write TOML only on change,
+rate-limited. Hub caches, scan caches, and logs go to a
+configured state directory, which on a Mac should be a RAM disk
+or a path on an Arch drive, never the internal SSD by default.
+Usage scans are read-only and scheduled, not continuous.
+
+## 6. Non-functional requirements
+
+| Quality           | Requirement |
+| ----------------- | ----------- |
+| Availability      | Any hub serves the full UI. A hub restart loses nothing but a poll. A node manager restart does not end tmux sessions or model servers |
+| Reliability       | No panics on any input: unreadable repositories, malformed TOML, missing tools, and dead nodes are typed errors shown per row. Destructive actions are dry-run first and refuse on doubt |
+| Security          | LAN only: bind to the private interface, token on every request, origin check on WebSockets. A terminal is a remote shell, so terminal access is a separate, stronger permission than read access. No endpoint runs an arbitrary command; actions are a fixed list with validated arguments. Tailscale or an SSH tunnel for anything off the LAN |
+| Usability         | The three questions (what is where, how worn, what can be freed) are each one page. Every table sorts, filters, and deep-links. Keyboard navigation for search and terminal focus |
+| Performance       | Fleet summary renders from hub cache in under a second for 20 nodes and 500 placements. Polling is incremental (a generation number per node; unchanged answers cost one small request). Terminal latency is dominated by the network, not the relay |
+| Maintainability   | Repository caps hold (5 crates, 5 modules, 5 functions). One JSON contract per view, defined once in `catalog-types` and used by node, hub, and tests |
+| Understandability | Each row can say where its values came from (file read, command run, declared, cached at what time) |
+| Discoverability   | `GET /v1/` on any node manager lists its endpoints; the UI links every value to its source page; `fleetctl --help` covers the same actions |
+| Serviceability    | `fleetctl doctor` on a node reports missing tools (`tmux`, `smartctl`, `nvidia-smi`), unreadable roots, and stale snapshots. Logs rotate onto a replaceable drive |
+| Traceability      | Feature ids from this file appear in step prompts, tests, and commits. Every action (clean, start, stop, launch) is appended to a TOML audit log with time, node, user, and arguments |
+| Upgradability     | Versioned API path (`/v1`); hubs tolerate nodes one version older and show the node's version; binaries are staged in a versioned directory and swapped by symlink |
+| Portability       | macOS and Linux from one code base; OS-specific code behind `cfg(target_os)`; tests run from committed fixtures and never touch hardware |
+| Wear              | The console's own steady-state writes are bounded and reported per node, so it can be shown not to add to the problem |
+
+## 7. Future features
+
+Considered, not scheduled. Roughly in order of expected value.
+
+| Id     | Feature |
+| ------ | ------- |
+| FUT-1  | Placement advisor: for each Mac placement with heavy build churn, propose an Arch node with a less worn, cheaper drive, and show the wear saved |
+| FUT-2  | Move a project: sync a checkout to another node, verify, start the session there, and retire the old placement, as one guided action |
+| FUT-3  | Remote builds: keep editing on a Mac while `cargo` runs on an Arch worker (Saga 2 job runner), with the binary delivered back (Saga 5 artifact delivery) |
+| FUT-4  | Alerts: wear threshold crossed, file system nearly full, drive temperature high, session waiting on input, saga step blocked; in the UI first, push later |
+| FUT-5  | Agent status at a glance: working, waiting for a human, idle, exited, from tmux activity timestamps and agentrail step state rather than screen scraping |
+| FUT-6  | Catalog over MCP: agents ask "where else is this project checked out" or "which node has free GPU memory" through read-only tools |
+| FUT-7  | ATN bridge: open an ATN coordination effort from a set of catalog sessions; link the ATN wiki and message routes from the project page |
+| FUT-8  | Model library management: download a model to a chosen node and drive, move models off a Mac SSD, remove duplicates (`LLM-7`) |
+| FUT-9  | Web agent links: attach a claude.ai/code session URL to a project by hand so it appears on the project page beside the CLI sessions |
+| FUT-10 | Token and cost view per project and provider, where the agent CLIs expose usage |
+| FUT-11 | Power control: wake-on-LAN for sleeping Arch nodes, and idle shutdown that first checks for sessions and running builds |
+| FUT-12 | Unpushed-work guard: before a node is powered off or a placement deleted, list commits and saga records that exist only there |
+| FUT-13 | Session recording and replay onto a replaceable drive (ATN has a replay crate to learn from) |
+| FUT-14 | Emacs and CLI front-ends over the same API: `fleetctl` for scripts, an Emacs mode for the Projects table and terminals |
+| FUT-15 | Shared build cache across nodes (for example `sccache` on an Arch HD) to cut rebuild writes after cleanup |
+| FUT-16 | Port and service registry: which model server or dev server listens where, to stop collisions across nodes |
+| FUT-17 | Backup status per drive and per project, shown next to wear before any drive swap |
+| FUT-18 | Per-user access levels (read, act, terminal) if the console is ever shared beyond one operator |
+| FUT-19 | Phone-width layout for the summary and alerts pages |
+
+## 8. Delivery outline
+
+`docs/plan.md` (Sagas 6-8) holds the step tables. In short:
+
+| Saga | Name          | Delivers | Features |
+| ---- | ------------- | -------- | -------- |
+| 6    | fleet-node    | Read-only node manager: placements, saga/step, file systems, wear from snapshots, usage scan, JSON API, `fleetctl` | ARC-1, ARC-4, CAT-1, CAT-2, SYS-1..4, PRJ-5, CLN-1 |
+| 7    | fleet-console | Hub and web UI: Systems and Projects views, terminals over tmux, session catalog, cleanup with dry run | ARC-2, ARC-3, PTY-1..4, PTY-6, CAT-3..5, PRJ-1..4, CLN-2..4 |
+| 8    | fleet-models  | Model inventory, model servers, GPU telemetry, session launch with declared model | LLM-1..5, GPU-1..3, PTY-5, CAT-6 |
+
+Saga 6 is useful alone: `curl` and `fleetctl` already answer
+"what is where and how big" before any UI exists, and every later
+view is a rendering of an endpoint it ships.
+
+## 9. Open decisions
+
+| Id  | Question | Recommendation |
+| --- | -------- | -------------- |
+| D-1 | Fold Saga 3 (wear dashboard) into the console and serve Saga 2's job runner from the node manager, or keep three daemons? | Fold: one daemon per node, one UI |
+| D-2 | Start the console sagas now, or after Saga 1 finishes (forecast, SAS support, CLI, collector)? | Saga 6 can start now; it reads existing snapshots and needs nothing from the remaining Saga 1 steps |
+| D-3 | Plain JavaScript UI or Yew/WASM as in ATN? | Plain JavaScript first (section 5) |
+| D-4 | Which Apple silicon GPU source to standardize on (`GPU-2`)? | Try `macmon` first; decide in the step, from real output on max and super |
+| D-5 | TLS on the LAN, or token over HTTP plus Tailscale off-LAN? | Token over HTTP on the private interface first; TLS when a second operator or an untrusted LAN appears |
+| D-6 | Should the console be able to start agents with permission-skipping flags? | No preset for it; the launch form passes exactly the arguments typed, and the audit log records them |

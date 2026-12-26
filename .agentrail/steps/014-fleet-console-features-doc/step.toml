@@ -1,0 +1,8 @@
+number = 14
+slug = "fleet-console-features-doc"
+status = "pending"
+description = "Write docs/features.md for the fleet console: a web front-end (in the spirit ..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T20:37:35"
+commits = []
