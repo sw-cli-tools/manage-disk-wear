@@ -26,6 +26,9 @@ pub fn placement(node: &str, repo: &Path, git: &Path) -> Placement {
     let git = git_state(git, repo).map_err(|e| errors.push(e)).ok();
     let measured = measure(repo).map_err(|e| errors.push(e)).ok();
     let (usage, build_dirs) = measured.map_or((None, Vec::new()), |(u, b)| (Some(u), b));
+    let saga = saga_read::read(repo)
+        .map_err(|e| errors.push(e.to_string()))
+        .unwrap_or(None);
     let remote = git.as_ref().and_then(|g| g.remote.as_deref());
     Placement {
         project: project_id(remote, repo),
@@ -34,7 +37,7 @@ pub fn placement(node: &str, repo: &Path, git: &Path) -> Placement {
         git,
         usage,
         build_dirs,
-        saga: None,
+        saga,
         errors,
     }
 }

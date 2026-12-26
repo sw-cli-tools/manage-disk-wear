@@ -5,7 +5,8 @@
 //! roots), `git` (branch, dirty, ahead/behind via the `git`
 //! program), `build` (recognize Cargo target and profile
 //! directories), `usage` (on-disk size split into source, `.git`,
-//! and build output), `scan` (one `Placement` per repository).
+//! and build output), `scan` (one `Placement` per repository,
+//! with its agentrail saga status from the `saga-read` crate).
 
 pub mod build;
 pub mod discover;

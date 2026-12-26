@@ -9,3 +9,4 @@ repository.workspace = true
 
 [dependencies]
 catalog-types.workspace = true
+saga-read.workspace = true

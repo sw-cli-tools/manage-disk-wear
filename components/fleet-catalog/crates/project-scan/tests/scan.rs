@@ -220,3 +220,26 @@ fn unreadable_checkout_is_an_error_value() {
     let err = measure(Path::new("/nonexistent/checkout")).expect_err("must fail");
     assert!(err.contains("/nonexistent/checkout"), "{err}");
 }
+
+#[test]
+fn placement_carries_saga_status_and_reports_a_bad_record() {
+    let root = tmp("saga");
+    let good = repo(&root, "good");
+    std::fs::create_dir_all(good.join(".agentrail")).expect("dir");
+    std::fs::write(
+        good.join(".agentrail/saga.toml"),
+        "name = \"s\"\nstatus = \"active\"\ncurrent_step = 2\n",
+    )
+    .expect("saga written");
+    let bad = repo(&root, "bad");
+    std::fs::create_dir_all(bad.join(".agentrail")).expect("dir");
+    std::fs::write(bad.join(".agentrail/saga.toml"), "not toml at all [").expect("written");
+
+    let (placements, _) = scan(&config(&root), Path::new("git"));
+    assert_eq!(placements[0].path, bad);
+    assert_eq!(placements[0].saga, None);
+    assert_eq!(placements[0].errors.len(), 1, "{:?}", placements[0].errors);
+    let saga = placements[1].saga.as_ref().expect("saga read");
+    assert_eq!((saga.name.as_str(), saga.current_step), ("s", 2));
+    assert!(placements[1].errors.is_empty());
+}

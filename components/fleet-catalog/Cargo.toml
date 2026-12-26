@@ -4,7 +4,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/catalog-types", "crates/project-scan"]
+members = ["crates/catalog-types", "crates/project-scan", "crates/saga-read"]
 
 [workspace.package]
 version = "0.1.0"
@@ -18,3 +18,4 @@ serde = { version = "1", features = ["derive"] }
 toml = "0.9"
 thiserror = "2"
 catalog-types = { path = "crates/catalog-types" }
+saga-read = { path = "crates/saga-read" }
