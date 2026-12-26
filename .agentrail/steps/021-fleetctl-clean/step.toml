@@ -1,8 +1,9 @@
 number = 21
 slug = "fleetctl-clean"
-status = "pending"
+status = "completed"
 description = "Build cleanup as a command, ahead of the web UI, because max holds 372 GiB of..."
 role = "production"
 context_files = []
 created_at = "2026-12-26T21:08:35"
-commits = []
+completed_at = "2026-12-26T21:13:42"
+commits = ["3828cf0fcfd06cdb49bf6a937f1f96566262eccd"]
