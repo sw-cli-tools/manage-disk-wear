@@ -1,8 +1,9 @@
 number = 26
 slug = "fleet-tls"
-status = "pending"
+status = "completed"
 description = "Saga 7 step 5, test-first. Encrypt fleet console traffic. New crate fleet-tls..."
 role = "production"
 context_files = []
 created_at = "2026-12-26T23:24:22"
-commits = []
+completed_at = "2026-12-26T23:31:55"
+commits = ["ab2912b1babea889e717f3095f2dedbee9e1c693"]
