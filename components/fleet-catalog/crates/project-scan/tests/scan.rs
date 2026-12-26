@@ -49,12 +49,14 @@ fn config(root: &Path) -> NodeConfig {
     NodeConfig {
         node: NodeSection {
             name: "testnode".to_string(),
+            role: None,
         },
         scan: ScanConfig {
             roots: vec![root.to_path_buf()],
             max_depth: 3,
             skip: vec!["target".to_string()],
         },
+        wear: None,
     }
 }
 

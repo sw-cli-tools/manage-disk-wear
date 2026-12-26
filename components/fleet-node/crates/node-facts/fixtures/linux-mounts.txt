@@ -1,0 +1,7 @@
+proc /proc proc rw,relatime 0 0
+sysfs /sys sysfs rw,relatime 0 0
+devtmpfs /dev devtmpfs rw,relatime,size=8225780k,nr_inodes=2056445,mode=755 0 0
+tmpfs /dev/shm tmpfs rw,relatime,size=16473148k 0 0
+/dev/vda / ext4 rw,relatime 0 0
+/dev/nvme0n1p2 /home btrfs rw,noatime,ssd 0 0
+/dev/sdb1 /mnt/archive\040disk xfs rw,relatime 0 0

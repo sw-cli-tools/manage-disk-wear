@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 catalog-types.workspace = true
 clap.workspace = true
+node-facts.workspace = true
 project-scan.workspace = true
 serde.workspace = true
 serde_json.workspace = true

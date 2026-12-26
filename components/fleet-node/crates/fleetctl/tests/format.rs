@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use catalog_types::{GitState, NodeReport, Placement, SagaStatus, Usage};
 use fleetctl::cli::Format;
 use fleetctl::format::{human_bytes, render};
+use fleetctl::projects::table;
 
 fn placement(name: &str) -> Placement {
     Placement {
@@ -45,6 +46,7 @@ fn report() -> NodeReport {
     bare.errors = vec!["cannot run git".to_string()];
     NodeReport {
         node: "large12".to_string(),
+        generated_at: None,
         problems: vec![],
         placements: vec![placement("full"), bare],
     }
@@ -61,7 +63,7 @@ fn human_bytes_uses_binary_units() {
 
 #[test]
 fn human_table_has_a_heading_and_one_line_per_placement() {
-    let text = render(&report(), Format::Human);
+    let text = render(&report(), Format::Human, table);
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len(), 3, "{text}");
     assert!(lines[0].starts_with("PROJECT"), "{text}");
@@ -84,7 +86,7 @@ fn human_table_has_a_heading_and_one_line_per_placement() {
 
 #[test]
 fn unknown_values_say_unknown() {
-    let text = render(&report(), Format::Human);
+    let text = render(&report(), Format::Human, table);
     let bare = text.lines().nth(2).expect("second placement");
     assert_eq!(bare.matches("unknown").count(), 4, "{bare}");
     assert!(bare.contains(" - "), "no saga prints a dash: {bare}");
@@ -94,18 +96,19 @@ fn unknown_values_say_unknown() {
 fn empty_report_is_just_the_heading() {
     let empty = NodeReport {
         node: "n".to_string(),
+        generated_at: None,
         problems: vec![],
         placements: vec![],
     };
-    assert_eq!(render(&empty, Format::Human).lines().count(), 1);
+    assert_eq!(render(&empty, Format::Human, table).lines().count(), 1);
 }
 
 #[test]
 fn toml_and_json_round_trip_the_report() {
-    let toml_text = render(&report(), Format::Toml);
+    let toml_text = render(&report(), Format::Toml, table);
     let from_toml: NodeReport = toml::from_str(&toml_text).expect("TOML parses");
     assert_eq!(from_toml, report());
-    let json_text = render(&report(), Format::Json);
+    let json_text = render(&report(), Format::Json, table);
     let from_json: NodeReport = serde_json::from_str(&json_text).expect("JSON parses");
     assert_eq!(from_json, report());
     assert!(toml_text.ends_with('\n') && json_text.ends_with('\n'));

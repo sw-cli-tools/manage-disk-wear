@@ -18,6 +18,9 @@ fn committed_example_parses() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../config/node.toml");
     let config = load(&path).expect("example config loads");
     assert_eq!(config.node.name, "example-arch-node");
+    assert_eq!(config.node.role.as_deref(), Some("arch"));
+    let wear = config.wear.expect("wear section");
+    assert_eq!(wear.snapshots, PathBuf::from("snapshots"));
     assert_eq!(config.scan.roots, [PathBuf::from("/home/example/github")]);
     assert_eq!(config.scan.max_depth, 6);
     assert_eq!(config.scan.skip, ["target", "node_modules"]);
@@ -29,6 +32,7 @@ fn defaults_apply_when_omitted() {
     let config = load(&path).expect("loads");
     assert_eq!(config.scan.max_depth, 6);
     assert_eq!(config.scan.skip, ["target", "node_modules"]);
+    assert!(config.node.role.is_none() && config.wear.is_none());
 }
 
 #[test]

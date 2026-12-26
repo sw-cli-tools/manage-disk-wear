@@ -14,6 +14,9 @@ use serde::{Deserialize, Serialize};
 pub struct NodeReport {
     /// Fleet name of the reporting node.
     pub node: String,
+    /// When the scan finished (RFC 3339), when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generated_at: Option<String>,
     /// Problems that belong to no placement (an unreadable root).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub problems: Vec<String>,

@@ -22,7 +22,8 @@ const VERSION: &str = concat!(
     env!("BUILD_TIMESTAMP"),
 );
 
-/// `fleetctl`: what is checked out on this node and how big it is.
+/// `fleetctl`: what is checked out on this node, how big it is,
+/// and what the node's file systems and drives look like.
 #[derive(Parser)]
 #[command(
     version = VERSION,
@@ -55,6 +56,18 @@ pub enum Command {
         #[arg(long, default_value = "git")]
         git: PathBuf,
     },
+    /// Print this node's host header, file systems, and drive wear.
+    System {
+        /// Node configuration for this host.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = Format::Human)]
+        format: Format,
+        /// df binary (looked up on PATH by default).
+        #[arg(long, default_value = "df")]
+        df: PathBuf,
+    },
 }
 
 /// Output formats of report-printing subcommands.
@@ -76,6 +89,7 @@ pub fn run() -> i32 {
             format,
             git,
         }) => crate::projects::run(&config, format, &git),
+        Some(Command::System { config, format, df }) => crate::system::run(&config, format, &df),
         None => Cli::command().print_help().map_or(2, |()| 0),
     }
 }

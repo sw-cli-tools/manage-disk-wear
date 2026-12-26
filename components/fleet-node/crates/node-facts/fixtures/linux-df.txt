@@ -1,0 +1,7 @@
+Filesystem              1024-blocks     Used Available Capacity Mounted on
+tmpfs                      16473148        0  16473148       0% /dev/shm
+/dev/vda                  264212084 10246132  62085756      15% /
+devtmpfs                    8225780        0   8225780       0% /dev
+/dev/nvme0n1p2           1921724608 412345678 1411234567     23% /home
+/dev/sdb1                9766436864 5123456789 4642980075     53% /mnt/archive disk
+none                              0        0         0       - /sys/fs/cgroup

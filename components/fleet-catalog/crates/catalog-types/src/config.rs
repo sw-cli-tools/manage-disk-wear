@@ -13,6 +13,16 @@ pub struct NodeConfig {
     pub node: NodeSection,
     /// Where and how to look for project checkouts.
     pub scan: ScanConfig,
+    /// Where this node's wear snapshots are; optional.
+    #[serde(default)]
+    pub wear: Option<WearSection>,
+}
+
+/// Where this node's wear snapshots are.
+#[derive(Debug, Clone, Deserialize)]
+pub struct WearSection {
+    /// The `wear-telemetry` snapshot store directory.
+    pub snapshots: PathBuf,
 }
 
 /// Identity of this node.
@@ -20,6 +30,9 @@ pub struct NodeConfig {
 pub struct NodeSection {
     /// Stable fleet name (for example `large12`).
     pub name: String,
+    /// Role in the fleet (`arch`, `mac`, `cloud`); optional.
+    #[serde(default)]
+    pub role: Option<String>,
 }
 
 /// Where and how to look for project checkouts.

@@ -14,11 +14,18 @@ NOTES:
   the human format, in the report for toml and json); 2: the
   configuration did not load.
 
+  fleetctl system prints this node as a machine: OS, CPUs, memory,
+  uptime; every mounted file system with size, used, and free (from
+  df -kP); and the latest stored wear reading of each drive, read
+  from the snapshot store named by [wear] snapshots in the
+  configuration (wearctl writes it; fleetctl never probes a drive).
+  Same exit codes as projects.
+
 AI CODING AGENT INSTRUCTIONS:
-  1. The report schema is NodeReport and Placement in
-     components/fleet-catalog/crates/catalog-types; --format toml
-     and --format json print exactly that type. Parse those, not
-     the human table.
+  1. The report schemas are NodeReport (projects) and NodeFacts
+     (system) in components/fleet-catalog/crates/catalog-types;
+     --format toml and --format json print exactly those types.
+     Parse those, not the human tables.
   2. Feature ids (CAT-1, PRJ-5, ...) refer to docs/features.md;
      cite them in tests and commits.
   3. The tests are the record: cargo test --workspace in

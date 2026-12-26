@@ -4,6 +4,7 @@
 
 [node]
 name = "example-arch-node"         # same name as config/fleet.toml [host]
+role = "arch"                      # arch | mac | cloud (optional)
 
 # Where project checkouts live on this node. A directory holding
 # `.git` is a placement; the search does not look inside one for
@@ -12,3 +13,9 @@ name = "example-arch-node"         # same name as config/fleet.toml [host]
 roots = ["/home/example/github"]
 max_depth = 6                      # directory levels below a root
 skip = ["target", "node_modules"]  # names never entered
+
+# Where wearctl stores this node's drive snapshots (optional;
+# relative paths are relative to where fleetctl runs). Without
+# this section `fleetctl system` lists no drive wear.
+[wear]
+snapshots = "snapshots"

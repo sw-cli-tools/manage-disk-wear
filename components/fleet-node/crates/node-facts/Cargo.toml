@@ -1,0 +1,12 @@
+[package]
+name = "node-facts"
+description = "Facts about this node as a machine: host header, file systems, drive wear."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+catalog-types.workspace = true
+wear-store.workspace = true
