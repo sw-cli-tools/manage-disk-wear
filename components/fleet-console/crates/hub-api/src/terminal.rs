@@ -87,10 +87,26 @@ async fn authorized(socket: &mut WebSocket, hub: &Hub) -> bool {
 
 /// Open the node's `/v1/terminal` with that node's token.
 async fn upstream(node: &HubNode, query: &str) -> Result<NodeSocket, String> {
-    let Some(address) = node.url.trim_end_matches('/').strip_prefix("http://") else {
-        return Err(format!("{}: node url must start with http://", node.name));
+    let base = node.url.trim_end_matches('/');
+    let (scheme, address, tls) = match (base.strip_prefix("http://"), base.strip_prefix("https://"))
+    {
+        (Some(address), _) => ("ws", address, None),
+        (_, Some(address)) => {
+            let trust = fleet_tls::client::config(node.ca_file.as_deref())?;
+            (
+                "wss",
+                address,
+                Some(tokio_tungstenite::Connector::Rustls(trust)),
+            )
+        }
+        _ => {
+            return Err(format!(
+                "{}: node url must start with http:// or https://",
+                node.name
+            ));
+        }
     };
-    let mut request = format!("ws://{address}/v1/terminal?{query}")
+    let mut request = format!("{scheme}://{address}/v1/terminal?{query}")
         .into_client_request()
         .map_err(|e| format!("{}: {e}", node.name))?;
     if let Some(token) = hub_store::pull::token_of(node)? {
@@ -99,7 +115,7 @@ async fn upstream(node: &HubNode, query: &str) -> Result<NodeSocket, String> {
             .map_err(|_| format!("{}: its token cannot be sent in a header", node.name))?;
         request.headers_mut().insert(header::AUTHORIZATION, value);
     }
-    match tokio_tungstenite::connect_async(request).await {
+    match tokio_tungstenite::connect_async_tls_with_config(request, None, false, tls).await {
         Ok((node_socket, _)) => Ok(node_socket),
         Err(tokio_tungstenite::tungstenite::Error::Http(refusal)) => {
             // A node manager explains a refusal as {"error": "..."}.

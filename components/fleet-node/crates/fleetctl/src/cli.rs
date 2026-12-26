@@ -101,6 +101,39 @@ pub enum Command {
         #[arg(long, default_value = "df")]
         df: PathBuf,
     },
+    /// Create the fleet's private CA and per-node certificates.
+    Tls {
+        /// What to create.
+        #[command(subcommand)]
+        action: TlsAction,
+    },
+}
+
+/// `fleetctl tls` subcommands.
+#[derive(Subcommand)]
+pub enum TlsAction {
+    /// Create the fleet CA (once, on one machine).
+    Ca {
+        /// Directory for fleet-ca.crt and fleet-ca.key.
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Sign a server certificate for one node with the fleet CA.
+    Cert {
+        /// Directory holding fleet-ca.crt and fleet-ca.key.
+        #[arg(long)]
+        ca: PathBuf,
+        /// Fleet name of the node; also the file name.
+        #[arg(long)]
+        name: String,
+        /// A DNS name or IP address the node is reached by
+        /// (repeatable). The node name and loopback are included.
+        #[arg(long = "host", value_name = "HOST")]
+        hosts: Vec<String>,
+        /// Directory for <name>.crt and <name>.key.
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 /// Output formats of report-printing subcommands.
@@ -167,6 +200,18 @@ pub fn run() -> i32 {
         Some(Command::Serve { config, git, df }) => {
             node_api::run(&config, node_api::state::Tools { git, df })
         }
+        Some(Command::Tls {
+            action: TlsAction::Ca { out },
+        }) => fleet_tls::issue::run_ca(&out),
+        Some(Command::Tls {
+            action:
+                TlsAction::Cert {
+                    ca,
+                    name,
+                    hosts,
+                    out,
+                },
+        }) => fleet_tls::issue::run_cert(&ca, &name, &hosts, &out),
         None => Cli::command().print_help().map_or(2, |()| 0),
     }
 }

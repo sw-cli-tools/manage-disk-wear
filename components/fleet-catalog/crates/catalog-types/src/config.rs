@@ -75,6 +75,10 @@ pub struct ServeSection {
     pub token_file: Option<PathBuf>,
     /// Seconds between background scans.
     pub refresh_secs: u64,
+    /// PEM certificate chain to serve HTTPS with; needs `tls_key`.
+    pub tls_cert: Option<PathBuf>,
+    /// PEM private key of `tls_cert`.
+    pub tls_key: Option<PathBuf>,
 }
 
 impl Default for ServeSection {
@@ -83,6 +87,8 @@ impl Default for ServeSection {
             bind: "127.0.0.1:7600".to_string(),
             token_file: None,
             refresh_secs: 300,
+            tls_cert: None,
+            tls_key: None,
         }
     }
 }

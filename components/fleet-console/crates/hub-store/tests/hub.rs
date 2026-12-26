@@ -87,6 +87,7 @@ fn node(name: &str, url: &str) -> HubNode {
         name: name.to_string(),
         url: url.to_string(),
         token_file: None,
+        ca_file: None,
     }
 }
 
@@ -169,6 +170,7 @@ fn each_node_is_sent_its_own_token() {
         name: file.unwrap_or("none").replace('.', "-"),
         url: url.clone(),
         token_file: file.map(|f| dir.join(f)),
+        ca_file: None,
     };
     let nodes = vec![
         with(Some("good.token")),

@@ -26,7 +26,10 @@ Terminals are off until a node's `config/node.toml` has
 Terminal link on each Projects row) opens a tmux session on that
 node; the session keeps running when the tab closes. A terminal
 is a shell as the user running `fleetctl serve`, and traffic is
-not encrypted, so use it on a private LAN only.
+not encrypted unless TLS is set up (`fleetctl tls`).
+
+`docs/fleet-setup.md` walks through starting the node managers,
+the hub, terminals, and TLS, with a check after each stage.
 
 
 Edit `config/node.toml` first: the node's name and the

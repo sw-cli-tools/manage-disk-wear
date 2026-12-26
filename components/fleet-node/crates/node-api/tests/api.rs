@@ -273,7 +273,13 @@ async fn serves_over_a_real_loopback_socket_after_a_background_scan() {
         .await
         .expect("binds");
     let addr = listener.local_addr().expect("addr");
-    let server = tokio::spawn(serve_on(listener, config(&root), tools(), state(None)));
+    let server = tokio::spawn(serve_on(
+        listener,
+        config(&root),
+        tools(),
+        state(None),
+        None,
+    ));
 
     let mut answer = String::new();
     for _ in 0..100 {
@@ -300,6 +306,7 @@ async fn hub_mode_adds_the_fleet_api_behind_the_token_and_the_ui_without_it() {
         name: "testnode".to_string(),
         url: "http://127.0.0.1:9".to_string(),
         token_file: None,
+        ca_file: None,
     }];
     let hub = |token: Option<&'static str>| {
         let hub = hub_api::Hub {
@@ -376,4 +383,61 @@ async fn terminal_routes_sit_behind_the_token_and_are_off_by_default() {
         "disabled"
     );
     assert_eq!(ask(None, None).await, StatusCode::FORBIDDEN, "disabled");
+}
+
+#[tokio::test]
+async fn serves_https_when_given_a_certificate_and_refuses_half_a_setup() {
+    use node_api::serve::tls;
+    let root = tmp("tls");
+    fleet_tls::issue::ca(&root.join("ca")).expect("CA");
+    let (cert, key) =
+        fleet_tls::issue::cert(&root.join("ca"), "testnode", &[], &root).expect("cert");
+    let addr: std::net::SocketAddr = "192.0.2.1:7600".parse().expect("addr");
+
+    let mut with_tls = config(&root);
+    assert!(tls(&with_tls, &addr).expect("no TLS configured").is_none());
+    with_tls.serve.tls_cert = Some(cert.clone());
+    assert!(
+        tls(&with_tls, &addr).is_err(),
+        "a certificate without a key is refused"
+    );
+    with_tls.serve.tls_key = Some(root.join("missing.key"));
+    assert!(tls(&with_tls, &addr).is_err(), "a missing key is refused");
+    with_tls.serve.tls_key = Some(key);
+    let setup = tls(&with_tls, &addr).expect("loads").expect("configured");
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("binds");
+    let port = listener.local_addr().expect("addr").port();
+    let server = tokio::spawn(serve_on(
+        listener,
+        with_tls,
+        tools(),
+        state(None),
+        Some(setup),
+    ));
+    let ca_file = root.join("ca").join("fleet-ca.crt");
+    let node = catalog_types::HubNode {
+        name: "testnode".to_string(),
+        url: format!("https://127.0.0.1:{port}"),
+        token_file: None,
+        ca_file: Some(ca_file),
+    };
+    let untrusted = catalog_types::HubNode {
+        ca_file: None,
+        ..node.clone()
+    };
+    let ask = |node: catalog_types::HubNode| {
+        tokio::task::spawn_blocking(move || {
+            hub_store::pull::fetch(&node, "/v1/health", std::time::Duration::from_secs(5))
+        })
+    };
+    let body = ask(node).await.expect("joined").expect("answers over TLS");
+    assert!(body.contains("testnode"), "{body}");
+    assert!(
+        ask(untrusted).await.expect("joined").is_err(),
+        "the fleet CA must be named"
+    );
+    server.abort();
 }

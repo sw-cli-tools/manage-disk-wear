@@ -29,6 +29,10 @@ snapshots = "snapshots"
 bind = "127.0.0.1:7600"
 # token_file = "/etc/fleetctl/token"
 refresh_secs = 300                 # seconds between background scans
+# HTTPS: both or neither. `fleetctl tls ca` and `fleetctl tls cert`
+# create a private fleet CA and this node's certificate.
+# tls_cert = "/etc/fleetctl/example-arch-node.crt"
+# tls_key = "/etc/fleetctl/example-arch-node.key"
 
 # Where `fleetctl clean` appends one entry per path it deletes
 # (relative paths are relative to where fleetctl runs; state/ is
@@ -47,6 +51,7 @@ enabled = false
 poll_secs = 60
 cache_dir = "state/hub"
 cache_write_secs = 900
+# ca_file = "/etc/fleetctl/fleet-ca.crt"   # trust for https:// nodes
 
 # [[hub.nodes]]
 # name = "large12"

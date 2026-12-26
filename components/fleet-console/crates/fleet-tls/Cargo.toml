@@ -1,0 +1,20 @@
+[package]
+name = "fleet-tls"
+description = "TLS for the fleet console: server and client configuration from PEM files, a TLS listener, and a private fleet CA."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+axum.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["net", "sync"] }
+tokio-rustls.workspace = true
+webpki-roots.workspace = true
+
+[dev-dependencies]
+ureq.workspace = true

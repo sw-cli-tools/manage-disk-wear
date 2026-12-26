@@ -23,3 +23,6 @@ To serve the LAN, set `[serve] bind` in `config/node.toml` to the
 node's private address and `token_file` to a file holding a long
 random token, readable only by the service user. Without a token
 file the node manager refuses any address that is not loopback.
+
+`docs/fleet-setup.md` covers tokens, the hub, terminals, and TLS
+step by step.

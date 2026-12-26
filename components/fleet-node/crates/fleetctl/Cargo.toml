@@ -11,6 +11,7 @@ repository.workspace = true
 build-clean.workspace = true
 catalog-types.workspace = true
 clap.workspace = true
+fleet-tls.workspace = true
 node-api.workspace = true
 node-facts.workspace = true
 project-scan.workspace = true

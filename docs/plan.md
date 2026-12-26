@@ -313,5 +313,31 @@ node share a default session name; read-only attach (PTY-7) is
 not built; in the headless test browser the last terminal column
 was clipped by a pixel or two.
 
+### Saga 7 TLS (step 026)
+
+`[serve] tls_cert` and `tls_key` make a node manager serve HTTPS
+(and WSS for terminals). A hub reaches `https://` nodes trusting
+`[hub] ca_file` (a node entry may name its own `ca_file`). The
+trust anchor is a private fleet CA: `fleetctl tls ca` creates it
+once, `fleetctl tls cert` signs one certificate per node (valid
+for the node name, each `--host`, and loopback; 820 days). Keys
+are written owner-only and never overwritten. New crate
+`fleet-tls` in `components/fleet-console` (server, client,
+listener, issue); the crypto backend is aws-lc-rs through rustls,
+which needs a C compiler at build time. Without TLS, a node
+manager that serves terminals beyond loopback prints a warning
+at start; it is not refused.
+
+Checked with the real binaries: `curl --cacert` accepts the
+chain, `curl` without the CA refuses it, and a terminal opened in
+a browser runs over WSS through an HTTPS hub to an HTTPS node.
+The test browser ignored certificate errors (it cannot import a
+CA), so browser trust after importing the CA is not checked.
+There is no certificate renewal or revocation, and the hub does
+not present a client certificate: access control is still the
+bearer token.
+
+`docs/fleet-setup.md` is the step-by-step setup and manual test.
+
 Not yet done in Saga 7: the declared agent and model per
-checkout (CAT-2, CAT-3), the cleanup UI, and TLS.
+checkout (CAT-2, CAT-3) and the cleanup UI.

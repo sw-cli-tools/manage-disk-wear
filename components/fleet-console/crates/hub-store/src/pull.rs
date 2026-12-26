@@ -1,6 +1,7 @@
 //! One pull of one node manager: `GET /v1/projects` and
-//! `GET /v1/system`, with that node's bearer token. Plain HTTP on
-//! the private LAN; anything else is a typed reason string.
+//! `GET /v1/system`, with that node's bearer token, over HTTP or
+//! (for `https://` nodes) TLS that trusts the node's CA file.
+//! Every failure is a reason string.
 
 use std::time::Duration;
 
@@ -36,7 +37,11 @@ pub fn token_of(node: &HubNode) -> Result<Option<String>, String> {
 /// the reason, never a panic.
 pub fn fetch(node: &HubNode, path: &str, timeout: Duration) -> Result<String, String> {
     let url = format!("{}{path}", node.url.trim_end_matches('/'));
-    let agent = ureq::AgentBuilder::new().timeout(timeout).build();
+    let mut agent = ureq::AgentBuilder::new().timeout(timeout);
+    if url.starts_with("https://") {
+        agent = agent.tls_config(fleet_tls::client::config(node.ca_file.as_deref())?);
+    }
+    let agent = agent.build();
     let mut request = agent.get(&url);
     if let Some(token) = token_of(node)? {
         request = request.set("Authorization", &format!("Bearer {token}"));

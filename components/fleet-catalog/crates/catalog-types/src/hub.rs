@@ -21,8 +21,23 @@ pub struct HubSection {
     /// Least seconds between two cache writes for one node, so a
     /// hub does not add steady writes to its own drive.
     pub cache_write_secs: u64,
+    /// The CA certificate that vouches for `https://` nodes: the
+    /// fleet CA. `None` trusts the public web CAs instead.
+    pub ca_file: Option<PathBuf>,
     /// The node managers to pull, this node included.
     pub nodes: Vec<HubNode>,
+}
+
+impl HubSection {
+    /// The nodes with the hub-wide `ca_file` filled in wherever a
+    /// node does not name its own.
+    pub fn trusted_nodes(&self) -> Vec<HubNode> {
+        let with_ca = |node: &HubNode| HubNode {
+            ca_file: node.ca_file.clone().or_else(|| self.ca_file.clone()),
+            ..node.clone()
+        };
+        self.nodes.iter().map(with_ca).collect()
+    }
 }
 
 impl Default for HubSection {
@@ -32,6 +47,7 @@ impl Default for HubSection {
             poll_secs: 60,
             cache_dir: PathBuf::from("state/hub"),
             cache_write_secs: 900,
+            ca_file: None,
             nodes: Vec::new(),
         }
     }
@@ -42,11 +58,15 @@ impl Default for HubSection {
 pub struct HubNode {
     /// Fleet name of the node; also its cache file name.
     pub name: String,
-    /// Base URL of its node manager (`http://large12:7600`).
+    /// Base URL of its node manager (`http://large12:7600`, or
+    /// `https://` when the node serves TLS).
     pub url: String,
     /// File holding the bearer token that node expects.
     #[serde(default)]
     pub token_file: Option<PathBuf>,
+    /// CA certificate for this node, if not the hub-wide one.
+    #[serde(default)]
+    pub ca_file: Option<PathBuf>,
 }
 
 /// What a hub knows about one node: its last answer and whether

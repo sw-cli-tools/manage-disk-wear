@@ -27,7 +27,7 @@ pub fn open(hub_name: &str, config: &HubSection) -> (Fleet, Vec<String>) {
 /// the cache problems; an offline node is not one.
 pub fn poll_once(config: &HubSection, fleet: &Fleet, written: &mut Written) -> Vec<String> {
     let mut problems = Vec::new();
-    for node in &config.nodes {
+    for node in &config.trusted_nodes() {
         let pulled = crate::pull::pull(node, PULL_TIMEOUT);
         let answered = pulled.is_ok();
         let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);

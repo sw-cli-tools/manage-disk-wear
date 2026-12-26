@@ -23,6 +23,13 @@ pub fn run(config: &Path, tools: Tools) -> i32 {
             return 2;
         }
     };
+    let tls = match tls(&config, &addr) {
+        Ok(tls) => tls,
+        Err(why) => {
+            eprintln!("fleetctl: {why}");
+            return 2;
+        }
+    };
     let runtime = match tokio::runtime::Runtime::new() {
         Ok(runtime) => runtime,
         Err(e) => {
@@ -34,15 +41,16 @@ pub fn run(config: &Path, tools: Tools) -> i32 {
         let listener = TcpListener::bind(addr)
             .await
             .map_err(|e| format!("cannot listen on {addr}: {e}"))?;
+        let scheme = if tls.is_some() { "https" } else { "http" };
         let console = match config.hub.enabled {
-            true => format!(" and the fleet console at http://{addr}/"),
+            true => format!(" and the fleet console at {scheme}://{addr}/"),
             false => String::new(),
         };
         eprintln!(
-            "fleetctl: node {} serving http://{addr}/v1/{console}",
+            "fleetctl: node {} serving {scheme}://{addr}/v1/{console}",
             config.node.name
         );
-        serve_on(listener, config, tools, state).await
+        serve_on(listener, config, tools, state, tls).await
     });
     served.map_or_else(
         |why| {
@@ -86,12 +94,35 @@ pub fn prepare(config: &Path) -> Result<(NodeConfig, AppState, SocketAddr), Stri
     Ok((config, state, addr))
 }
 
-/// Serve on an already bound listener until Ctrl-C.
+/// The TLS setup named by `[serve] tls_cert` and `tls_key`, if
+/// any. One without the other is refused. Warns when terminals
+/// would be served unencrypted beyond this machine.
+pub fn tls(
+    config: &NodeConfig,
+    addr: &SocketAddr,
+) -> Result<Option<fleet_tls::server::ServerTls>, String> {
+    match (&config.serve.tls_cert, &config.serve.tls_key) {
+        (Some(cert), Some(key)) => fleet_tls::server::config(cert, key).map(Some),
+        (None, None) => {
+            if config.terminal.enabled && !addr.ip().is_loopback() {
+                eprintln!(
+                    "fleetctl: warning: terminals are enabled without TLS on {addr}: keystrokes and the token cross the network in clear text; set [serve] tls_cert and tls_key (see fleetctl tls --help)"
+                );
+            }
+            Ok(None)
+        }
+        _ => Err("[serve] tls_cert and tls_key must be set together".to_string()),
+    }
+}
+
+/// Serve on an already bound listener until Ctrl-C, over TLS
+/// when a TLS setup is given.
 pub async fn serve_on(
     listener: TcpListener,
     config: NodeConfig,
     tools: Tools,
     state: AppState,
+    tls: Option<fleet_tls::server::ServerTls>,
 ) -> Result<(), String> {
     let hub = config.hub.enabled.then(|| {
         let (fleet, problems) = hub_store::poll::open(&config.node.name, &config.hub);
@@ -99,7 +130,7 @@ pub async fn serve_on(
         let token = state.token.clone();
         hub_api::Hub {
             fleet,
-            nodes: config.hub.nodes.clone().into(),
+            nodes: config.hub.trusted_nodes().into(),
             token_ok: Arc::new(move |given| {
                 let header = format!("Bearer {given}");
                 token
@@ -118,9 +149,22 @@ pub async fn serve_on(
             std::future::pending::<()>().await;
         }
     };
-    let served = axum::serve(listener, crate::routes::router_with_hub(state, hub))
-        .with_graceful_shutdown(stop)
-        .await;
+    let router = crate::routes::router_with_hub(state, hub);
+    let served = match tls {
+        Some(tls) => match fleet_tls::TlsListener::new(listener, tls) {
+            Ok(listener) => {
+                axum::serve(listener, router)
+                    .with_graceful_shutdown(stop)
+                    .await
+            }
+            Err(e) => Err(e),
+        },
+        None => {
+            axum::serve(listener, router)
+                .with_graceful_shutdown(stop)
+                .await
+        }
+    };
     refresher.abort();
     poller.iter().for_each(tokio::task::JoinHandle::abort);
     served.map_err(|e| format!("server stopped: {e}"))

@@ -11,6 +11,7 @@ repository.workspace = true
 axum.workspace = true
 catalog-types.workspace = true
 chrono.workspace = true
+fleet-tls.workspace = true
 hub-api.workspace = true
 hub-store.workspace = true
 node-facts.workspace = true

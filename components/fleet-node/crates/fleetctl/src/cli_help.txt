@@ -50,6 +50,15 @@ NOTES:
   by Ctrl-C; 1: failed while running; 2: configuration, token, or
   bind address refused.
 
+  With [serve] tls_cert and tls_key set, fleetctl serve speaks
+  HTTPS (and WSS for terminals). fleetctl tls ca --out DIR creates
+  a private fleet CA once; fleetctl tls cert --ca DIR --name NODE
+  --host NAME-OR-IP --out DIR signs one node's certificate, valid
+  for the node name, each --host, and loopback. Existing files are
+  never replaced. A hub trusts the CA through [hub] ca_file and
+  reaches nodes by https:// URLs; a browser trusts it once the CA
+  certificate is imported. Exit 0: created; 2: refused.
+
 AI CODING AGENT INSTRUCTIONS:
   1. The report schemas are NodeReport (projects) and NodeFacts
      (system) in components/fleet-catalog/crates/catalog-types;

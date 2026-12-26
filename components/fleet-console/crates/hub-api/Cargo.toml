@@ -12,6 +12,7 @@ axum.workspace = true
 chrono.workspace = true
 catalog-types.workspace = true
 console-ui.workspace = true
+fleet-tls.workspace = true
 futures-util.workspace = true
 hub-store.workspace = true
 pty-serve.workspace = true

@@ -47,6 +47,7 @@ fn node(name: &str, url: &str, token_file: Option<PathBuf>) -> HubNode {
         name: name.to_string(),
         url: url.to_string(),
         token_file,
+        ca_file: None,
     }
 }
 
@@ -325,4 +326,75 @@ async fn sessions_of_a_node_are_asked_live() {
         get(router(), "/api/sessions/nope").await.0,
         StatusCode::NOT_FOUND
     );
+}
+
+#[tokio::test]
+async fn terminals_and_sessions_reach_a_node_over_tls() {
+    let dir = tmp("tls");
+    std::fs::write(dir.join("node.token"), format!("{NODE_TOKEN}\n")).expect("token file");
+    fleet_tls::issue::ca(&dir.join("ca")).expect("CA");
+    let (cert, key) = fleet_tls::issue::cert(&dir.join("ca"), "max", &[], &dir).expect("cert");
+
+    // The same guarded node manager as above, behind TLS.
+    let terminal = pty_serve::Terminal {
+        settings: Arc::new(pty_serve::Settings {
+            enabled: true,
+            tmux: "/nonexistent/tmux".into(),
+            tmux_socket: None,
+            shell: "/bin/sh".into(),
+        }),
+        checkout: Arc::new(|_| None),
+        home: dir.clone(),
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("binds");
+    let port = listener.local_addr().expect("addr").port();
+    let setup = fleet_tls::server::config(&cert, &key).expect("server config");
+    let tls = fleet_tls::TlsListener::new(listener, setup).expect("listener");
+    tokio::spawn(async move { axum::serve(tls, pty_serve::router(terminal)).await });
+
+    let trusted = HubNode {
+        name: "max".to_string(),
+        url: format!("https://127.0.0.1:{port}"),
+        token_file: None,
+        ca_file: Some(dir.join("ca").join("fleet-ca.crt")),
+    };
+    let untrusted = HubNode {
+        name: "nocafile".to_string(),
+        ca_file: None,
+        ..trusted.clone()
+    };
+    let nodes = vec![trusted, untrusted];
+
+    let (status, _, body) = get(api_router(hub(nodes.clone())), "/api/sessions/max").await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let (status, _, _) = get(api_router(hub(nodes.clone())), "/api/sessions/nocafile").await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_GATEWAY,
+        "a fleet certificate needs the fleet CA"
+    );
+
+    let hub_addr = serve(terminal_router(hub(nodes))).await;
+    let auth = format!(r#"{{"type":"auth","token":"{HUB_TOKEN}"}}"#);
+    let (mut client, _) =
+        tokio_tungstenite::connect_async(format!("ws://{hub_addr}/api/terminal?node=max"))
+            .await
+            .expect("connects");
+    say(&mut client, &auth).await;
+    read_until(&mut client, "hello").await;
+    client
+        .send(Message::Binary(b"echo tls-$((50+5))\n".to_vec().into()))
+        .await
+        .expect("sent");
+    read_until(&mut client, "tls-55").await;
+
+    let (mut client, _) =
+        tokio_tungstenite::connect_async(format!("ws://{hub_addr}/api/terminal?node=nocafile"))
+            .await
+            .expect("connects");
+    say(&mut client, &auth).await;
+    let said = read_until(&mut client, "error").await;
+    assert!(said.contains("nocafile"), "{said}");
 }

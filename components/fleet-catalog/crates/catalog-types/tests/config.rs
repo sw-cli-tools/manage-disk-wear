@@ -83,4 +83,42 @@ fn hub_section_lists_nodes() {
         Some(PathBuf::from("/etc/fleetctl/max.token"))
     );
     assert_eq!(hub.nodes[0].token_file, None);
+    assert_eq!(
+        (hub.ca_file.clone(), hub.nodes[0].ca_file.clone()),
+        (None, None)
+    );
+}
+
+#[test]
+fn the_hub_ca_applies_to_nodes_without_their_own() {
+    let path = tmp_file(
+        "hub-ca",
+        "[node]\nname = \"large12\"\n[scan]\nroots = []\n\
+         [serve]\ntls_cert = \"/etc/fleetctl/large12.crt\"\ntls_key = \"/etc/fleetctl/large12.key\"\n\
+         [hub]\nca_file = \"/etc/fleetctl/fleet-ca.crt\"\n\
+         [[hub.nodes]]\nname = \"large12\"\nurl = \"https://large12:7600\"\n\
+         [[hub.nodes]]\nname = \"cloud1\"\nurl = \"https://cloud1.example\"\nca_file = \"/etc/fleetctl/other.crt\"\n",
+    );
+    let config = load(&path).expect("loads");
+    assert_eq!(
+        config.serve.tls_cert,
+        Some(PathBuf::from("/etc/fleetctl/large12.crt"))
+    );
+    assert_eq!(
+        config.serve.tls_key,
+        Some(PathBuf::from("/etc/fleetctl/large12.key"))
+    );
+    let nodes = config.hub.trusted_nodes();
+    assert_eq!(
+        nodes[0].ca_file,
+        Some(PathBuf::from("/etc/fleetctl/fleet-ca.crt"))
+    );
+    assert_eq!(
+        nodes[1].ca_file,
+        Some(PathBuf::from("/etc/fleetctl/other.crt"))
+    );
+    assert_eq!(
+        config.hub.nodes[0].ca_file, None,
+        "the configuration itself is unchanged"
+    );
 }
