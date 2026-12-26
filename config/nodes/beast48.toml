@@ -1,0 +1,31 @@
+# Node manager configuration for beast48 (schema in
+# components/fleet-catalog/crates/catalog-types/src/config.rs).
+# One file per node: copy config/node.toml and edit.
+
+[node]
+name = "beast48"                   # same name as config/fleet.toml [host]
+role = "arch"                      # arch | mac | cloud (optional)
+
+# Where project checkouts live on this node. A directory holding
+# `.git` is a placement; the search does not look inside one for
+# more, never follows symlinks, and skips hidden directories.
+[scan]
+roots = ["/data2/github", "/home/mike/github"]
+max_depth = 6                      # directory levels below a root
+skip = ["target", "node_modules"]  # names never entered
+
+# Where wearctl stores this node's drive snapshots (optional;
+# relative paths are relative to where fleetctl runs). Without
+# this section `fleetctl system` lists no drive wear.
+[wear]
+snapshots = "snapshots"
+
+# How `fleetctl serve` (the node manager) listens. Everything it
+# serves is read-only. Without a token file it refuses any
+# address that is not loopback; to serve the LAN, bind the private
+# interface and name a file holding a long random token (keep
+# that file out of the repository).
+[serve]
+bind = "127.0.0.1:7600"
+# token_file = "/etc/fleetctl/token"
+refresh_secs = 300                 # seconds between background scans
