@@ -351,3 +351,45 @@ reports 82 passed, 6 failed. The failures are all "Function LOC"
 
 Left for the coordinating session (the code is shared); not
 changed on max.
+
+## ISSUE-12: fleetctl status on a Mac (max)
+
+2026-12-27, max (macOS 26.5), at 3e87a0e, `target/release/fleetctl
+status --config config/nodes/max.toml`, exit 2:
+
+```
+max: ACTION (2 action needed, 0 attention, 7 ok, 1 unknown)
+ACTION   Free space  /System/Volumes/Data   5% free (46 GiB of 926 GiB)
+ACTION   Free space  /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.Whb64j  3% free (0.1 GiB of 2.1 GiB)
+ok       Free space  /                      80% free (46 GiB of 926 GiB)
+ok       Free space  /System/Volumes/Preboot  87% free (46 GiB of 926 GiB)
+ok       Free space  /System/Volumes/Update  100% free (46 GiB of 926 GiB)
+ok       Free space  /System/Volumes/VM     100% free (46 GiB of 926 GiB)
+...
+unknown  Wear reading age  drives  no wear readings stored for this node: run wearctl snapshot, and set [wear] snapshots
+```
+
+(columns shortened; three 0.5 GiB system volumes, all ok, left out.)
+
+- **Right:** `/System/Volumes/Data` at ACTION. The APFS container
+  really has 46 GiB free of 926 GiB (`df -k`: 47,958,932 KiB
+  available, 95% capacity).
+- **Wrong, says ok:** `/`, Preboot, Update and VM share that same
+  container and the same 46 GiB, yet show 80% to 100% free. The
+  percentage is available / (used + available), df's capacity
+  rule, and each APFS volume's "used" is only its own share
+  (`/` uses 12 GiB). On APFS the free space to judge is the
+  container's: available / size (5% here), once per container
+  (same cause as ISSUE-7's six rows).
+- **Wrong, says ACTION:** the MetalToolchain cryptex mount is a
+  read-only image that is always nearly full. Read-only and
+  `nobrowse` mounts under `/private/var/run` should not be
+  judged.
+- **Unknown, with advice that cannot be followed:** wear is
+  unknown because no snapshots are stored, and the message says
+  to run `wearctl snapshot`, which does not exist yet (`wearctl
+  --help` lists only `capture`; step 012-wearctl-cli). So no
+  drive line (wear, rate, months left, spare) can be checked on
+  max until 012 lands.
+- `config/nodes/max.toml` has no `[status]` table, so the
+  default thresholds were used.
