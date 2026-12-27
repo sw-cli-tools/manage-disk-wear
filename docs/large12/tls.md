@@ -1,5 +1,8 @@
 # TLS rollout -- what large12 issued (step 064-large12-tls-ca)
 
+The owner-facing copy commands are ordered step by step in
+docs/tls-runbook.md; this file records what was issued and why.
+
 Created 2026-12-27 on large12. CA lives in
 `~/.config/fleetctl/ca/` (`fleet-ca.crt` + `fleet-ca.key`). The CA
 key never leaves large12 and is never committed. The public CA
