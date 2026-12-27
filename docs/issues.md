@@ -113,6 +113,13 @@ Status values: open, fix queued (saga step named), fixed.
   - The internal SSD is not replaceable, and max writes about
     23 GB per power-on hour (12% wear after 142.5 TB). That makes
     it the fleet's priority for moving churn off the drive.
+  - `power_on_hours` on Apple SSDs counts active time, not
+    wall-clock time (super, 2026-12-26): between the 2026-12-20
+    and 2026-12-26 entries it rose by 4 while the machine stayed
+    up (uptime 25 d) and wrote 133.4 GB. "GB per power-on hour"
+    therefore overstates a Mac's rate, and power-on hours cannot
+    date a Mac drive. wear-forecast should use snapshot
+    timestamps for Mac write rates.
 - Done: Apple NVMe fixture (apple-nvme.json from max) and a
   `role = "mac"` example in config/fleet-mac.toml, using
   `/dev/disk0`.
