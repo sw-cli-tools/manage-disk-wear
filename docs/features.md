@@ -326,10 +326,26 @@ Proposed default thresholds (to be tuned on the real fleet):
 | --- | --- | --- | --- |
 | Wear used | under 50% | 50% to under 80% | 80% and over |
 | Wear rate | under 0.5 points a month (16 or more years per drive) | 0.5 to under 1.5 | 1.5 and over (a drive worn out inside 5.5 years) |
-| Time left at this rate | over 36 months | 12 to 36 months | under 12 months |
-| Spare blocks | more than 20 points above the vendor threshold | within 20 points of it | at or under it |
-| File system free (root) | over 20% and over 20 GiB | 10% to 20%, or 10 to 20 GiB | under 10% or under 10 GiB |
-| File system free (other) | over 15% and over 20 GiB | 5% to 15%, or 5 to 20 GiB | under 5% or under 5 GiB |
+| Time left at this rate | over 36 months | 36 months or less | 12 months or less |
+| Spare blocks | more than 20 points above the vendor threshold | 20 points above it or less | at or under it |
+| File system free (root) | over 20% and over 20 GiB | 20% or 20 GiB, or less | 10% or 10 GiB, or less |
+| File system free (other) | over 15% and over 20 GiB | 15% or 20 GiB, or less | 5% or 5 GiB, or less |
+
+A value exactly on a limit takes the worse level. The GiB limits
+are not applied to a file system smaller than five times the
+yellow GiB limit (100 GiB by default): percent alone judges it.
+"Time left" counts months until wear reaches the red limit of
+"wear used" (80% by default), the point where action is due, not
+until 100%.
+
+How the wear rate is worked out: NVMe drives report wear as a
+whole percentage, which stays put for months and then moves by
+one, so its slope over 30 days is either zero or a jump. Bytes
+written move all the time. Where a drive reports both, the rate
+is the write rate over the window times the wear each terabyte
+has cost this drive over its life so far; the slope of the
+percentage is the fallback when a drive reports no bytes written
+or is still at 0%.
 
 A Mac's internal drive should be judged more strictly than a
 replaceable Arch drive: the overrides in STA-5 exist for that

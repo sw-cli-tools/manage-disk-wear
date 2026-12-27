@@ -31,6 +31,7 @@ pub fn router_with_hub(state: AppState, hub: Option<hub_api::Hub>) -> Router {
         .route("/v1/health", get(crate::meta::health))
         .route("/v1/projects", get(projects))
         .route("/v1/system", get(system))
+        .route("/v1/status", get(crate::meta::status))
         .with_state(state.clone())
         .merge(models_api::router(state.models.clone()))
         .merge(model_serve::http::router(state.servers.clone()))

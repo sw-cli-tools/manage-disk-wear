@@ -14,7 +14,11 @@ pub fn collect(config: &NodeConfig, df: &Path) -> NodeFacts {
         .unwrap_or_default();
     let drives = match &config.wear {
         Some(wear) => {
-            let (drives, mut why) = crate::drives::drive_wear(&wear.snapshots, &config.node.name);
+            let (drives, mut why) = crate::drives::drive_wear(
+                &wear.snapshots,
+                &config.node.name,
+                wear.rate_window_days.unwrap_or(30.0),
+            );
             problems.append(&mut why);
             drives
         }

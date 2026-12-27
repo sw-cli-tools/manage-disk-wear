@@ -64,12 +64,16 @@ fn config(wear: Option<PathBuf>) -> NodeConfig {
             max_depth: 1,
             skip: vec![],
         },
-        wear: wear.map(|snapshots| WearSection { snapshots }),
+        wear: wear.map(|snapshots| WearSection {
+            snapshots,
+            rate_window_days: None,
+        }),
         serve: Default::default(),
         clean: Default::default(),
         hub: Default::default(),
         terminal: Default::default(),
         models: None,
+        status: None,
     }
 }
 
@@ -77,7 +81,7 @@ fn config(wear: Option<PathBuf>) -> NodeConfig {
 fn latest_reading_per_drive_of_this_node_only() {
     let dir = tmp("drives");
     store(&dir);
-    let (drives, problems) = drive_wear(&dir, "large12");
+    let (drives, problems) = drive_wear(&dir, "large12", 30.0);
     assert!(problems.is_empty(), "{problems:?}");
     let devices: Vec<_> = drives.iter().map(|d| d.device.as_str()).collect();
     assert_eq!(devices, ["/dev/nvme0", "/dev/sda"]);
@@ -87,6 +91,22 @@ fn latest_reading_per_drive_of_this_node_only() {
     assert_eq!(nvme.collected_at, "2026-12-21T10:00:00-08:00");
     assert_eq!(nvme.written_tb, Some(0.42));
     assert_eq!(nvme.health, None, "NVMe has no ATA verdict; not guessed");
+    assert_eq!(nvme.media_errors, Some(0));
+    // A day apart, 1% to 2%, no bytes written between: the rate
+    // by writes is zero (the recent write rate times the wear
+    // each terabyte has cost).
+    assert_eq!(nvme.rate_days, Some(1.0));
+    assert_eq!(nvme.rate_basis.as_deref(), Some("writes"));
+    assert_eq!(nvme.wear_pct_per_month, Some(0.0));
+    assert_eq!(nvme.written_tb_per_month, Some(0.0));
+    let sata = &drives[1];
+    assert_eq!(sata.wear_pct_per_month, None);
+    assert!(
+        sata.rate_unknown
+            .as_deref()
+            .is_some_and(|w| w.contains("has 1 over")),
+        "one reading is no rate: {sata:?}"
+    );
     assert_eq!(drives[1].health.as_deref(), Some("passed"));
     assert_eq!(
         drives[1].wear_pct, None,
@@ -99,7 +119,7 @@ fn bad_series_file_is_a_problem_and_the_rest_survive() {
     let dir = tmp("badseries");
     store(&dir);
     std::fs::write(dir.join("large12-BAD.toml"), "samples = 3").expect("written");
-    let (drives, problems) = drive_wear(&dir, "large12");
+    let (drives, problems) = drive_wear(&dir, "large12", 30.0);
     assert_eq!(drives.len(), 2);
     assert_eq!(problems.len(), 1);
     assert!(problems[0].contains("large12-BAD.toml"), "{problems:?}");
@@ -107,13 +127,13 @@ fn bad_series_file_is_a_problem_and_the_rest_survive() {
 
 #[test]
 fn missing_store_is_the_same_as_an_empty_one() {
-    let (drives, problems) = drive_wear(Path::new("/nonexistent/snapshots"), "large12");
+    let (drives, problems) = drive_wear(Path::new("/nonexistent/snapshots"), "large12", 30.0);
     assert!(drives.is_empty());
     assert!(
         problems.is_empty(),
         "no snapshots yet is not a problem: {problems:?}"
     );
-    let (drives, problems) = drive_wear(&tmp("empty-store"), "large12");
+    let (drives, problems) = drive_wear(&tmp("empty-store"), "large12", 30.0);
     assert!(drives.is_empty() && problems.is_empty());
 }
 
@@ -121,7 +141,7 @@ fn missing_store_is_the_same_as_an_empty_one() {
 fn store_path_that_is_not_a_directory_is_a_problem() {
     let file = tmp("notdir").join("snapshots");
     std::fs::write(&file, "a file, not a directory").expect("written");
-    let (drives, problems) = drive_wear(&file, "large12");
+    let (drives, problems) = drive_wear(&file, "large12", 30.0);
     assert!(drives.is_empty());
     assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(

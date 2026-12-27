@@ -9,4 +9,5 @@ repository.workspace = true
 
 [dependencies]
 catalog-types.workspace = true
+wear-forecast.workspace = true
 wear-store.workspace = true

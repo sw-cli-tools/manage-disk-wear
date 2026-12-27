@@ -394,6 +394,40 @@ model is the server's name, for example
 target/release/fleetctl declare --config config/nodes/<host>.toml --agent opencode --model qwen4 --runs-on <host>
 ```
 
+## Status: what needs attention
+
+`fleetctl status` judges this machine's drives and file systems:
+
+```bash
+target/release/fleetctl status --config config/nodes/<host>.toml
+```
+
+For each drive it shows wear used, wear rate per month, months
+left at that rate, spare blocks, health and the age of the
+reading; for each file system the free space. Each line starts
+with `ok`, `ATTENTION`, `ACTION` or `unknown` (with the reason).
+The exit status is 0, 1 (something needs attention), 2
+(something needs action) or 3 (configuration did not load), so
+it can be run from a timer.
+
+The wear rate needs at least two wear snapshots a day apart
+within the last 30 days: keep `wearctl snapshot` running daily.
+
+The limits are in `config/status.toml`, which shows the built-in
+defaults. To change them on a machine, copy the file, edit it,
+and name the copy in the node configuration:
+
+```toml
+[status]
+thresholds = "config/status.toml"
+```
+
+Stricter limits for one machine or one drive, or leaving a mount
+point out, go in `[[drive]]` and `[[filesystem]]` entries; the
+examples are at the end of the file. The node manager serves the
+same judgment at `GET /v1/status` and refuses to start on a
+thresholds file with a mistake, naming the line.
+
 ## Launching an agent session
 
 Name the agent CLIs a machine has, and the models they can use,

@@ -62,6 +62,7 @@ fn config(root: &Path) -> NodeConfig {
         hub: Default::default(),
         terminal: Default::default(),
         models: None,
+        status: None,
     }
 }
 

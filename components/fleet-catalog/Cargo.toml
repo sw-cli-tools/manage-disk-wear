@@ -5,7 +5,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/catalog-types", "crates/project-scan", "crates/saga-read", "crates/session-catalog"]
+members = ["crates/catalog-types", "crates/project-scan", "crates/saga-read", "crates/session-catalog", "crates/node-status"]
 
 [workspace.package]
 version = "0.1.0"
@@ -17,6 +17,7 @@ repository = "https://github.com/sw-cli-tools/manage-disk-wear"
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
+chrono = "0.4"
 thiserror = "2"
 serde_json = "1"
 catalog-types = { path = "crates/catalog-types" }

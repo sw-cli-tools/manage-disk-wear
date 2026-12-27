@@ -42,6 +42,7 @@ fn config(root: &Path) -> NodeConfig {
         hub: Default::default(),
         terminal: Default::default(),
         models: None,
+        status: None,
     }
 }
 
@@ -66,6 +67,7 @@ fn state(token: Option<&str>) -> AppState {
         audit_log: Arc::new(std::env::temp_dir().join("node-api-test-unused-audit.toml")),
         remote_clean: false,
         models: models_api::Models::default(),
+        rules: Arc::new(node_status::rules::load(None).expect("defaults")),
         servers: model_serve::Servers::of(
             None,
             model_serve::Tmux {
@@ -132,7 +134,8 @@ async fn index_lists_every_endpoint() {
             "/v1/models",
             "/v1/gpu",
             "/v1/servers",
-            "/v1/agents"
+            "/v1/agents",
+            "/v1/status"
         ]
     );
     // A node that allows changes says which.
@@ -653,4 +656,24 @@ async fn launching_sits_behind_the_token_and_needs_terminals_enabled() {
         StatusCode::UNAUTHORIZED
     );
     assert_eq!(post(state(None), None).await, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn status_is_judged_from_the_scan_and_waits_for_it() {
+    let (code, body) = get(state(None), "/v1/status", None).await;
+    assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    let (code, body) = get(scanned("status", None), "/v1/status", None).await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["node"], "testnode");
+    let indicators = body["indicators"].as_array().expect("indicators");
+    // No wear store is configured: said in gray, not left out.
+    let wear = indicators
+        .iter()
+        .find(|i| i["id"] == "snapshot-age")
+        .expect("wear line");
+    assert_eq!(wear["level"], "gray");
+    let counted = ["red", "yellow", "green", "gray"].map(|l| body[l].as_u64().unwrap_or(0));
+    assert_eq!(counted.iter().sum::<u64>() as usize, indicators.len());
+    let (code, _) = get(scanned("status-token", Some(TOKEN)), "/v1/status", None).await;
+    assert_eq!(code, StatusCode::UNAUTHORIZED);
 }

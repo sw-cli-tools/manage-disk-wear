@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::state::{AppState, current};
 
 /// Endpoints, as `GET /v1/` lists them.
-const ENDPOINTS: [(&str, &str); 9] = [
+const ENDPOINTS: [(&str, &str); 10] = [
     ("/v1/", "this list"),
     (
         "/v1/health",
@@ -36,6 +36,10 @@ const ENDPOINTS: [(&str, &str); 9] = [
     (
         "/v1/agents",
         "the agent CLIs and model endpoints a session can be launched with",
+    ),
+    (
+        "/v1/status",
+        "NodeStatus: wear, wear rate, time left and free space, each green, yellow, red or gray",
     ),
 ];
 
@@ -88,6 +92,18 @@ pub async fn index(State(state): State<AppState>) -> Response {
         "writes": writes,
     }))
     .into_response()
+}
+
+/// `GET /v1/status`: the indicators of this node, judged now by
+/// its thresholds from the facts of the latest scan. 503 until
+/// the first scan ends.
+pub async fn status(State(state): State<AppState>) -> Response {
+    let Some(snapshot) = current(&state) else {
+        let wait = json!({ "error": "the first scan has not finished yet" });
+        return (axum::http::StatusCode::SERVICE_UNAVAILABLE, Json(wait)).into_response();
+    };
+    let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    Json(node_status::status(&snapshot.facts, &state.rules, &now)).into_response()
 }
 
 /// `GET /v1/health`: alive, and when the served scan was made.

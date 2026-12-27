@@ -45,6 +45,8 @@ pub struct AppState {
     pub servers: model_serve::Servers,
     /// This node's model inventory and GPU telemetry.
     pub models: models_api::Models,
+    /// The thresholds the status indicators are judged by.
+    pub rules: Arc<node_status::Rules>,
     /// Wakes the background scan ahead of its schedule.
     pub rescan: Arc<tokio::sync::Notify>,
 }

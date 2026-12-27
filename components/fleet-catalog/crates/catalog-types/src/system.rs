@@ -102,4 +102,89 @@ pub struct DriveWear {
     /// Degrees Celsius.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub temperature_c: Option<f64>,
+    /// Unrecovered read or write errors (NVMe).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media_errors: Option<u64>,
+    /// Wear in percentage points per month (30.44 days), from
+    /// the stored history.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wear_pct_per_month: Option<f64>,
+    /// Terabytes written per month, from the stored history.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written_tb_per_month: Option<f64>,
+    /// Days of history the rates were taken over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_days: Option<f64>,
+    /// What the wear rate was worked out from: `writes` (recent
+    /// write rate times this drive's lifetime wear per terabyte)
+    /// or `wear-readings` (the slope of the percentage).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_basis: Option<String>,
+    /// Why there is no rate, when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_unknown: Option<String>,
+}
+
+/// How an indicator stands (`docs/features.md` STA-1..8). Ordered
+/// from best to worst for comparing; `Gray` is "not measured"
+/// and is never counted as good.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Level {
+    /// Not measured.
+    Gray,
+    /// Good.
+    Green,
+    /// Attention needed.
+    Yellow,
+    /// Action needed.
+    Red,
+}
+
+/// One measured value of a node with its level.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Indicator {
+    /// Which indicator: `wear-used`, `wear-rate`, `time-left`,
+    /// `spare`, `drive-health`, `snapshot-age`, `free-space`.
+    pub id: String,
+    /// What it is about: a drive or a mount point.
+    pub subject: String,
+    /// The indicator's name for a person.
+    pub label: String,
+    /// How it stands.
+    pub level: Level,
+    /// The measured value, when there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    /// The value as shown, or why it is not measured.
+    pub text: String,
+    /// The limits it was judged by, as shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<String>,
+    /// When the value was measured (RFC 3339), when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub measured_at: Option<String>,
+}
+
+/// The answer of `GET /v1/status` and `fleetctl status`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NodeStatus {
+    /// Fleet name of the node.
+    pub node: String,
+    /// When the levels were judged (RFC 3339).
+    pub generated_at: String,
+    /// The worst measured level; gray only when nothing is
+    /// measured.
+    pub worst: Level,
+    /// How many indicators stand at red.
+    pub red: u32,
+    /// At yellow.
+    pub yellow: u32,
+    /// At green.
+    pub green: u32,
+    /// Not measured.
+    pub gray: u32,
+    /// Every indicator, worst first.
+    #[serde(default)]
+    pub indicators: Vec<Indicator>,
 }

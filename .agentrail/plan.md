@@ -570,15 +570,54 @@ of the whole fleet on one page and a status tab per system.
 STA-25), the proposed default thresholds, and further suggested
 indicators. Three steps, in order:
 
-1. `fleet-status-rules`: the thresholds file, the levels, wear
-   rate and time left from the snapshot history, file system
-   space, `GET /v1/status`, `fleetctl status` (STA-1..5, STA-8,
-   STA-11..13).
+1. `fleet-status-rules` [DONE, step 051]: the thresholds file,
+   the levels, wear rate and time left from the snapshot
+   history, file system space, `GET /v1/status`, `fleetctl
+   status` (STA-1..5, STA-8, STA-12, STA-13). Node reachability
+   (STA-11) moved to step 2: only a hub can judge it.
 2. `fleet-status-overview`: the fleet overview page (STA-6,
-   STA-9, STA-14).
+   STA-9, STA-11, STA-14).
 3. `fleet-status-system-tab`: the per-system status tab
    (STA-7), then the P2 indicators that need no new collection
    (STA-16, STA-18..21, STA-23).
+
+#### Saga 9 step 1 as built (step 051)
+
+- `wear-forecast::velocity` (wear-telemetry): wear points and
+  terabytes written per day over a window of a drive's stored
+  samples, with the reason when there is no rate (fewer than two
+  readings a day apart in the window).
+- `node-facts`: each drive's row gains `wear_pct_per_month`,
+  `written_tb_per_month`, `rate_days`, `rate_basis`,
+  `rate_unknown` and `media_errors`. `[wear] rate_window_days`
+  (default 30) in the node configuration sets the window.
+- `node-status` (new crate in fleet-catalog): `rules` (built-in
+  defaults, the node's thresholds file, `[[drive]]` and
+  `[[filesystem]]` overrides), `judge`, `drives`, `space`,
+  `report`. `config/status.toml` documents the file and equals
+  the defaults (a test holds them equal).
+- Node: `[status] thresholds = "..."`, `GET /v1/status`. A
+  thresholds file that does not load stops `fleetctl serve`.
+- `fleetctl status`: text with a word per level; exit 0, 1
+  (yellow), 2 (red), 3 (configuration or thresholds).
+
+Checked on Linux with real binaries and hand-written snapshot
+files for four made-up drives (steady, write-heavy, worn with
+media errors and an old reading, new with one reading): levels,
+texts, overrides, a misspelled key refused with its line.
+Not checked: any real drive's history (the fleet has at most a
+few days of snapshots), macOS, SATA drives beyond the health
+verdict (they report no wear percentage here, so their wear
+indicators are gray).
+
+`config/thresholds.toml` (wearctl's alert and retention rules,
+Saga 1) stays as it is; its `warn_pct` and `urgent_pct` equal the
+`wear_used` defaults here. Folding the two files into one is
+left for when `wearctl status` is built.
+
+Open for the user: the default thresholds are proposals; and
+whether the Macs' internal drives get stricter `[[drive]]`
+overrides.
 
 ## Per-node work [OPEN, IN PARALLEL]
 

@@ -44,6 +44,11 @@ configuration: a program and an argument array), each in its own
 tmux session; the Models view shows their state and can start and
 stop them on nodes that set `[control] remote = true`.
 
+`fleetctl status` says what needs attention on this machine:
+drive wear used, wear rate per month, time left, and free space
+per file system, each `ok`, `ATTENTION` or `ACTION` by the
+limits in `config/status.toml`.
+
 The Projects view can launch an agent session in a checkout:
 choose an agent CLI and a model endpoint the node defines
 (`[[agents]]`, `[[endpoints]]` in its models configuration) and

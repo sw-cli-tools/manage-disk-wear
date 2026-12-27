@@ -1,0 +1,15 @@
+[package]
+name = "node-status"
+description = "Status indicators of a node: measured values judged green, yellow or red by thresholds."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+catalog-types.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true

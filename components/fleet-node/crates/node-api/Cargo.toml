@@ -19,6 +19,7 @@ model-inventory.workspace = true
 model-serve.workspace = true
 models-api.workspace = true
 node-facts.workspace = true
+node-status.workspace = true
 project-scan.workspace = true
 pty-serve.workspace = true
 serde_json.workspace = true

@@ -32,6 +32,18 @@ pub struct NodeConfig {
     /// Where this node's models configuration is; optional.
     #[serde(default)]
     pub models: Option<ModelsSection>,
+    /// Where the status thresholds are; optional.
+    #[serde(default)]
+    pub status: Option<StatusSection>,
+}
+
+/// Points at the thresholds the status indicators are judged by
+/// (`config/status.toml`, `docs/features.md` STA-5). Without it
+/// the built-in defaults apply.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct StatusSection {
+    /// The thresholds file.
+    pub thresholds: PathBuf,
 }
 
 /// Points at this node's models configuration
@@ -117,6 +129,10 @@ impl Default for ServeSection {
 pub struct WearSection {
     /// The `wear-telemetry` snapshot store directory.
     pub snapshots: PathBuf,
+    /// Days of history the wear rate is taken over; 30 when
+    /// not given.
+    #[serde(default)]
+    pub rate_window_days: Option<f64>,
 }
 
 /// Identity of this node.

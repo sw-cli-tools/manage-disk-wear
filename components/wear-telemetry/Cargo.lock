@@ -562,6 +562,10 @@ dependencies = [
 [[package]]
 name = "wear-forecast"
 version = "0.1.0"
+dependencies = [
+ "chrono",
+ "wear-store",
+]
 
 [[package]]
 name = "wear-store"

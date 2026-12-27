@@ -152,6 +152,30 @@ pub enum Command {
         #[arg(long, value_enum, default_value = "human")]
         format: Format,
     },
+    /// Show this node's status indicators: drive wear, wear rate,
+    /// time left, free space; each ok, ATTENTION, ACTION or
+    /// unknown by the thresholds.
+    #[command(
+        long_about = "Show this node's status indicators: for each drive the wear \
+used, the wear rate per month, the time left at that rate, spare blocks, health and \
+the age of the reading; for each file system the free space. Each is judged ok \
+(green), ATTENTION (yellow) or ACTION (red) by the thresholds in the file named by \
+[status] thresholds in the node configuration (config/status.toml shows the \
+defaults), or is unknown (gray) with the reason when it is not measured.\n\n\
+Exit status: 0 nothing needs attention, 1 something is yellow, 2 something is red, \
+3 the configuration or the thresholds did not load."
+    )]
+    Status {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "human")]
+        format: Format,
+        /// The `df` binary.
+        #[arg(long, default_value = "df")]
+        df: PathBuf,
+    },
     /// List this node's model servers and the state of each.
     Servers {
         /// Path to the node configuration.
@@ -350,6 +374,7 @@ pub fn run() -> i32 {
                 }
             }
         }
+        Some(Command::Status { config, format, df }) => status(&config, format, &df),
         Some(Command::Servers { config, format }) => match servers(&config) {
             Ok(servers) => model_serve::command::run_list(&servers, format_name(format)),
             Err(why) => {
@@ -387,6 +412,29 @@ fn format_name(format: Format) -> &'static str {
         Format::Human => "human",
         Format::Toml => "toml",
         Format::Json => "json",
+    }
+}
+
+/// `fleetctl status`: collect this node's facts and judge them.
+fn status(config: &std::path::Path, format: Format, df: &std::path::Path) -> i32 {
+    let judged = catalog_types::config::load(config)
+        .map_err(|e| e.to_string())
+        .and_then(|node| {
+            let thresholds = node.status.as_ref().map(|s| s.thresholds.as_path());
+            let rules = node_status::rules::load(thresholds)?;
+            let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+            Ok(node_status::status(
+                &node_facts::collect(&node, df),
+                &rules,
+                &now,
+            ))
+        });
+    match judged {
+        Ok(status) => node_status::report::run(&status, format_name(format)),
+        Err(why) => {
+            eprintln!("fleetctl: {why}");
+            3
+        }
     }
 }
 

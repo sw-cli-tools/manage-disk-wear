@@ -1,0 +1,97 @@
+# Thresholds of the status indicators (docs/features.md 4.8).
+# Point a node at its copy with
+#
+#   [status]
+#   thresholds = "config/status.toml"
+#
+# in its node configuration; without that, the values below are
+# what applies (they are the built-in defaults). `fleetctl
+# status` and GET /v1/status judge by them. A key that does not
+# exist, or a value that is not a number, stops the node manager
+# from starting and names the line: a threshold is never ignored.
+#
+# This is not config/thresholds.toml: that file belongs to
+# wearctl (its alerts, pruning, RAM disk cap). The wear_used
+# limits here start out equal to its warn_pct and urgent_pct;
+# if you change one, consider the other.
+#
+# Each table gives where yellow (attention needed) and red
+# (action needed) start. Where red is the larger number, higher
+# is worse; where red is the smaller, lower is worse. A value
+# exactly on a limit takes the worse level. What is not measured
+# is gray (unknown), never green.
+
+# Percent of rated endurance consumed.
+[wear_used]
+yellow = 50.0
+red = 80.0
+
+# Wear in percentage points per month, over the history window
+# ([wear] rate_window_days in the node configuration, 30 by
+# default). 0.5 a month wears a drive out in about 16 years, 1.5
+# in about 5.5.
+[wear_rate]
+yellow = 0.5
+red = 1.5
+
+# Months until wear reaches the red limit of wear_used at the
+# current rate.
+[time_left]
+yellow = 36.0
+red = 12.0
+
+# Spare blocks: percentage points above the vendor's alarm line.
+[spare]
+yellow = 20.0
+red = 0.0
+
+# Days since the latest wear reading. A stale reading makes the
+# other indicators of the drive stale.
+[snapshot_age]
+yellow = 2.0
+red = 7.0
+
+# Free space of the root file system ("/", and on macOS
+# "/System/Volumes/Data"): yellow or red when either the percent
+# or the GiB limit is crossed. The GiB limits are not applied to
+# a file system smaller than five times yellow_gib; there,
+# percent alone judges.
+[space.root]
+yellow_pct = 20.0
+red_pct = 10.0
+yellow_gib = 20.0
+red_gib = 10.0
+
+# Free space of every other file system.
+[space.other]
+yellow_pct = 15.0
+red_pct = 5.0
+yellow_gib = 20.0
+red_gib = 5.0
+
+# Overrides. A [[drive]] applies to the drives it matches: all of
+# a node (node), one drive (serial or device), or both; it may
+# set any of wear_used, wear_rate, time_left, spare,
+# snapshot_age, and what it leaves out falls back to the tables
+# above. A later override wins over an earlier one.
+#
+# A drive that cannot be replaced deserves stricter limits:
+#
+# [[drive]]
+# node = "max"
+# wear_used = { yellow = 30.0, red = 60.0 }
+# wear_rate = { yellow = 0.25, red = 0.75 }
+
+# A [[filesystem]] is for one mount point (required), on one node
+# when node is given. It may set yellow_pct, red_pct, yellow_gib,
+# red_gib, or leave the file system out of the status:
+#
+# [[filesystem]]
+# mount_point = "/boot"
+# ignore = true
+#
+# [[filesystem]]
+# node = "beast48"
+# mount_point = "/models"
+# yellow_pct = 5.0
+# red_pct = 2.0
