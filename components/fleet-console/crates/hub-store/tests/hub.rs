@@ -64,6 +64,16 @@ fn node_manager(
                 let body = "{\"tmux\":true,\"terminals\":true,\"sessions\":[{\"name\":\"r\",\"attached\":0,\"windows\":1,\
                      \"cwd\":\"/src/r\",\"agent\":{\"cli\":\"claude\",\"model\":\"fable-5\",\"declared\":true}}]}";
                 ("200 OK", body.to_string())
+            } else if request.starts_with("GET /v1/status ") && name != "old" {
+                let level = if name == "max" { "red" } else { "green" };
+                let body = format!(
+                    "{{\"node\":\"{name}\",\"generated_at\":\"2026-12-26T10:00:00+00:00\",\"worst\":\"{level}\",\
+                     \"red\":{},\"yellow\":0,\"green\":{},\"gray\":0,\"indicators\":[\
+                     {{\"id\":\"free-space\",\"subject\":\"/\",\"label\":\"Free space\",\"level\":\"{level}\",\"text\":\"x\"}}]}}",
+                    u32::from(level == "red"),
+                    u32::from(level == "green"),
+                );
+                ("200 OK", body)
             } else {
                 ("404 Not Found", "{}".to_string())
             };
@@ -308,6 +318,7 @@ fn node_names_cannot_escape_the_cache_directory() {
         report: None,
         facts: None,
         sessions: None,
+        status: None,
     };
     assert!(save(&dir, &view).is_err());
 }
@@ -341,4 +352,111 @@ fn sessions_come_with_the_pull_and_an_older_node_just_has_none() {
     // A node manager without /v1/sessions is still online.
     let old = find(&view.nodes, "old");
     assert!(old.online && old.sessions.is_none() && old.report.is_some());
+}
+
+#[test]
+fn fleet_status_counts_what_is_current_and_judges_reachability() {
+    use catalog_types::Level;
+    use hub_store::status::fleet_status;
+    let dir = tmp("status");
+    let broken = Arc::new(AtomicBool::new(false));
+    let off = Arc::new(AtomicBool::new(false));
+    let nodes = vec![
+        node("large12", &node_manager("large12", None, off.clone())),
+        node("max", &node_manager("max", None, broken.clone())),
+        node("old", &node_manager("old", None, off)),
+        node("beast48", "http://127.0.0.1:9"),
+    ];
+    let config = hub(&dir, nodes);
+    let (fleet, _) = open("large12", &config);
+    poll_once(&config, &fleet, &mut Written::new());
+    let rules = node_status::rules::load(None).expect("defaults");
+    let seen = fleet.view("x").nodes[1]
+        .last_seen
+        .clone()
+        .expect("large12 answered");
+    let status = fleet_status(&fleet.view(&seen), &rules, &seen);
+    // max is red by its own indicator; beast48 was never seen
+    // (yellow); large12 is all green; old serves no status, so
+    // only its being online counts.
+    let order: Vec<_> = status
+        .nodes
+        .iter()
+        .map(|n| (n.name.as_str(), n.worst))
+        .collect();
+    assert_eq!(
+        order,
+        [
+            ("max", Level::Red),
+            ("beast48", Level::Yellow),
+            ("large12", Level::Green),
+            ("old", Level::Green)
+        ]
+    );
+    assert_eq!(
+        (status.red, status.yellow, status.green, status.gray),
+        (1, 1, 4, 0)
+    );
+    let never = &status.nodes[1].reach;
+    assert_eq!(never.text, "offline, not seen by this hub yet");
+    assert!(
+        never
+            .advice
+            .as_deref()
+            .is_some_and(|a| a.contains("fleetctl serve"))
+    );
+    assert!(status.nodes[3].status.is_none());
+
+    // max stops answering: its last indicators stay for showing
+    // but are no longer counted; its level is how long it is gone.
+    broken.store(true, Ordering::SeqCst);
+    poll_once(&config, &fleet, &mut Written::new());
+    let at = |minutes: i64| {
+        let seen = chrono::DateTime::parse_from_rfc3339(&seen).expect("stamp");
+        (seen + chrono::Duration::minutes(minutes)).to_rfc3339()
+    };
+    let level_after = |minutes: i64, rules: &node_status::Rules| {
+        let now = at(minutes);
+        let status = fleet_status(&fleet.view(&now), rules, &now);
+        let max = status
+            .nodes
+            .iter()
+            .find(|n| n.name == "max")
+            .expect("max")
+            .clone();
+        (
+            max.worst,
+            max.reach.text.clone(),
+            status.red,
+            max.status.is_some(),
+        )
+    };
+    assert_eq!(
+        level_after(5, &rules),
+        (
+            Level::Yellow,
+            "offline, last seen 5 minutes ago".to_string(),
+            0,
+            true
+        )
+    );
+    assert_eq!(
+        level_after(3 * 60, &rules).1,
+        "offline, last seen 3 hours ago"
+    );
+    let (worst, text, red, _) = level_after(3 * 24 * 60, &rules);
+    assert_eq!(
+        (worst, text.as_str(), red),
+        (Level::Red, "offline, last seen 3 days ago", 1)
+    );
+    // A laptop named as expected to be away is gray, not red.
+    let mut lenient = rules.clone();
+    lenient.own = node_status::rules::parse("[reachability]\nexpected_offline = [\"max\"]\n", "t")
+        .expect("parses");
+    let (worst, text, red, _) = level_after(3 * 24 * 60, &lenient);
+    assert_eq!((worst, red), (Level::Gray, 0));
+    assert!(
+        text.starts_with("offline, as expected for this node; last seen 3 days ago"),
+        "{text}"
+    );
 }

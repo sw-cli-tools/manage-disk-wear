@@ -55,6 +55,7 @@ pub fn measured(
         text,
         limits: None,
         measured_at: None,
+        advice: None,
     }
 }
 
@@ -69,6 +70,7 @@ pub fn gray(id: &str, label: &str, subject: &str, why: &str) -> Indicator {
         text: why.to_string(),
         limits: None,
         measured_at: None,
+        advice: None,
     }
 }
 

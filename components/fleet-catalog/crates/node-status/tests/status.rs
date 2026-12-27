@@ -1,7 +1,9 @@
 //! Thresholds, levels, and the status of a node, from hand-built
 //! facts.
 
-use catalog_types::{DriveWear, FileSystem, HostFacts, Level, NodeFacts};
+use catalog_types::{
+    DriveWear, FileSystem, HostFacts, Level, NodeFacts, NodeReport, Placement, Usage,
+};
 use node_status::judge::judge;
 use node_status::report::{exit_code, status, table};
 use node_status::rules::{Limits, Rules, RulesFile, load, parse};
@@ -216,6 +218,7 @@ fn a_drive_is_judged_on_wear_rate_time_left_spare_health_and_age() {
     // 20% used at 0.2 points a month: 300 months to 80%.
     let good = status(
         &facts("large12", vec![drive(20.0, 0.2)], vec![fs("/", 500, 300)]),
+        None,
         &rules,
         NOW,
     );
@@ -238,6 +241,7 @@ fn a_drive_is_judged_on_wear_rate_time_left_spare_health_and_age() {
     // 60% used at 1.0 a month: 20 months to 80%.
     let worn = status(
         &facts("large12", vec![drive(60.0, 1.0)], vec![]),
+        None,
         &rules,
         NOW,
     );
@@ -263,7 +267,7 @@ fn a_drive_is_judged_on_wear_rate_time_left_spare_health_and_age() {
     bad.spare_pct = Some(10.0);
     bad.media_errors = Some(3);
     bad.collected_at = "2026-12-01T08:00:00-08:00".to_string();
-    let bad = status(&facts("large12", vec![bad], vec![]), &rules, NOW);
+    let bad = status(&facts("large12", vec![bad], vec![]), None, &rules, NOW);
     for id in [
         "wear-used",
         "wear-rate",
@@ -291,7 +295,7 @@ fn what_is_not_measured_is_gray_with_the_reason_and_never_green() {
         ),
         ..DriveWear::default()
     };
-    let s = status(&facts("large12", vec![ata], vec![]), &rules, NOW);
+    let s = status(&facts("large12", vec![ata], vec![]), None, &rules, NOW);
     for id in ["wear-used", "wear-rate", "time-left"] {
         assert_eq!(level(&s, id, "sda"), Level::Gray, "{id}");
     }
@@ -307,7 +311,7 @@ fn what_is_not_measured_is_gray_with_the_reason_and_never_green() {
         "no spare reading, no spare line"
     );
     // Nothing measured at all: gray overall, exit 0 but said so.
-    let nothing = status(&facts("max", vec![], vec![]), &rules, NOW);
+    let nothing = status(&facts("max", vec![], vec![]), None, &rules, NOW);
     assert_eq!(
         (nothing.worst, nothing.gray, nothing.green),
         (Level::Gray, 2, 0)
@@ -331,7 +335,12 @@ fn free_space_is_judged_by_percent_and_by_bytes() {
         fs("/small-full", 50, 2),              // 4%: red by percent
         fs("/boot", 1, 0),                     // ignored
     ];
-    let s = status(&facts("max", vec![drive(1.0, 0.0)], systems), &rules, NOW);
+    let s = status(
+        &facts("max", vec![drive(1.0, 0.0)], systems),
+        None,
+        &rules,
+        NOW,
+    );
     let got: Vec<(&str, Level)> = [
         "/",
         "/System/Volumes/Data",
@@ -385,6 +394,7 @@ fn the_text_form_says_each_level_in_a_word_and_the_exit_code_follows() {
     let rules = load(None).expect("defaults");
     let s = status(
         &facts("large12", vec![drive(60.0, 0.1)], vec![fs("/", 500, 300)]),
+        None,
         &rules,
         NOW,
     );
@@ -402,6 +412,7 @@ fn the_text_form_says_each_level_in_a_word_and_the_exit_code_follows() {
     assert_eq!(exit_code(&s), 1);
     let fine = status(
         &facts("large12", vec![drive(6.0, 0.1)], vec![fs("/", 500, 300)]),
+        None,
         &rules,
         NOW,
     );
@@ -422,4 +433,105 @@ fn the_example_thresholds_file_parses_and_equals_the_defaults() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../config/status.toml");
     let loaded = load(Some(&example)).expect("config/status.toml parses");
     assert_eq!(loaded.own, loaded.builtin, "the example shows the defaults");
+}
+
+fn checkout(path: &str, build_gib: u64) -> Placement {
+    let text = format!("project = \"local/x\"\nnode = \"max\"\npath = \"{path}\"\n");
+    let mut placement: Placement = toml::from_str(&text).expect("a placement");
+    placement.usage = Some(Usage {
+        total_bytes: (build_gib + 1) * GIB,
+        source_bytes: GIB,
+        git_bytes: 0,
+        build_bytes: build_gib * GIB,
+    });
+    placement
+}
+
+#[test]
+fn build_output_is_judged_per_file_system_and_advice_goes_with_yellow_and_red() {
+    let rules = load(None).expect("defaults");
+    let systems = vec![
+        fs("/", 500, 300),
+        fs("/data", 1000, 600),
+        fs("/data/fast", 1000, 900),
+    ];
+    let report = NodeReport {
+        node: "max".to_string(),
+        generated_at: None,
+        problems: vec![],
+        // "/" uses 200 GiB: 120 of it build output, 60%: red.
+        // "/data" uses 400: 120, 30%: yellow. "/data/fast" uses
+        // 100: 10, the longest mount point wins: green.
+        placements: vec![
+            checkout("/home/u/a", 100),
+            checkout("/home/u/b", 20),
+            checkout("/data/c", 120),
+            checkout("/data/fast/d", 10),
+        ],
+    };
+    let s = status(
+        &facts("max", vec![drive(1.0, 0.0)], systems),
+        Some(&report),
+        &rules,
+        NOW,
+    );
+    let mut build: Vec<_> = s
+        .indicators
+        .iter()
+        .filter(|i| i.id == "build-output")
+        .map(|i| (i.subject.as_str(), i.level))
+        .collect();
+    build.sort();
+    assert_eq!(
+        build,
+        [
+            ("/", Level::Red),
+            ("/data", Level::Yellow),
+            ("/data/fast", Level::Green)
+        ]
+    );
+    let root = s
+        .indicators
+        .iter()
+        .find(|i| i.id == "build-output" && i.subject == "/")
+        .expect("root");
+    assert_eq!(
+        root.text,
+        "60% of used space is build output (120 GiB of 200 GiB)"
+    );
+    assert!(
+        root.advice
+            .as_deref()
+            .is_some_and(|a| a.contains("Clean the build output"))
+    );
+    let advised = |i: &catalog_types::Indicator| {
+        i.advice.is_some() == matches!(i.level, Level::Yellow | Level::Red)
+    };
+    assert!(s.indicators.iter().all(advised), "{s:#?}");
+    // Without a report there is nothing to say about build output.
+    let bare = status(
+        &facts("max", vec![], vec![fs("/", 500, 300)]),
+        None,
+        &rules,
+        NOW,
+    );
+    assert!(!bare.indicators.iter().any(|i| i.id == "build-output"));
+}
+
+#[test]
+fn reachability_limits_come_from_the_file_and_name_expected_absences() {
+    let (limits, expected) = load(None).expect("defaults").reach("max");
+    assert_eq!((limits.yellow, limits.red, expected), (10.0, 1440.0, false));
+    let rules = rules("[reachability]\nred_minutes = 60\nexpected_offline = [\"max\"]\n");
+    assert_eq!(
+        rules.reach("max"),
+        (
+            Limits {
+                yellow: 10.0,
+                red: 60.0
+            },
+            true
+        )
+    );
+    assert!(!rules.reach("large12").1);
 }

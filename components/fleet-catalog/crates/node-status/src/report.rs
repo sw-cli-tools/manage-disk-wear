@@ -2,13 +2,22 @@
 //! counts per level; its text form; and the exit code of
 //! `fleetctl status`.
 
-use catalog_types::{Indicator, Level, NodeFacts, NodeStatus};
+use std::collections::BTreeMap;
+
+use catalog_types::{Indicator, Level, NodeFacts, NodeReport, NodeStatus};
 
 use crate::judge::{gray, word};
 use crate::rules::Rules;
 
-/// Judge the facts of a node at the time `now` (RFC 3339).
-pub fn status(facts: &NodeFacts, rules: &Rules, now: &str) -> NodeStatus {
+/// Judge the facts of a node at the time `now` (RFC 3339). With
+/// the node's project `report`, the build output of its checkouts
+/// is judged per file system too.
+pub fn status(
+    facts: &NodeFacts,
+    report: Option<&NodeReport>,
+    rules: &Rules,
+    now: &str,
+) -> NodeStatus {
     let node = facts.node.as_str();
     let mut indicators: Vec<Indicator> = Vec::new();
     for drive in &facts.drives {
@@ -20,10 +29,19 @@ pub fn status(facts: &NodeFacts, rules: &Rules, now: &str) -> NodeStatus {
             "no wear readings stored for this node: run wearctl snapshot, and set [wear] snapshots";
         indicators.push(gray("snapshot-age", "Wear reading age", "drives", why));
     }
+    let mut build: BTreeMap<&str, u64> = BTreeMap::new();
+    for placement in report.iter().flat_map(|r| &r.placements) {
+        let mount = crate::space::mount_of(&placement.path, &facts.filesystems);
+        if let (Some(mount), Some(usage)) = (mount, &placement.usage) {
+            *build.entry(mount).or_default() += usage.build_bytes;
+        }
+    }
     for fs in &facts.filesystems {
         let root = crate::space::is_root(&fs.mount_point);
         let limits = rules.space(node, &fs.mount_point, root);
         indicators.extend(crate::space::indicator(fs, &limits));
+        let built = build.get(fs.mount_point.as_str());
+        indicators.extend(built.and_then(|b| crate::space::build_output(fs, *b, &limits)));
     }
     if facts.filesystems.is_empty() {
         indicators.push(gray(
@@ -43,6 +61,9 @@ pub fn status(facts: &NodeFacts, rules: &Rules, now: &str) -> NodeStatus {
         Level::Gray => 3,
     };
     indicators.sort_by_key(|i| rank(i.level));
+    for indicator in &mut indicators {
+        indicator.advice = advice(&indicator.id, indicator.level).map(str::to_string);
+    }
     let count = |level: Level| indicators.iter().filter(|i| i.level == level).count() as u32;
     NodeStatus {
         node: node.to_string(),
@@ -58,6 +79,34 @@ pub fn status(facts: &NodeFacts, rules: &Rules, now: &str) -> NodeStatus {
         gray: count(Level::Gray),
         indicators,
     }
+}
+
+/// What to do about an indicator that is yellow or red (STA-9).
+pub fn advice(id: &str, level: Level) -> Option<&'static str> {
+    if !matches!(level, Level::Yellow | Level::Red) {
+        return None;
+    }
+    Some(match (id, level) {
+        ("free-space", _) => {
+            "Delete build output of checkouts on this file system (Projects, sorted by build output), or move data off it."
+        }
+        ("build-output", _) => {
+            "Clean the build output of the largest checkouts here; keep the binaries if they are in use."
+        }
+        ("wear-rate" | "time-left", _) => {
+            "Move write-heavy work (builds, agent logs, caches) from this drive to a replaceable one."
+        }
+        ("wear-used", Level::Red) => {
+            "Plan this drive's replacement, and move work that writes a lot off it."
+        }
+        ("wear-used", _) => "Watch the wear rate of this drive; keep write-heavy work off it.",
+        ("spare" | "drive-health", _) => "Back up what is on this drive and plan its replacement.",
+        ("snapshot-age", _) => "Run wearctl snapshot on this node and check that it runs daily.",
+        ("reachability", _) => {
+            "Check that the machine is on and that its node manager (fleetctl serve) runs."
+        }
+        _ => return None,
+    })
 }
 
 /// The text form: a summary line, then one line per indicator

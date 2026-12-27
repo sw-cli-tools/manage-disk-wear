@@ -33,6 +33,7 @@ impl Fleet {
                     report: None,
                     facts: None,
                     sessions: None,
+                    status: None,
                 });
                 view.url = node.url.clone();
                 view.online = false;
@@ -57,13 +58,14 @@ impl Fleet {
         let mut nodes = self.nodes.write().unwrap_or_else(|e| e.into_inner());
         let view = nodes.get_mut(name)?;
         match pulled {
-            Ok((report, facts, sessions)) => {
+            Ok((report, facts, sessions, status)) => {
                 view.online = true;
                 view.last_seen = Some(now.to_string());
                 view.error = None;
                 view.report = Some(report);
                 view.facts = Some(facts);
                 view.sessions = sessions;
+                view.status = status;
             }
             Err(why) => {
                 view.online = false;

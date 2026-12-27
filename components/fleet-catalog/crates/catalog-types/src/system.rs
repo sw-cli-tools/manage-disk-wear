@@ -145,7 +145,8 @@ pub enum Level {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Indicator {
     /// Which indicator: `wear-used`, `wear-rate`, `time-left`,
-    /// `spare`, `drive-health`, `snapshot-age`, `free-space`.
+    /// `spare`, `drive-health`, `snapshot-age`, `free-space`,
+    /// `build-output`, `reachability`.
     pub id: String,
     /// What it is about: a drive or a mount point.
     pub subject: String,
@@ -164,6 +165,9 @@ pub struct Indicator {
     /// When the value was measured (RFC 3339), when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub measured_at: Option<String>,
+    /// What to do about it, when it is yellow or red (STA-9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advice: Option<String>,
 }
 
 /// The answer of `GET /v1/status` and `fleetctl status`.

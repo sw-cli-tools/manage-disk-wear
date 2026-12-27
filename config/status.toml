@@ -51,6 +51,15 @@ red = 0.0
 yellow = 2.0
 red = 7.0
 
+# Whether a hub reaches a node: minutes since it last answered.
+# A node named in expected_offline (a laptop that sleeps) is
+# shown as unknown while offline, not as yellow or red. Judged by
+# the hub's thresholds file, not the node's.
+[reachability]
+yellow_minutes = 10.0
+red_minutes = 1440.0
+expected_offline = []
+
 # Free space of the root file system ("/", and on macOS
 # "/System/Volumes/Data"): yellow or red when either the percent
 # or the GiB limit is crossed. The GiB limits are not applied to
@@ -61,13 +70,20 @@ yellow_pct = 20.0
 red_pct = 10.0
 yellow_gib = 20.0
 red_gib = 10.0
+yellow_build_pct = 25.0
+red_build_pct = 50.0
 
-# Free space of every other file system.
+# Free space of every other file system. The build limits:
+# build output (cargo target directories and the like) as a
+# percent of the used space of its file system, which is space
+# a cleanup gives back.
 [space.other]
 yellow_pct = 15.0
 red_pct = 5.0
 yellow_gib = 20.0
 red_gib = 5.0
+yellow_build_pct = 25.0
+red_build_pct = 50.0
 
 # Overrides. A [[drive]] applies to the drives it matches: all of
 # a node (node), one drive (serial or device), or both; it may
@@ -84,7 +100,7 @@ red_gib = 5.0
 
 # A [[filesystem]] is for one mount point (required), on one node
 # when node is given. It may set yellow_pct, red_pct, yellow_gib,
-# red_gib, or leave the file system out of the status:
+# red_gib, yellow_build_pct, red_build_pct, or leave the file system out of the status:
 #
 # [[filesystem]]
 # mount_point = "/boot"

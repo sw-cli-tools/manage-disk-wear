@@ -97,7 +97,9 @@ fn wear(drive: &DriveWear, limits: &DriveLimits, subject: &str) -> Vec<Indicator
             } else {
                 f64::INFINITY
             };
-            let text = if months > FAR_MONTHS {
+            let text = if pct >= end {
+                format!("already at or past {end:.0}% wear")
+            } else if months > FAR_MONTHS {
                 format!("more than 10 years to {end:.0}% wear")
             } else {
                 format!("{months:.0} months to {end:.0}% wear")

@@ -347,6 +347,7 @@ async fn hub_mode_adds_the_fleet_api_behind_the_token_and_the_ui_without_it() {
     }];
     let hub = |token: Option<&'static str>| {
         let hub = hub_api::Hub {
+            rules: Arc::new(node_status::rules::load(None).expect("defaults")),
             fleet: hub_store::Fleet::new("testnode", &nodes, vec![]),
             nodes: nodes.clone().into(),
             token_ok: Arc::new(move |given| token.is_none_or(|t| t == given)),

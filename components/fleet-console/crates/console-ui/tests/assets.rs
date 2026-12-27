@@ -4,7 +4,7 @@
 use console_ui::asset;
 
 /// The files written for this project (not the vendored ones).
-const OWN: [&str; 11] = [
+const OWN: [&str; 12] = [
     "/",
     "/assets/app.css",
     "/assets/app.js",
@@ -16,6 +16,7 @@ const OWN: [&str; 11] = [
     "/assets/models.js",
     "/assets/servers.js",
     "/assets/launch.js",
+    "/assets/status.js",
 ];
 
 /// Every `/assets/...` path a file names.

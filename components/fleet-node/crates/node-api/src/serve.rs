@@ -157,6 +157,7 @@ pub async fn serve_on(
         let token = state.token.clone();
         hub_api::Hub {
             fleet,
+            rules: state.rules.clone(),
             nodes: config.hub.trusted_nodes().into(),
             token_ok: Arc::new(move |given| {
                 let header = format!("Bearer {given}");

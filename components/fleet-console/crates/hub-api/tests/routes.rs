@@ -38,6 +38,7 @@ fn hub(nodes: Vec<HubNode>) -> Hub {
     Hub {
         fleet: Fleet::new("large12", &nodes, vec![]),
         nodes: nodes.into(),
+        rules: Arc::new(node_status::rules::load(None).expect("defaults")),
         token_ok: Arc::new(|given| given == HUB_TOKEN),
     }
 }
@@ -780,5 +781,25 @@ async fn launch_requests_are_passed_to_the_node() {
     assert_eq!(
         ask("POST", "/api/launch/nope", "{}").await.0,
         StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn api_serves_the_fleet_status() {
+    let (status, _, body) = get(api_router(hub(two_nodes())), "/api/status").await;
+    assert_eq!(status, StatusCode::OK);
+    let fleet: catalog_types::FleetStatus = serde_json::from_slice(&body).expect("FleetStatus");
+    assert_eq!(fleet.hub, "large12");
+    // Nothing pulled yet: each node is offline and not seen, which
+    // is yellow, and nothing else is counted.
+    assert_eq!(
+        (fleet.red, fleet.yellow, fleet.green, fleet.gray),
+        (0, 2, 0, 0)
+    );
+    assert!(
+        fleet
+            .nodes
+            .iter()
+            .all(|n| n.reach.id == "reachability" && n.status.is_none())
     );
 }

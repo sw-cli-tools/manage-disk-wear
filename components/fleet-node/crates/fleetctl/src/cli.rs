@@ -425,6 +425,7 @@ fn status(config: &std::path::Path, format: Format, df: &std::path::Path) -> i32
             let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
             Ok(node_status::status(
                 &node_facts::collect(&node, df),
+                None,
                 &rules,
                 &now,
             ))

@@ -3,11 +3,12 @@
 
 import { render as renderProjects } from "/assets/projects.js";
 import { render as renderSystems } from "/assets/systems.js";
+import { render as renderStatus } from "/assets/status.js";
 import { render as renderModels, leave as leaveModels } from "/assets/models.js";
 import { render as renderTerminal, leave as leaveTerminal } from "/assets/terminal.js";
 import { ago } from "/assets/util.js";
 
-const VIEWS = { projects: renderProjects, systems: renderSystems, models: renderModels, terminal: renderTerminal };
+const VIEWS = { status: renderStatus, projects: renderProjects, systems: renderSystems, models: renderModels, terminal: renderTerminal };
 const REFRESH_MS = 30_000;
 const TOKEN_KEY = "fleet-console-token";
 

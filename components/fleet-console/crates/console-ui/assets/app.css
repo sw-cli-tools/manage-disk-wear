@@ -259,3 +259,28 @@ dialog.clean fieldset { border: 1px solid var(--line); border-radius: 6px; margi
 .launch-command { overflow-wrap: anywhere; }
 button.danger:not(:disabled) { background: var(--bad); border-color: var(--bad); color: #fff; }
 button.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* Status view. Level colors are the status palette, the same in
+   light and dark; a level is always a shape and a word as well,
+   and values stay in the text color. */
+:root { --st-ok: #0aac23; --st-warn: #fbb315; --st-bad: #dc3c3d; }
+.mark { display: inline-block; width: 11px; height: 11px; flex: none; vertical-align: -1px; }
+.mark.green { background: var(--st-ok); border-radius: 50%; }
+.mark.yellow { background: var(--st-warn); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.mark.red { background: var(--st-bad); border-radius: 2px; }
+.mark.gray { border: 2px solid var(--muted); border-radius: 50%; }
+.fleet-line { font-size: 16px; margin: 0 0 12px; }
+.status-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 12px; align-items: start; }
+.status-card { margin: 0; }
+.status-card header { align-items: center; }
+.status-card .level-word { font-weight: 600; }
+.status-card ul { list-style: none; margin: 4px 0; padding: 0; }
+.status-card .group { margin-top: 8px; }
+.status-card summary { cursor: pointer; font-weight: 600; }
+.indicator { display: grid; grid-template-columns: 11px minmax(0, 1fr); gap: 2px 8px; align-items: baseline; padding: 4px 0; }
+.indicator + .indicator { border-top: 1px solid var(--line); }
+.indicator .what, .indicator .value, .indicator .advice { grid-column: 2; overflow-wrap: anywhere; }
+.indicator .advice { color: var(--muted); }
+.stale { opacity: .7; }
+.legend { margin-top: 16px; }
+.legend .mark { margin-left: 8px; }
