@@ -26,6 +26,6 @@ snapshots = "snapshots"
 # interface and name a file holding a long random token (keep
 # that file out of the repository).
 [serve]
-bind = "127.0.0.1:7600"
-# token_file = "/etc/fleetctl/token"
+bind = "192.168.1.180:7600"        # LAN only; not the libvirt/docker bridges
+token_file = "/home/mike/.config/fleetctl/token"
 refresh_secs = 300                 # seconds between background scans

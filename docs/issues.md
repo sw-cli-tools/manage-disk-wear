@@ -124,3 +124,28 @@ Status values: open, fix queued (saga step named), fixed.
   /dev/sda (Crucial BX500, direct SATA).
 - Notes: these drives expose no `ata_smart_error_log`, so "log
   errors" stays `unknown` per the rules. Do not write 0.
+
+## ISSUE-6: beast48 node manager bring-up findings
+
+- Status: open (found in saga step beast48-fleet-node, 2026-12-26).
+- Affected: beast48; the first three likely apply to any Arch node.
+- Findings:
+  - The LAN addresses are DHCP leases (`ip -4 addr show enp0s25`:
+    192.168.1.180/24 and a secondary 192.168.1.179/24, both
+    `dynamic`). `[serve] bind` names 192.168.1.180, because
+    `0.0.0.0` would also listen on the libvirt and docker bridges.
+    If the lease changes, the bind fails; reserve the address in
+    the router.
+  - The example systemd unit needs `User`, `WorkingDirectory`, and
+    `--config` edited, and has no `RequiresMountsFor=` for a
+    checkout on a separate mount (here `/data2`). The edited unit
+    is `docs/beast48/fleetctl.service`.
+  - `wearctl` has only the `capture` subcommand; `snapshot` is
+    named in its help and in docs/wear-status.md but does not exist
+    until 012-wearctl-cli. So no node can store snapshots yet and
+    `fleetctl system` prints "no stored wear snapshots for this
+    node".
+  - smartctl needs root here (`Smartctl open device: /dev/nvme0
+    failed: Permission denied`, exit 2) and sudo asks for a
+    password, so an agent session cannot capture or install the
+    service unattended.

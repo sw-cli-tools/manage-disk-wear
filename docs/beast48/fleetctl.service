@@ -1,0 +1,25 @@
+# systemd unit for the node manager on beast48, made from
+# components/fleet-node/deploy/fleetctl.service. Install as
+# /etc/systemd/system/fleetctl.service.
+[Unit]
+Description=Fleet console node manager (fleetctl serve)
+After=network-online.target
+Wants=network-online.target
+# The checkout (configuration) and a scan root are on /data2.
+RequiresMountsFor=/data2
+
+[Service]
+Type=simple
+User=mike
+WorkingDirectory=/data2/github/sw-cli-tools/manage-disk-wear
+ExecStart=/opt/fleetctl/current/fleetctl serve --config config/nodes/beast48.toml
+Restart=on-failure
+RestartSec=10
+# Read-only service: it scans and serves, it never writes.
+ProtectSystem=strict
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
