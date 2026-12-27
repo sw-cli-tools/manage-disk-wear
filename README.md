@@ -28,6 +28,10 @@ node; the session keeps running when the tab closes. A terminal
 is a shell as the user running `fleetctl serve`, and traffic is
 not encrypted unless TLS is set up (`fleetctl tls`).
 
+The console's Projects view can run the same cleanup (dry run
+first, typed confirmation) on nodes that set `[clean] remote =
+true`.
+
 `fleetctl sessions` lists this node's tmux sessions with the agent
 CLI and model of each (detected from the running process, or
 declared with `fleetctl declare`); the console shows the same per

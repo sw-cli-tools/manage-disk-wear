@@ -31,7 +31,7 @@ function draw() {
   // the view closes it (the tmux session keeps running).
   if (name !== "terminal") leaveTerminal();
   document.body.classList.toggle("fills", name === "terminal");
-  if (fleet) VIEWS[name](view, fleet);
+  if (fleet) VIEWS[name](view, fleet, load);
 }
 
 async function load() {

@@ -55,12 +55,17 @@ pub struct TerminalSection {
 pub struct CleanSection {
     /// The TOML log every deletion is appended to.
     pub audit_log: PathBuf,
+    /// Whether the node manager may delete build output on a
+    /// request over HTTP (the console's cleanup). Off unless set:
+    /// without it only `fleetctl clean` on the node deletes.
+    pub remote: bool,
 }
 
 impl Default for CleanSection {
     fn default() -> Self {
         Self {
             audit_log: PathBuf::from("state/clean-audit.toml"),
+            remote: false,
         }
     }
 }

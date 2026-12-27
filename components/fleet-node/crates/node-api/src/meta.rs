@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::state::{AppState, current};
 
 /// Endpoints, as `GET /v1/` lists them.
-const ENDPOINTS: [(&str, &str); 4] = [
+const ENDPOINTS: [(&str, &str); 5] = [
     ("/v1/", "this list"),
     (
         "/v1/health",
@@ -17,6 +17,24 @@ const ENDPOINTS: [(&str, &str); 4] = [
     ),
     ("/v1/projects", "NodeReport: one row per project checkout"),
     ("/v1/system", "NodeFacts: host, file systems, drive wear"),
+    (
+        "/v1/sessions",
+        "SessionList: tmux sessions and the agent and model of each",
+    ),
+];
+
+/// What this node lets a client change, by its configuration.
+/// A node with none of these enabled is read-only.
+const WRITES: [(&str, &str); 3] = [
+    ("GET /v1/terminal", "a terminal in a checkout (WebSocket)"),
+    (
+        "POST /v1/sessions/{name}/agent",
+        "declare a tmux session's agent and model",
+    ),
+    (
+        "POST /v1/clean",
+        "delete rebuildable build output of a checkout (POST /v1/clean/plan is the dry run)",
+    ),
 ];
 
 /// `GET /v1/`: what this node manager serves.
@@ -25,8 +43,25 @@ pub async fn index(State(state): State<AppState>) -> Response {
         .iter()
         .map(|(path, what)| json!({ "path": path, "returns": what }))
         .collect();
-    Json(json!({ "node": &*state.node, "api": "v1", "read_only": true, "endpoints": endpoints }))
-        .into_response()
+    let enabled = [
+        state.terminal.enabled,
+        state.terminal.enabled,
+        state.remote_clean,
+    ];
+    let writes: Vec<_> = WRITES
+        .iter()
+        .zip(enabled)
+        .filter(|(_, on)| *on)
+        .map(|((route, what), _)| json!({ "route": route, "does": what }))
+        .collect();
+    Json(json!({
+        "node": &*state.node,
+        "api": "v1",
+        "read_only": writes.is_empty(),
+        "endpoints": endpoints,
+        "writes": writes,
+    }))
+    .into_response()
 }
 
 /// `GET /v1/health`: alive, and when the served scan was made.

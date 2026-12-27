@@ -62,6 +62,9 @@ fn state(token: Option<&str>) -> AppState {
             tmux_socket: None,
             shell: "/bin/sh".into(),
         }),
+        audit_log: Arc::new(std::env::temp_dir().join("node-api-test-unused-audit.toml")),
+        remote_clean: false,
+        rescan: Arc::default(),
     }
 }
 
@@ -108,7 +111,25 @@ async fn index_lists_every_endpoint() {
         .iter()
         .map(|e| e["path"].as_str().expect("path").to_string())
         .collect();
-    assert_eq!(paths, ["/v1/", "/v1/health", "/v1/projects", "/v1/system"]);
+    assert_eq!(body["writes"].as_array().map(Vec::len), Some(0));
+    assert_eq!(
+        paths,
+        [
+            "/v1/",
+            "/v1/health",
+            "/v1/projects",
+            "/v1/system",
+            "/v1/sessions"
+        ]
+    );
+    // A node that allows changes says which.
+    let open = AppState {
+        remote_clean: true,
+        ..state(None)
+    };
+    let (_, body) = get(open, "/v1/", None).await;
+    assert_eq!(body["read_only"], false);
+    assert_eq!(body["writes"][0]["route"], "POST /v1/clean");
     for path in &paths {
         let (status, _) = get(scanned("index", None), path, None).await;
         assert_eq!(status, StatusCode::OK, "{path} is routed");
@@ -472,4 +493,59 @@ async fn serves_https_when_given_a_certificate_and_refuses_half_a_setup() {
         "the fleet CA must be named"
     );
     server.abort();
+}
+
+#[tokio::test]
+async fn cleanup_runs_only_in_scanned_checkouts_and_deletes_only_when_allowed() {
+    let ask = |state: AppState, route: &'static str, body: String| async move {
+        let request = Request::builder()
+            .method("POST")
+            .uri(route)
+            .header("content-type", "application/json")
+            .body(Body::from(body))
+            .expect("request");
+        let response = router(state).oneshot(request).await.expect("answers");
+        let status = response.status();
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
+        (
+            status,
+            serde_json::from_slice::<serde_json::Value>(&bytes).unwrap_or_default(),
+        )
+    };
+    let scan = scanned("clean", None);
+    let snapshot = node_api::state::current(&scan).expect("scanned");
+    let repo = snapshot.report.placements[0].path.clone();
+    let body = |path: &std::path::Path| {
+        serde_json::json!({ "path": path, "level": "target", "confirm": path.file_name().map(|n| n.to_string_lossy()) }).to_string()
+    };
+
+    let (status, said) = ask(scan.clone(), "/v1/clean/plan", body(&repo)).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert_eq!(said["remote"], false);
+    // Not a checkout of the scan: its parent directory.
+    let parent = repo.parent().expect("parent").to_path_buf();
+    assert_eq!(
+        ask(scan.clone(), "/v1/clean/plan", body(&parent)).await.0,
+        StatusCode::NOT_FOUND
+    );
+    // Deleting is off by default, and sits behind the token.
+    assert_eq!(
+        ask(scan.clone(), "/v1/clean", body(&repo)).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let guarded = scanned("clean-token", Some(TOKEN));
+    assert_eq!(
+        ask(guarded, "/v1/clean/plan", body(&repo)).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    // Before the first scan there are no checkouts to clean.
+    assert_eq!(
+        ask(state(None), "/v1/clean/plan", body(&repo)).await.0,
+        StatusCode::NOT_FOUND
+    );
 }

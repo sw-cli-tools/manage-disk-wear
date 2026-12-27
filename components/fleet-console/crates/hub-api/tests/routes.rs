@@ -511,3 +511,78 @@ async fn a_declaration_goes_through_the_hub_to_the_nodes_tmux_session() {
         (Some("codex"), Some("gpt-x"), Some("ChatGPT"))
     );
 }
+
+#[tokio::test]
+async fn cleanup_requests_are_passed_to_the_node_that_owns_the_checkout() {
+    use axum::routing::post;
+    // A stand-in node: echoes a plan request, refuses a deletion.
+    let node_router = axum::Router::new()
+        .route(
+            "/v1/clean/plan",
+            post(|headers: axum::http::HeaderMap, body: String| async move {
+                let token = headers
+                    .get("authorization")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("")
+                    .to_string();
+                axum::Json(serde_json::json!({ "got": body, "token": token }))
+            }),
+        )
+        .route(
+            "/v1/clean",
+            post(|| async {
+                (
+                    StatusCode::CONFLICT,
+                    axum::Json(
+                        serde_json::json!({ "error": "a build is running; nothing deleted" }),
+                    ),
+                )
+            }),
+        );
+    let dir = tmp("clean");
+    std::fs::write(dir.join("node.token"), format!("{NODE_TOKEN}\n")).expect("token file");
+    let addr = serve(node_router).await;
+    let nodes = vec![node(
+        "max",
+        &format!("http://{addr}"),
+        Some(dir.join("node.token")),
+    )];
+    let post_to = |path: &'static str| {
+        let request = Request::builder()
+            .method("POST")
+            .uri(path)
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"path":"/src/app","level":"target"}"#))
+            .expect("request");
+        let router = api_router(hub(nodes.clone()));
+        async move {
+            let response = router.oneshot(request).await.expect("answers");
+            let status = response.status();
+            let bytes = response
+                .into_body()
+                .collect()
+                .await
+                .expect("body")
+                .to_bytes();
+            (status, String::from_utf8_lossy(&bytes).into_owned())
+        }
+    };
+    let (status, said) = post_to("/api/clean/max/plan").await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert!(
+        said.contains("/src/app") && said.contains(&format!("Bearer {NODE_TOKEN}")),
+        "{said}"
+    );
+    // The node's refusal and its reason reach the browser.
+    let (status, said) = post_to("/api/clean/max").await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(
+        said.contains("HTTP 409") && said.contains("a build is running"),
+        "{said}"
+    );
+    assert_eq!(
+        post_to("/api/clean/nope/plan").await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(post_to("/api/clean/nope").await.0, StatusCode::NOT_FOUND);
+}

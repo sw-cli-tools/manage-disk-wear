@@ -261,6 +261,40 @@ machine, each `[hub]` names it as `ca_file`, and the URLs become
 `https://`. The browser then needs a certificate for whichever
 hub it opens, which every node already has.
 
+## Cleaning build output from the console
+
+Every Projects row with build output has a "Clean" action. It
+opens a dialog with four levels, smallest loss first, and shows
+a dry run for the chosen level: each path and what it frees.
+Nothing is deleted by looking.
+
+To delete from the console, the node that owns the checkout must
+allow it in its configuration, then be restarted:
+
+```toml
+[clean]
+remote = true
+```
+
+Then type the checkout's directory name in the dialog and press
+Delete. Check: at "Keep binaries" the program in `target/debug`
+still runs afterward; the node's deletion log
+(`[clean] audit_log`, default `state/clean-audit.toml`) has one
+entry per removed path; the Build column shrinks after the next
+refresh. While a `cargo build` runs in the checkout the dialog
+says "Blocked" and Delete stays off.
+
+On a node without `remote = true` the dialog still shows the dry
+run and says how to delete: the setting, or on the node itself
+
+```bash
+target/release/fleetctl clean <checkout> --level keep-binaries --config config/nodes/<name>.toml --confirm <directory-name>
+```
+
+Start with "Incremental only" or "Keep binaries" on a checkout
+you can rebuild; the keep-binaries level has not been run on a
+Mac yet.
+
 ## Who works where: agents and models
 
 The Projects view has an "Agent / model" column: for every

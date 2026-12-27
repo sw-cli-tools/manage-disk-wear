@@ -90,6 +90,9 @@ pub fn prepare(config: &Path) -> Result<(NodeConfig, AppState, SocketAddr), Stri
                 std::env::var_os("SHELL").map_or_else(|| "/bin/sh".into(), Into::into)
             }),
         }),
+        audit_log: Arc::new(config.clean.audit_log.clone()),
+        remote_clean: config.clean.remote,
+        rescan: Arc::default(),
     };
     Ok((config, state, addr))
 }
@@ -181,6 +184,10 @@ async fn refresh(config: NodeConfig, tools: Tools, state: AppState) {
         if let Ok(snapshot) = tokio::task::spawn_blocking(move || gather(&job.0, &job.1)).await {
             publish(&state, snapshot);
         }
-        tokio::time::sleep(pause).await;
+        // Until the next scheduled scan, or a cleanup asks sooner.
+        tokio::select! {
+            () = tokio::time::sleep(pause) => {}
+            () = state.rescan.notified() => {}
+        }
     }
 }

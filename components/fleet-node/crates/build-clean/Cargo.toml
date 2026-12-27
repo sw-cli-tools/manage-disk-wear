@@ -8,11 +8,16 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+axum.workspace = true
 chrono.workspace = true
 fs2.workspace = true
 project-scan.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+http-body-util.workspace = true
+tower.workspace = true
 fs2.workspace = true

@@ -229,3 +229,16 @@ dialog.declare label { display: block; }
 /* The emulator sizes each row to a whole number of cells, but
    glyphs can run a pixel or two past it; do not cut them off. */
 .terminal-screen .xterm-rows > div { overflow: visible; }
+
+/* Build cleanup dialog. */
+dialog.clean { width: min(760px, 94vw); max-width: 94vw; max-height: 90vh; overflow: auto; }
+dialog.clean .path { overflow-wrap: anywhere; }
+dialog.clean fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; }
+.clean-level { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+.clean-level input { width: auto; margin: 3px 0 0; }
+.clean-plan .table-wrap { max-height: 38vh; overflow: auto; margin: 8px 0; }
+.clean-plan tfoot td { font-weight: 600; border-top: 1px solid var(--line); }
+.clean-plan .warn { color: var(--warn); }
+.clean-confirm { margin: 8px 0; }
+button.danger:not(:disabled) { background: var(--bad); border-color: var(--bad); color: #fff; }
+button.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }

@@ -37,6 +37,14 @@ pub fn api_router(hub: Hub) -> Router {
         .route("/api/fleet", get(fleet_view))
         .route("/api/sessions/{node}", get(crate::sessions::node_sessions))
         .route(
+            "/api/clean/{node}/plan",
+            axum::routing::post(crate::clean::plan),
+        )
+        .route(
+            "/api/clean/{node}",
+            axum::routing::post(crate::clean::clean),
+        )
+        .route(
             "/api/sessions/{node}/{session}/agent",
             axum::routing::post(crate::sessions::declare),
         )

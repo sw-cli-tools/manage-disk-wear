@@ -226,11 +226,16 @@ dependencies = [
 name = "build-clean"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "chrono",
  "fs2",
+ "http-body-util",
  "project-scan",
  "serde",
+ "serde_json",
+ "tokio",
  "toml",
+ "tower",
 ]
 
 [[package]]
@@ -986,6 +991,7 @@ name = "node-api"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "build-clean",
  "catalog-types",
  "chrono",
  "fleet-tls",

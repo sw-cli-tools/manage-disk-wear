@@ -39,6 +39,10 @@ refresh_secs = 300                 # seconds between background scans
 # gitignored).
 [clean]
 audit_log = "state/clean-audit.toml"
+# remote = true   # let the console delete build output on this
+                  # node (POST /v1/clean). Off by default: then
+                  # the console only shows the dry run, and only
+                  # `fleetctl clean` on the node deletes.
 
 # Hub mode: this node manager also pulls every node listed here
 # (itself included) and serves the fleet view and the web UI. Any

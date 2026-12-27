@@ -385,7 +385,46 @@ endpoint list, CAT-6, is Saga 8); a session is matched to a
 checkout by its active pane's directory only; no history
 (CAT-9).
 
-Not yet done in Saga 7: the cleanup UI.
+### Saga 7 cleanup in the console (step 043)
+
+A "Clean" action on every Projects row with build output opens a
+dialog: the four levels of `fleetctl clean`, the dry-run list
+with sizes for the chosen level, and a field for the checkout's
+directory name; Delete is enabled only when the name matches,
+the plan is not blocked by a running build, and the node allows
+deletion (CLN-2..4).
+
+- Node: `POST /v1/clean/plan` (dry run, always served) and
+  `POST /v1/clean` (deletes) in `build-clean::http`; `audit.rs`
+  was folded into `apply.rs` to stay within the module cap. Both
+  only accept a checkout the latest scan reports. Deleting also
+  needs `[clean] remote = true` (off by default), `confirm`
+  equal to the directory name, and no build holding the Cargo
+  lock; the plan is recomputed on the node at deletion time, so
+  what the browser showed is never trusted. Every removed path
+  goes to the node's deletion log, as with the CLI.
+- After a deletion the node's background scan is woken, so sizes
+  are current without waiting for `refresh_secs`.
+- Hub: `POST /api/clean/{node}/plan` and `POST /api/clean/{node}`
+  pass the request on with the node's token.
+- `GET /v1/` now lists the write routes that are enabled and
+  reports `read_only` accordingly.
+
+Checked with real binaries, a real `cargo build` tree and a
+browser on Linux: the dry run per level, the disabled state on a
+node without `remote = true`, a wrong name, deletion at
+keep-binaries (the binary still runs), the log entry, and the
+sizes updating. Not checked: macOS; large trees (the hub waits
+up to ten minutes for a deletion); a build starting between
+plan and deletion other than through the lock test.
+
+Not built: bulk cleanup (CLN-5), rebuild-cost hints naming a
+cheaper node (CLN-6), non-Cargo trees (CLN-7), staging binaries
+out (CLN-8). The deletion log is not shown in the console.
+
+Saga 7 as scheduled is complete; Saga 8 (model inventory, model
+servers, GPU telemetry, launching sessions with a declared
+model) is next.
 
 ## Per-node work [OPEN, IN PARALLEL]
 

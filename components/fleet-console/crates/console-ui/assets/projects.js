@@ -3,19 +3,35 @@
 // so a filtered view can be bookmarked (PRJ-1..4).
 
 import { el, bytes, day, readState, writeState, agentText } from "/assets/util.js";
+import { openClean } from "/assets/clean.js";
 
 const COLUMNS = [
   { key: "project", label: "Project", get: (r) => r.project, cell: (r) => el("td", {}, r.project) },
   { key: "node", label: "Node", get: (r) => r.node, cell: (r) => el("td", {}, r.node, r.online ? null : [" ", el("span", { class: "tag warn" }, "offline")]) },
   { key: "agent", label: "Agent / model", get: (r) => r.agentText, cell: agentCell },
   { key: "total", label: "Total", get: (r) => r.total, num: true, cell: (r) => el("td", { class: "num" }, bytes(r.total)) },
-  { key: "build", label: "Build", get: (r) => r.build, num: true, cell: (r) => el("td", { class: "num" }, bytes(r.build)) },
+  { key: "build", label: "Build", get: (r) => r.build, num: true, cell: buildCell },
   { key: "git", label: "Git", get: (r) => r.gitText, cell: (r) => el("td", {}, el("span", { class: `tag ${r.dirty ? "warn" : r.dirty === false ? "ok" : ""}` }, r.gitText)) },
   { key: "branch", label: "Branch", get: (r) => r.branch, cell: (r) => el("td", { class: "mono" }, r.branch) },
   { key: "saga", label: "Saga / step", get: (r) => r.sagaText, cell: (r) => el("td", {}, r.sagaText || el("span", { class: "muted" }, "none")) },
   { key: "commit", label: "Last commit", get: (r) => r.commit, cell: (r) => el("td", { class: r.commit ? null : "muted" }, day(r.commit)) },
   { key: "path", label: "Path", get: (r) => r.path, cell: (r) => el("td", { class: "path" }, r.path) },
 ];
+
+/** Called after a cleanup deleted something. */
+let afterClean = () => {};
+
+/** Build output size, with the cleanup action where there is
+ *  something to clean on a node that answers (CLN-3). */
+function buildCell(r) {
+  const cell = el("td", { class: "num" }, bytes(r.build));
+  if (r.online && r.build > 0) {
+    const button = el("button", { type: "button", class: "link", "aria-label": `Clean build output of ${r.path} on ${r.node}` }, "Clean");
+    button.addEventListener("click", () => openClean(r.node, r.path, afterClean));
+    cell.append(" ", button);
+  }
+  return cell;
+}
 
 /** The sessions working in a checkout: each links to its
  *  terminal and shows its agent and model (CAT-3). "declared"
@@ -122,8 +138,10 @@ function control(state, rerender, key, label) {
   return el("label", {}, box, label);
 }
 
-/** Draw the Projects view into `root`. */
-export function render(root, fleet) {
+/** Draw the Projects view into `root`. `refresh` reloads the
+ *  fleet; it is called after a cleanup. */
+export function render(root, fleet, refresh = () => {}) {
+  afterClean = refresh;
   const state = readState();
   const all = rows(fleet);
   const body = el("tbody");
