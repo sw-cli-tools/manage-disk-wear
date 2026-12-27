@@ -134,7 +134,9 @@ Status values: open, fix queued (saga step named), fixed.
 
 ## ISSUE-6: beast48 node manager bring-up findings
 
-- Status: open (found in saga step beast48-fleet-node, 2026-12-26).
+- Status: service installed 2026-12-27 and checked from large12;
+  the terminal question below is open. Found in saga step
+  beast48-fleet-node.
 - Affected: beast48; the first three likely apply to any Arch node.
 - Findings:
   - The LAN addresses are DHCP leases (`ip -4 addr show enp0s25`:
@@ -157,6 +159,14 @@ Status values: open, fix queued (saga step named), fixed.
     failed: Permission denied`, exit 2) and sudo asks for a
     password, so an agent session cannot capture or install the
     service unattended.
+  - Update 2026-12-27: `wearctl snapshot` now exists (it still
+    needs root here, and has no SAS kind, ISSUE-3).
+  - Expected, not tested: the unit runs with `ProtectSystem=strict`,
+    `ProtectHome=read-only` and `PrivateTmp=true`. With
+    `[terminal] enabled = true`, a shell or tmux server started by
+    the service inherits that: file systems read-only and a
+    private `/tmp`, so an existing tmux server's socket there is
+    not visible. Check before relying on terminals on Arch nodes.
 
 ## ISSUE-7: fleetctl system on macOS (max) next to Disk Utility
 
