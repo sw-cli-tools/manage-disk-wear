@@ -178,6 +178,14 @@ pub enum ConfigError {
         /// Underlying TOML error.
         source: Box<toml::de::Error>,
     },
+    /// The file parses but a value in it cannot be used.
+    #[error("{path}: {why}")]
+    Invalid {
+        /// File that failed.
+        path: PathBuf,
+        /// Which key, and what is wrong with it.
+        why: String,
+    },
 }
 
 /// Load and validate a node configuration file.
@@ -186,10 +194,25 @@ pub fn load(path: &Path) -> Result<NodeConfig, ConfigError> {
         path: path.to_path_buf(),
         source,
     })?;
-    toml::from_str(&text).map_err(|source| ConfigError::Parse {
+    let config: NodeConfig = toml::from_str(&text).map_err(|source| ConfigError::Parse {
         path: path.to_path_buf(),
         source: Box::new(source),
-    })
+    })?;
+    // tmux -L takes a name and puts the socket in its own
+    // directory; given a path it starts nothing (ISSUE-13).
+    let plain = |name: &str| {
+        let allowed = |c: char| c.is_ascii_alphanumeric() || "._-".contains(c);
+        !name.is_empty() && name.chars().all(allowed)
+    };
+    match config.terminal.tmux_socket.as_deref() {
+        Some(name) if !plain(name) => Err(ConfigError::Invalid {
+            path: path.to_path_buf(),
+            why: format!(
+                "[terminal] tmux_socket = {name:?} must be a socket name (letters, digits, '.', '_', '-'), not a path"
+            ),
+        }),
+        _ => Ok(config),
+    }
 }
 
 fn default_max_depth() -> u32 {

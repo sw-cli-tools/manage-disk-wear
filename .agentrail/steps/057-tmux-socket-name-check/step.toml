@@ -1,0 +1,8 @@
+number = 57
+slug = "tmux-socket-name-check"
+status = "pending"
+description = "ISSUE-13, test-first: [terminal] tmux_socket is a socket name (tmux -L), not ..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T18:27:32"
+commits = []

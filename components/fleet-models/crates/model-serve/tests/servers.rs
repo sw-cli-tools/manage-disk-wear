@@ -422,3 +422,17 @@ async fn the_routes_list_always_and_change_only_when_allowed() {
         StatusCode::CONFLICT
     );
 }
+
+#[test]
+fn a_start_that_leaves_no_session_is_an_error() {
+    // ISSUE-13: with a socket given as a path, tmux exits 0 and
+    // starts nothing.
+    let socket = format!("/nonexistent-dir-{}/tmux.sock", std::process::id());
+    let Some(servers) = servers(&socket, vec![definition("ghost", "sleep", &["300"])], false)
+    else {
+        return;
+    };
+    let started = model_serve::tmux::start(&servers.tmux, &servers.definitions[0]);
+    let why = started.expect_err("nothing runs, so it must not say started");
+    assert!(why.contains("model-ghost"), "{why}");
+}

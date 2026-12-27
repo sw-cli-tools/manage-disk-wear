@@ -424,3 +424,9 @@ socket name (`tmux -L`), not a path; with a plain name
 ("fleet-b") everything works. To do: refuse a value containing
 `/` when the configuration loads, and make `server start` check
 that the session exists before saying so. Not fixed.
+
+**Fixed 2026-12-27 (step 057-tmux-socket-name-check):** a node
+configuration whose `[terminal] tmux_socket` is not a plain name
+(letters, digits, `.`, `_`, `-`) is refused when it loads, with
+the key named; and starting a model server now checks that its
+session exists afterwards and fails if it does not.

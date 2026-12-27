@@ -1,0 +1,1 @@
+ISSUE-13, test-first: [terminal] tmux_socket is a socket name (tmux -L), not a path. Refuse a value containing '/' (or empty) when the node configuration loads, naming the key. Make fleetctl server start verify the session exists after starting it and report failure (exit 1) when it does not.

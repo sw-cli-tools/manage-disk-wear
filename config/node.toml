@@ -83,4 +83,5 @@ cache_write_secs = 900
 enabled = false
 # tmux = "/usr/bin/tmux"     # default: tmux on the PATH
 # tmux_socket = "fleet"      # default: your normal tmux server
+#                            # a name (tmux -L), never a path
 # shell = "/bin/zsh"         # used only when tmux is absent

@@ -101,11 +101,21 @@ pub fn start(server: &Tmux, definition: &Server) -> Result<(), String> {
     // can end and take the session with it.
     args.extend([";", "set-option", "-t", &target, "remain-on-exit", "on"]);
     let output = tmux(server, &args)?;
-    match output.status.success() {
-        true => Ok(()),
-        false => Err(format!(
+    if !output.status.success() {
+        return Err(format!(
             "tmux could not start {session}: {}",
             String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    // tmux can exit 0 without a session (ISSUE-13): look.
+    let exact = format!("={session}");
+    match tmux(server, &["has-session", "-t", &exact])?
+        .status
+        .success()
+    {
+        true => Ok(()),
+        false => Err(format!(
+            "tmux reported no error, but there is no session {session} afterwards"
         )),
     }
 }

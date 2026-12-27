@@ -135,3 +135,29 @@ fn remote_cleanup_is_opt_in() {
     assert!(clean.remote);
     assert_eq!(clean.audit_log, PathBuf::from("state/clean-audit.toml"));
 }
+
+#[test]
+fn a_tmux_socket_must_be_a_name_not_a_path() {
+    let dir = std::env::temp_dir().join(format!("catalog-socket-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("scratch dir");
+    let path = dir.join("node.toml");
+    let with = |socket: &str| {
+        let text = format!(
+            "[node]\nname = \"n\"\n[scan]\nroots = []\n[terminal]\ntmux_socket = \"{socket}\"\n"
+        );
+        std::fs::write(&path, text).expect("written");
+        catalog_types::config::load(&path)
+    };
+    for bad in ["/tmp/fleet/tmux.sock", "dir/name", "", "two words"] {
+        let err = with(bad).expect_err(bad).to_string();
+        assert!(
+            err.contains("[terminal] tmux_socket") && err.contains("not a path"),
+            "{bad}: {err}"
+        );
+    }
+    for good in ["fleet", "fleet-b_2.x"] {
+        let config = with(good).expect(good);
+        assert_eq!(config.terminal.tmux_socket.as_deref(), Some(good));
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}
