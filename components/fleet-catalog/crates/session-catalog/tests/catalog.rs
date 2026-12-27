@@ -57,10 +57,26 @@ fn detects_the_foreground_agent_and_its_model_flag() {
 fn detects_on_macos_terminal_names() {
     let ps = include_str!("fixtures/ps-macos.txt");
     assert_eq!(
-        detect(ps, "/dev/ttys003"),
-        Some(("claude".into(), text("fable-5")))
+        detect(ps, "/dev/ttys010"),
+        Some(("claude".into(), text("sonnet")))
     );
-    assert_eq!(detect(ps, "/dev/ttys004"), Some(("codex".into(), None)));
+    assert_eq!(
+        detect(ps, "/dev/ttys014"),
+        Some(("codex".into(), text("gpt-5")))
+    );
+    assert_eq!(
+        detect(ps, "/dev/ttys015"),
+        Some(("opencode".into(), text("anthropic/claude-sonnet-4")))
+    );
+    // Gemini is a node script; node re-executes itself with flags
+    // first, so the first foreground line is the one that names it.
+    assert_eq!(
+        detect(ps, "/dev/ttys016"),
+        Some(("gemini".into(), text("gemini-2.5-pro")))
+    );
+    // An idle shell, and a terminal with no process at all.
+    assert_eq!(detect(ps, "/dev/ttys013"), None);
+    assert_eq!(detect(ps, "/dev/ttys099"), None);
 }
 
 #[test]
