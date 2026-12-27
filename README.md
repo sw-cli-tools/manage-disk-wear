@@ -44,6 +44,11 @@ configuration: a program and an argument array), each in its own
 tmux session; the Models view shows their state and can start and
 stop them on nodes that set `[control] remote = true`.
 
+The Projects view can launch an agent session in a checkout:
+choose an agent CLI and a model endpoint the node defines
+(`[[agents]]`, `[[endpoints]]` in its models configuration) and
+it starts in a new tmux session with its declaration recorded.
+
 `fleetctl sessions` lists this node's tmux sessions with the agent
 CLI and model of each (detected from the running process, or
 declared with `fleetctl declare`); the console shows the same per

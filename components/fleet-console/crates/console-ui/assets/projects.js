@@ -4,6 +4,7 @@
 
 import { el, bytes, day, readState, writeState, agentText } from "/assets/util.js";
 import { openClean } from "/assets/clean.js";
+import { openLaunch } from "/assets/launch.js";
 
 const COLUMNS = [
   { key: "project", label: "Project", get: (r) => r.project, cell: (r) => el("td", {}, r.project) },
@@ -51,10 +52,14 @@ function agentCell(r) {
   );
 }
 
-/** The cell that opens a terminal in a checkout on its node. */
+/** The cell that opens a terminal in a checkout on its node, or
+ *  launches an agent session there (PTY-5). */
 function terminalCell(r) {
+  if (!r.online) return el("td", {}, el("span", { class: "muted" }, "offline"));
   const target = new URLSearchParams({ node: r.node, path: r.path });
-  return el("td", {}, r.online ? el("a", { href: `#/terminal?${target}` }, "Terminal") : el("span", { class: "muted" }, "offline"));
+  const launch = el("button", { type: "button", class: "link", "aria-label": `Launch an agent in ${r.path} on ${r.node}` }, "Launch");
+  launch.addEventListener("click", () => openLaunch(r.node, r.path));
+  return el("td", {}, el("a", { href: `#/terminal?${target}` }, "Terminal"), " ", launch);
 }
 
 /** One table row per placement, with the text each column shows. */

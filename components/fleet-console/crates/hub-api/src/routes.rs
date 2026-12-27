@@ -36,6 +36,11 @@ pub fn api_router(hub: Hub) -> Router {
     Router::new()
         .route("/api/fleet", get(fleet_view))
         .route("/api/sessions/{node}", get(crate::sessions::node_sessions))
+        .route("/api/agents/{node}", get(crate::sessions::choices))
+        .route(
+            "/api/launch/{node}",
+            axum::routing::post(crate::sessions::launch),
+        )
         .route("/api/models/{node}", get(crate::models::inventory))
         .route("/api/gpu/{node}", get(crate::models::gpu))
         .route("/api/servers/{node}", get(crate::models::servers))

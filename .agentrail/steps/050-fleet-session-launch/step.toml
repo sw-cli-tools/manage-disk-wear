@@ -1,0 +1,8 @@
+number = 50
+slug = "fleet-session-launch"
+status = "pending"
+description = "Saga 8 step 3, test-first. Session launch (PTY-5, CAT-6): [[agents]] (agent C..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T16:03:45"
+commits = []

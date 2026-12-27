@@ -394,6 +394,38 @@ model is the server's name, for example
 target/release/fleetctl declare --config config/nodes/<host>.toml --agent opencode --model qwen4 --runs-on <host>
 ```
 
+## Launching an agent session
+
+Name the agent CLIs a machine has, and the models they can use,
+in its models configuration (the commented example is at the end
+of `config/models.toml`):
+
+```toml
+[[agents]]
+name = "opencode"
+program = "opencode"
+args = ["--model", "{model}"]
+
+[[endpoints]]
+name = "qwen4"
+provider = "llama.cpp"
+runs_on = "beast48"
+url = "http://beast48:8081/v1"
+agents = ["opencode"]
+```
+
+The node needs `[terminal] enabled = true`; restart its node
+manager after editing. Then, in the console's Projects view,
+"Launch" on a row opens a dialog: choose the agent and the
+model, check the command shown, press Launch. The agent starts
+in that checkout in a tmux session named `<directory>-<agent>`
+and its terminal opens. The Projects row then shows the agent
+and model as declared.
+
+If the dialog reports that the program "ended at once", the CLI
+is not on the PATH of that node's tmux server: give `program` as
+a full path.
+
 ## Who works where: agents and models
 
 The Projects view has an "Agent / model" column: for every

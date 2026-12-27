@@ -514,10 +514,51 @@ ends the tmux session, which sends the program a hangup, with
 no grace period of its own; no guard against starting more than
 GPU memory allows (LLM-6).
 
+### Saga 8 session launch (step 050)
+
+`[[agents]]` and `[[endpoints]]` in the models configuration
+name the agent CLIs a node can launch (program and argument
+array) and the models they can be pointed at: model name,
+provider, where it runs (`cloud` or a node), URL, which agents
+may use it, environment (CAT-6). `{model}` and `{url}` in an
+agent's arguments and environment are filled from the chosen
+endpoint.
+
+- `model-serve::launch`: `GET /v1/agents` lists the choices
+  (environment values are not served). `POST
+  /v1/sessions/launch` with `{path, agent, endpoint?}` starts
+  the agent in that checkout, in a new tmux session
+  `<directory>-<agent>`, and stores CLI, model, provider and
+  where the model runs as the session's declaration, so the
+  catalog shows them as declared from the first poll (PTY-5).
+- Refused: launching on a node without `[terminal] enabled`
+  (403); a path the scan does not report, an unknown agent or
+  endpoint (404); an endpoint not meant for the agent, or an
+  agent that needs a model or URL the choice does not give
+  (400); a session of that name already existing (409). An
+  agent that ends within 0.4 s (not installed, bad argument) is
+  reported with its exit status and leaves no session.
+- Hub: `GET /api/agents/{node}`, `POST /api/launch/{node}`.
+  Console: "Launch" beside "Terminal" on each Projects row opens
+  a dialog (agent, model, the command that will run, what will
+  be declared) and then the new session's terminal.
+
+Checked with real binaries, real tmux and a browser on Linux,
+with a small program standing in for an agent CLI: the dialog on
+a node with and without terminals, a launch landing in the
+terminal with the right arguments, directory and environment,
+the declared agent showing in the Projects view and under the
+model server's "Used by", a second launch refused, a missing
+program reported. Not checked: any real agent CLI (claude,
+codex, antigravity, opencode), macOS.
+
+Limits: one session per checkout and agent; the agent runs
+without a shell, so its PATH and environment are those of the
+node's tmux server, not of a login shell; the session ends when
+the agent exits; there is no command-line `fleetctl launch`.
+
 Next in Saga 8: Apple silicon GPU telemetry (GPU-2, open
-decision D-4), the "open monitor" terminal (GPU-3), and
-launching a session with a declared CLI and model (PTY-5,
-CAT-6).
+decision D-4) and the "open monitor" terminal (GPU-3).
 
 ## Per-node work [OPEN, IN PARALLEL]
 

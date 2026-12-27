@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::state::{AppState, current};
 
 /// Endpoints, as `GET /v1/` lists them.
-const ENDPOINTS: [(&str, &str); 8] = [
+const ENDPOINTS: [(&str, &str); 9] = [
     ("/v1/", "this list"),
     (
         "/v1/health",
@@ -33,15 +33,23 @@ const ENDPOINTS: [(&str, &str); 8] = [
         "/v1/servers",
         "ServerList: the configured model servers and the state of each",
     ),
+    (
+        "/v1/agents",
+        "the agent CLIs and model endpoints a session can be launched with",
+    ),
 ];
 
 /// What this node lets a client change, by its configuration.
 /// A node with none of these enabled is read-only.
-const WRITES: [(&str, &str); 4] = [
+const WRITES: [(&str, &str); 5] = [
     ("GET /v1/terminal", "a terminal in a checkout (WebSocket)"),
     (
         "POST /v1/sessions/{name}/agent",
         "declare a tmux session's agent and model",
+    ),
+    (
+        "POST /v1/sessions/launch",
+        "start a configured agent CLI in a checkout, in a new tmux session",
     ),
     (
         "POST /v1/clean",
@@ -60,6 +68,7 @@ pub async fn index(State(state): State<AppState>) -> Response {
         .map(|(path, what)| json!({ "path": path, "returns": what }))
         .collect();
     let enabled = [
+        state.terminal.enabled,
         state.terminal.enabled,
         state.terminal.enabled,
         state.remote_clean,

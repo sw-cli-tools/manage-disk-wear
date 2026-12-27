@@ -79,3 +79,49 @@ nvidia_smi = "nvidia-smi"
 # set; without it only `fleetctl server` on this node does.
 # [control]
 # remote = true
+
+# Agent CLIs a session can be launched with from the console
+# (docs/features.md PTY-5), and the models they can be pointed
+# at (CAT-6). "Launch" on a Projects row starts the agent in
+# that checkout, in a new tmux session named <directory>-<agent>,
+# and records agent, model, provider and where the model runs on
+# the session, so the catalog shows them as declared. Launching
+# needs [terminal] enabled = true in the node configuration.
+#
+# An agent is a program and an argument array; no shell reads
+# them. In args and env values, {model} and {url} stand for the
+# chosen endpoint's model and url; an agent that uses {model}
+# cannot be launched without an endpoint.
+#
+# An endpoint: name (shown in the dialog), model (given to the
+# agent and declared; default: the name; for a local model use
+# the model server's name so the session shows under "Used by"),
+# provider, runs_on ("cloud" or a fleet node), url, agents (which
+# agents may use it; none listed means any), and [endpoints.env].
+# Environment values are not served over HTTP; still, keep API
+# keys out of this file: let the CLI use its own login.
+
+# [[agents]]
+# name = "claude"
+# program = "claude"
+
+# [[agents]]
+# name = "opencode"
+# program = "opencode"
+# args = ["--model", "{model}"]
+
+# [[endpoints]]
+# name = "qwen4"
+# provider = "llama.cpp"
+# runs_on = "beast48"
+# url = "http://beast48:8081/v1"
+# agents = ["opencode"]
+# [endpoints.env]
+# OPENAI_BASE_URL = "{url}"
+
+# [[endpoints]]
+# name = "fable"
+# model = "claude-fable-5-2"
+# provider = "Anthropic"
+# runs_on = "cloud"
+# agents = ["claude"]

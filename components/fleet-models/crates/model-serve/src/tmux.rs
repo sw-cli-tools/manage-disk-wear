@@ -34,7 +34,7 @@ pub fn session_name(name: &str) -> String {
 }
 
 /// A tmux command on the configured server.
-fn tmux(tmux: &Tmux, args: &[&str]) -> Result<std::process::Output, String> {
+pub fn tmux(tmux: &Tmux, args: &[&str]) -> Result<std::process::Output, String> {
     let mut command = Command::new(&tmux.program);
     if let Some(socket) = &tmux.socket {
         command.args(["-L", socket]);
@@ -72,6 +72,10 @@ pub fn observe(server: &Tmux) -> Result<Vec<Pane>, String> {
 /// console. The caller has checked that no session of that name
 /// exists.
 pub fn start(server: &Tmux, definition: &Server) -> Result<(), String> {
+    // tmux reads an argument ending in ";" as a command separator.
+    if definition.args.iter().any(|a| a.ends_with(';')) {
+        return Err("an argument that ends with \";\" cannot be passed through tmux".to_string());
+    }
     let session = session_name(&definition.name);
     let target = format!("={session}:");
     let program = definition.program.to_string_lossy().into_owned();

@@ -23,6 +23,62 @@ pub struct ModelsConfig {
     pub servers: Vec<Server>,
     /// Who may start and stop them.
     pub control: ControlSection,
+    /// Agent CLIs a session can be launched with on this node.
+    pub agents: Vec<Agent>,
+    /// Models a launched agent can be pointed at.
+    pub endpoints: Vec<Endpoint>,
+}
+
+/// An agent CLI that can be launched in a checkout
+/// (`docs/features.md` PTY-5). Started as `program` with `args`,
+/// one argument per element, never through a shell. In `args`
+/// and `env` values, `{model}` and `{url}` stand for the chosen
+/// endpoint's model and URL.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Agent {
+    /// The CLI's name as the session catalog shows it (`claude`,
+    /// `codex`, `opencode`, ...): letters, digits, `-` and `_`.
+    pub name: String,
+    /// The program to run.
+    pub program: PathBuf,
+    /// Its arguments, one per element.
+    #[serde(default)]
+    pub args: Vec<String>,
+    /// Environment variables added for it.
+    #[serde(default)]
+    pub env: std::collections::BTreeMap<String, String>,
+}
+
+/// A model an agent can work with, and who serves it
+/// (`docs/features.md` CAT-6): a cloud provider, or a model
+/// server on a fleet node.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Endpoint {
+    /// Short name shown in the launch dialog.
+    pub name: String,
+    /// The model name given to the agent and declared for the
+    /// session; default: `name`. For a local model, use the
+    /// model server's name so the session shows under it.
+    #[serde(default)]
+    pub model: Option<String>,
+    /// Who serves it.
+    #[serde(default)]
+    pub provider: Option<String>,
+    /// Where it runs: `cloud`, or a fleet node name.
+    #[serde(default)]
+    pub runs_on: Option<String>,
+    /// Its API URL, for agents that take one (`{url}`).
+    #[serde(default)]
+    pub url: Option<String>,
+    /// The agents that can use it; empty means any.
+    #[serde(default)]
+    pub agents: Vec<String>,
+    /// Environment variables added to an agent launched with it.
+    /// Not served over HTTP; still, keep keys out of this file.
+    #[serde(default)]
+    pub env: std::collections::BTreeMap<String, String>,
 }
 
 /// One model server this node can run (`docs/features.md`

@@ -708,3 +708,77 @@ async fn model_server_requests_are_passed_to_the_node() {
         StatusCode::NOT_FOUND
     );
 }
+
+#[tokio::test]
+async fn launch_requests_are_passed_to_the_node() {
+    use axum::routing::{get, post};
+    let node_router = axum::Router::new()
+        .route(
+            "/v1/agents",
+            get(|| async { axum::Json(serde_json::json!({ "agents": [] })) }),
+        )
+        .route(
+            "/v1/sessions/launch",
+            post(|body: String| async move {
+                match body.contains("claude") {
+                    true => axum::Json(serde_json::json!({ "got": body })).into_response(),
+                    false => (
+                        StatusCode::CONFLICT,
+                        axum::Json(serde_json::json!({ "error": "already exists" })),
+                    )
+                        .into_response(),
+                }
+            }),
+        );
+    let addr = serve(node_router).await;
+    let nodes = vec![node("max", &format!("http://{addr}"), None)];
+    let ask = |method: &'static str, path: &'static str, body: &'static str| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .body(Body::from(body))
+            .expect("request");
+        let router = api_router(hub(nodes.clone()));
+        async move {
+            let response = router.oneshot(request).await.expect("answers");
+            let status = response.status();
+            let bytes = response
+                .into_body()
+                .collect()
+                .await
+                .expect("body")
+                .to_bytes();
+            (status, String::from_utf8_lossy(&bytes).into_owned())
+        }
+    };
+    let (status, body) = ask("GET", "/api/agents/max", "").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("agents"));
+    let (status, body) = ask(
+        "POST",
+        "/api/launch/max",
+        r#"{"path":"/src/app","agent":"claude"}"#,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("/src/app"), "{body}");
+    let (status, body) = ask(
+        "POST",
+        "/api/launch/max",
+        r#"{"path":"/src/app","agent":"codex"}"#,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(
+        body.contains("HTTP 409") && body.contains("already exists"),
+        "{body}"
+    );
+    assert_eq!(
+        ask("GET", "/api/agents/nope", "").await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        ask("POST", "/api/launch/nope", "{}").await.0,
+        StatusCode::NOT_FOUND
+    );
+}

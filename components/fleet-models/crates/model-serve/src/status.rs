@@ -92,6 +92,10 @@ pub struct Servers {
     pub remote: bool,
     /// The `nvidia-smi` program, for GPU memory per process.
     pub nvidia_smi: PathBuf,
+    /// The agent CLIs a session can be launched with.
+    pub agents: Arc<[model_inventory::config::Agent]>,
+    /// The models a launched agent can be pointed at.
+    pub endpoints: Arc<[model_inventory::config::Endpoint]>,
 }
 
 impl Servers {
@@ -106,6 +110,8 @@ impl Servers {
             tmux,
             remote: settings.control.remote,
             nvidia_smi: settings.gpu.nvidia_smi.clone(),
+            agents: settings.agents.clone().into(),
+            endpoints: settings.endpoints.clone().into(),
         }
     }
 }

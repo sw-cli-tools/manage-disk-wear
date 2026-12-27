@@ -131,7 +131,8 @@ async fn index_lists_every_endpoint() {
             "/v1/sessions",
             "/v1/models",
             "/v1/gpu",
-            "/v1/servers"
+            "/v1/servers",
+            "/v1/agents"
         ]
     );
     // A node that allows changes says which.
@@ -622,4 +623,34 @@ async fn model_servers_are_listed_behind_the_token_and_changed_only_when_allowed
             .is_some_and(|r| r.contains("/v1/servers/{name}/start")),
         "{open}"
     );
+}
+
+#[tokio::test]
+async fn launching_sits_behind_the_token_and_needs_terminals_enabled() {
+    let (status, _) = get(state(Some(TOKEN)), "/v1/agents", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, body) = get(state(None), "/v1/agents", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["enabled"], false, "terminals are off by default");
+    assert_eq!(body["agents"].as_array().map(Vec::len), Some(0));
+    let post = |state: AppState, auth: Option<&'static str>| async move {
+        let mut request = Request::builder()
+            .method("POST")
+            .uri("/v1/sessions/launch")
+            .header("content-type", "application/json");
+        if let Some(value) = auth {
+            request = request.header("authorization", value);
+        }
+        let body = Body::from(r#"{"path":"/src/app","agent":"claude"}"#);
+        let response = router(state)
+            .oneshot(request.body(body).expect("request"))
+            .await
+            .expect("router answers");
+        response.status()
+    };
+    assert_eq!(
+        post(state(Some(TOKEN)), None).await,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(post(state(None), None).await, StatusCode::FORBIDDEN);
 }

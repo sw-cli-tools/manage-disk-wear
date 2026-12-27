@@ -31,6 +31,47 @@ pub async fn node_sessions(State(hub): State<Hub>, Path(name): Path<String>) -> 
     }
 }
 
+/// `GET /api/agents/{node}`: the agent CLIs and model endpoints
+/// a session can be launched with on that node.
+pub async fn choices(State(hub): State<Hub>, Path(name): Path<String>) -> Response {
+    let Some(node) = hub.nodes.iter().find(|n| n.name == name).cloned() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let asked = tokio::task::spawn_blocking(move || {
+        hub_store::pull::fetch(&node, "/v1/agents", Duration::from_secs(5))
+    });
+    let json = [(header::CONTENT_TYPE, "application/json")];
+    match asked.await {
+        Ok(Ok(body)) => (json, body).into_response(),
+        Ok(Err(why)) => {
+            let body = serde_json::json!({ "error": why });
+            (StatusCode::BAD_GATEWAY, Json(body)).into_response()
+        }
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// `POST /api/launch/{node}`: pass a launch request to the node,
+/// which checks everything and starts the session.
+pub async fn launch(State(hub): State<Hub>, Path(name): Path<String>, body: String) -> Response {
+    let Some(node) = hub.nodes.iter().find(|n| n.name == name).cloned() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let asked = tokio::task::spawn_blocking(move || {
+        let wait = Duration::from_secs(15);
+        hub_store::pull::send(&node, "/v1/sessions/launch", Some(&body), wait)
+    });
+    let json = [(header::CONTENT_TYPE, "application/json")];
+    match asked.await {
+        Ok(Ok(body)) => (json, body).into_response(),
+        Ok(Err(why)) => {
+            let body = serde_json::json!({ "error": why });
+            (StatusCode::BAD_GATEWAY, Json(body)).into_response()
+        }
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
 /// `POST /api/sessions/{node}/{session}/agent`: pass a
 /// declaration on to the node that owns the session. The node
 /// checks it; its answer or refusal comes back as it is.

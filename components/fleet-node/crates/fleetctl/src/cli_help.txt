@@ -50,7 +50,9 @@ NOTES:
   by Ctrl-C; 1: failed while running; 2: configuration, token, or
   bind address refused. The node manager changes nothing on the
   node unless its configuration allows it: [terminal] enabled
-  (terminals, declaring a session's agent); [clean] remote (the
+  (terminals, declaring a session's agent, launching an agent
+  CLI defined by [[agents]] in the models configuration in a
+  checkout); [clean] remote (the
   console may delete build output, with the same levels,
   confirmation, locks and deletion log as fleetctl clean; POST
   /v1/clean/plan, the dry run, is always served); and [control]

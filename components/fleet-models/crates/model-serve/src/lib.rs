@@ -8,13 +8,18 @@
 //! is a question for tmux, not a pid file. The program is given
 //! to tmux as an argument array: no shell reads it.
 //!
-//! Modules: `tmux` (start, stop, and look at the sessions),
+//! It also launches agent sessions: an agent CLI in a checkout,
+//! in a new tmux session that carries its declaration (PTY-5).
+//!
+//! Modules: `launch` (agent sessions), `tmux` (start, stop, and
+//! look at the sessions),
 //! `status` (the report types and how a state is decided),
 //! `http` (the node manager routes), `command` (`fleetctl
 //! servers`, `fleetctl server start|stop`).
 
 pub mod command;
 pub mod http;
+pub mod launch;
 pub mod status;
 pub mod tmux;
 

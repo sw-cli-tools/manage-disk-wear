@@ -9,8 +9,9 @@ command-line part of CAT-4: agent and model per tmux session,
 declared or detected), build cleanup from the Projects
 view (CLN-2..4), and the model inventory with NVIDIA GPU
 telemetry in a Models view (LLM-1, LLM-2, GPU-1), and model
-servers with start, stop and status (LLM-3..5); everything
-else here is design. `docs/plan.md` says what is done and what is next. This document
+servers with start, stop and status (LLM-3..5), and launching
+an agent session with a declared CLI and model (PTY-5, CAT-6);
+everything else here is design. `docs/plan.md` says what is done and what is next. This document
 describes the web front-end for managing projects across the Mac
 and Arch Linux systems, the node manager that backs it, and the
 features considered for later. `docs/plan.md` stays the normative
