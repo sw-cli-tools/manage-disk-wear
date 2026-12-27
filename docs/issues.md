@@ -239,3 +239,47 @@ Status values: open, fix queued (saga step named), fixed.
   - Not checked: whether 192.168.1.21 is a DHCP lease (bind is
     `0.0.0.0`, so a new address does not break the listener). The
     macOS application firewall is off on super.
+
+## ISSUE-9: max node manager bring-up findings
+
+- Status: open (found in saga step max-fleet-node, 2026-12-26).
+- Affected: max; the launchd and bind notes apply to any Mac
+  laptop. Overlaps ISSUE-8 (super) on scan time and the launchd
+  edits; only what differs or adds is here.
+- Findings:
+  - The first scan is slower than on super: `time fleetctl
+    projects --config config/nodes/max.toml` took 4 min 50 s wall
+    (9.2 s user, 130.1 s system) for 151 checkouts and 474.8 GiB
+    on disk, 372.0 GiB of it build output. Under launchd the first
+    scan of `fleetctl serve` took about 390 s; until then
+    `/v1/health` says `"scan_ready":false` and data routes answer
+    503. With the default `refresh_secs = 300` max would spend
+    about half its time scanning, so `config/nodes/max.toml` sets
+    3600. The scan only reads (`git --no-optional-locks`), so it
+    adds no SSD writes.
+  - `[serve] bind = "192.168.1.96:7600"`, max's current DHCP lease
+    on en0, not `0.0.0.0`: max is a laptop, and a specific address
+    keeps it from listening on other networks. Off the home LAN
+    (or on a new lease) the bind fails and launchd's KeepAlive
+    restarts it every few seconds, logging to
+    `/tmp/fleetctl.err.log`. Reserve the address in the router,
+    or teach serve to wait for its address.
+  - Binding the LAN address leaves loopback unserved: `curl
+    http://127.0.0.1:7600/v1/health` gets no connection (000).
+    Tools on max itself must use 192.168.1.96.
+  - The launchd example needed the same three edits as on super
+    (program path through `/Users/mike/fleetctl/current`, a
+    symlink to `0.1.0-485784f`; `--config config/nodes/max.toml`;
+    `WorkingDirectory`). The edited agent is
+    `docs/max/local.fleetctl.plist`; `plutil -lint` OK. Installed
+    with `launchctl bootstrap gui/<uid>` (exit 0); `launchctl
+    print` shows state running. The macOS application firewall is
+    off on max, so no "accept incoming connections" prompt was seen.
+  - Stage 2 checks on max's LAN address, from max itself:
+    `/v1/health` 200 with the token, 401 without; after the first
+    scan `/v1/system` 200 and `/v1/projects` 200 (151 placements).
+    Cross-machine: from max, super's `/v1/health` answers 401
+    without a token (192.168.1.21:7600), so super is reachable over
+    the LAN. Not checked: max from another machine, or any tokened
+    call across machines (each token stays on its own node). super
+    reported port 22 refused on max (ISSUE-8); Remote Login is off.
