@@ -11,8 +11,11 @@
 //!
 //! Modules: `routes` (the routers, the fleet view, the UI
 //! files), `sessions` (a node's tmux sessions), `terminal` (the
-//! WebSocket relay to a node).
+//! WebSocket relay to a node), `clean` (build cleanup on a node), `models` (a node's model
+//! inventory and GPUs).
 
+pub mod clean;
+pub mod models;
 pub mod routes;
 pub mod sessions;
 pub mod terminal;

@@ -10,13 +10,19 @@ repository.workspace = true
 [dependencies]
 build-clean.workspace = true
 catalog-types.workspace = true
+chrono.workspace = true
 clap.workspace = true
 fleet-tls.workspace = true
+gpu-facts.workspace = true
+model-inventory.workspace = true
+model-serve.workspace = true
 node-api.workspace = true
 node-facts.workspace = true
+node-status.workspace = true
 project-scan.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+session-catalog.workspace = true
 toml.workspace = true
 
 [dev-dependencies]

@@ -37,6 +37,18 @@ pub struct AppState {
     pub snapshot: Arc<RwLock<Option<Arc<Snapshot>>>>,
     /// How this node serves browser terminals.
     pub terminal: Arc<pty_serve::Settings>,
+    /// The deletion log of this node's cleanups.
+    pub audit_log: Arc<PathBuf>,
+    /// Whether build output may be deleted over HTTP.
+    pub remote_clean: bool,
+    /// This node's model servers.
+    pub servers: model_serve::Servers,
+    /// This node's model inventory and GPU telemetry.
+    pub models: models_api::Models,
+    /// The thresholds the status indicators are judged by.
+    pub rules: Arc<node_status::Rules>,
+    /// Wakes the background scan ahead of its schedule.
+    pub rescan: Arc<tokio::sync::Notify>,
 }
 
 /// Scan the node once. Blocking: call it off the async runtime.
@@ -73,22 +85,47 @@ pub fn current(state: &AppState) -> Option<Arc<Snapshot>> {
         .clone()
 }
 
-/// The terminal routes' view of this node: its settings, and the
-/// rule that a terminal may only start in a checkout the latest
-/// scan reports (or the home directory).
-pub fn terminal(state: &AppState) -> pty_serve::Terminal {
+/// The terminal, cleanup and launch routes' views of this node.
+/// All follow one rule: a path counts only if it is a checkout the
+/// latest scan reports (a terminal may also start in the home
+/// directory). After a deletion the background scan is woken, so
+/// sizes are current again soon.
+pub fn views(
+    state: &AppState,
+) -> (
+    pty_serve::Terminal,
+    build_clean::http::Cleaner,
+    model_serve::launch::Launcher,
+) {
     let scans = state.clone();
-    pty_serve::Terminal {
+    let checkout: pty_serve::route::Checkout = Arc::new(move |path| {
+        let snapshot = current(&scans)?;
+        let known = snapshot
+            .report
+            .placements
+            .iter()
+            .any(|p| p.path == std::path::Path::new(path));
+        known.then(|| PathBuf::from(path))
+    });
+    let rescan = state.rescan.clone();
+    let cleaner = build_clean::http::Cleaner {
+        node: state.node.clone(),
+        remote: state.remote_clean,
+        audit_log: state.audit_log.as_ref().clone(),
+        checkout: checkout.clone(),
+        done: Arc::new(move || rescan.notify_one()),
+    };
+    let launcher = model_serve::launch::Launcher {
+        enabled: state.terminal.enabled,
+        agents: state.servers.agents.clone(),
+        endpoints: state.servers.endpoints.clone(),
+        tmux: state.servers.tmux.clone(),
+        checkout: checkout.clone(),
+    };
+    let terminal = pty_serve::Terminal {
         settings: state.terminal.clone(),
-        checkout: Arc::new(move |path| {
-            let snapshot = current(&scans)?;
-            let known = snapshot
-                .report
-                .placements
-                .iter()
-                .any(|p| p.path == std::path::Path::new(path));
-            known.then(|| PathBuf::from(path))
-        }),
+        checkout,
         home: std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from),
-    }
+    };
+    (terminal, cleaner, launcher)
 }

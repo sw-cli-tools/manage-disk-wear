@@ -3,7 +3,8 @@
 //! consume. TOML where state lives, JSON on the wire; both come
 //! from the same serde types.
 //!
-//! Modules: `placement` (one checkout and its facts), `project`
+//! Modules: `placement` (one checkout and its facts, and the terminal
+//! sessions and agents working in checkouts), `project`
 //! (project identity from a git remote), `system` (host, file
 //! system, and drive wear facts), `hub` (what a hub pulls and
 //! serves), `config` (the per-node
@@ -16,7 +17,10 @@ pub mod project;
 pub mod system;
 
 pub use config::{ConfigError, NodeConfig, ScanConfig, ServeSection};
-pub use hub::{FleetView, HubNode, HubSection, NodeView};
-pub use placement::{BuildDir, GitState, NodeReport, Placement, SagaStatus, Usage};
+pub use hub::{FleetStatus, FleetView, HubNode, HubSection, NodeStatusView, NodeView};
+pub use placement::{
+    BuildDir, GitState, NodeReport, Placement, SagaStatus, Session, SessionAgent, SessionList,
+    Usage,
+};
 pub use project::project_id;
-pub use system::{DriveWear, FileSystem, HostFacts, NodeFacts};
+pub use system::{DriveWear, FileSystem, HostFacts, Indicator, Level, NodeFacts, NodeStatus};

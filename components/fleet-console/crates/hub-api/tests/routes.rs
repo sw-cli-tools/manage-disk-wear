@@ -38,6 +38,7 @@ fn hub(nodes: Vec<HubNode>) -> Hub {
     Hub {
         fleet: Fleet::new("large12", &nodes, vec![]),
         nodes: nodes.into(),
+        rules: Arc::new(node_status::rules::load(None).expect("defaults")),
         token_ok: Arc::new(|given| given == HUB_TOKEN),
     }
 }
@@ -68,11 +69,16 @@ fn tmp(name: &str) -> PathBuf {
 /// A node manager's terminal routes (a plain shell, no tmux)
 /// behind a check that the caller sent the node's token.
 async fn node_manager(home: PathBuf) -> String {
+    node_manager_with(home, "/nonexistent/tmux", None).await
+}
+
+/// A node manager behind `NODE_TOKEN` using the given tmux.
+async fn node_manager_with(home: PathBuf, tmux: &str, socket: Option<String>) -> String {
     let terminal = pty_serve::Terminal {
         settings: Arc::new(pty_serve::Settings {
             enabled: true,
-            tmux: "/nonexistent/tmux".into(),
-            tmux_socket: None,
+            tmux: tmux.into(),
+            tmux_socket: socket,
             shell: "/bin/sh".into(),
         }),
         checkout: Arc::new(|_| None),
@@ -316,8 +322,7 @@ async fn sessions_of_a_node_are_asked_live() {
     let router = || api_router(hub(nodes.clone()));
     let (status, _, body) = get(router(), "/api/sessions/max").await;
     assert_eq!(status, StatusCode::OK);
-    let list: pty_serve::sessions::SessionList =
-        serde_json::from_slice(&body).expect("SessionList");
+    let list: catalog_types::SessionList = serde_json::from_slice(&body).expect("SessionList");
     assert!(!list.tmux && list.sessions.is_empty());
     let (status, _, body) = get(router(), "/api/sessions/down").await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
@@ -397,4 +402,404 @@ async fn terminals_and_sessions_reach_a_node_over_tls() {
     say(&mut client, &auth).await;
     let said = read_until(&mut client, "error").await;
     assert!(said.contains("nocafile"), "{said}");
+}
+
+#[tokio::test]
+async fn a_declaration_goes_through_the_hub_to_the_nodes_tmux_session() {
+    let dir = tmp("declare");
+    std::fs::write(dir.join("node.token"), format!("{NODE_TOKEN}\n")).expect("token file");
+    let post = |router: axum::Router, path: &'static str, body: &'static str| async move {
+        let request = Request::builder()
+            .method("POST")
+            .uri(path)
+            .header("content-type", "application/json")
+            .body(Body::from(body))
+            .expect("request");
+        let response = router.oneshot(request).await.expect("answers");
+        let status = response.status();
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
+        (status, String::from_utf8_lossy(&bytes).into_owned())
+    };
+    let declared = r#"{"cli":"codex","model":"gpt-x","provider":"ChatGPT"}"#;
+
+    // A node without tmux: its reason comes back through the hub.
+    let no_tmux = node_manager(dir.clone()).await;
+    let nodes = vec![node(
+        "max",
+        &format!("http://{no_tmux}"),
+        Some(dir.join("node.token")),
+    )];
+    let (status, said) = post(
+        api_router(hub(nodes.clone())),
+        "/api/sessions/max/work/agent",
+        declared,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{said}");
+    assert!(said.contains("HTTP 404") && said.contains("tmux"), "{said}");
+    let (status, _) = post(
+        api_router(hub(nodes)),
+        "/api/sessions/nope/work/agent",
+        declared,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let socket = format!("hub-api-test-{}", std::process::id());
+    let tmux = |args: &[&str]| {
+        std::process::Command::new("tmux")
+            .args(["-L", &socket])
+            .args(args)
+            .output()
+    };
+    if !tmux(&[
+        "new-session",
+        "-d",
+        "-s",
+        "my work",
+        "-c",
+        "/",
+        "sleep",
+        "60",
+    ])
+    .is_ok_and(|o| o.status.success())
+    {
+        eprintln!("skipped: no tmux");
+        return;
+    }
+    let with_tmux = node_manager_with(dir.clone(), "tmux", Some(socket.clone())).await;
+    let nodes = vec![node(
+        "max",
+        &format!("http://{with_tmux}"),
+        Some(dir.join("node.token")),
+    )];
+    // The session name has a space: it is escaped on the way.
+    let stored = post(
+        api_router(hub(nodes.clone())),
+        "/api/sessions/max/my%20work/agent",
+        declared,
+    )
+    .await;
+    let bad = post(
+        api_router(hub(nodes.clone())),
+        "/api/sessions/max/my%20work/agent",
+        r#"{"model":7}"#,
+    )
+    .await;
+    let (_, _, listed) = get(api_router(hub(nodes)), "/api/sessions/max").await;
+    let _ = tmux(&["kill-server"]);
+
+    assert_eq!(stored.0, StatusCode::OK, "{}", stored.1);
+    assert_eq!(bad.0, StatusCode::BAD_GATEWAY, "{}", bad.1);
+    assert!(bad.1.contains("HTTP 400"), "{}", bad.1);
+    let list: catalog_types::SessionList = serde_json::from_slice(&listed).expect("SessionList");
+    let agent = list.sessions[0].agent.clone().expect("agent");
+    assert_eq!(
+        (list.sessions[0].name.as_str(), agent.declared),
+        ("my work", true)
+    );
+    assert_eq!(
+        (
+            agent.cli.as_deref(),
+            agent.model.as_deref(),
+            agent.provider.as_deref()
+        ),
+        (Some("codex"), Some("gpt-x"), Some("ChatGPT"))
+    );
+}
+
+#[tokio::test]
+async fn cleanup_requests_are_passed_to_the_node_that_owns_the_checkout() {
+    use axum::routing::post;
+    // A stand-in node: echoes a plan request, refuses a deletion.
+    let node_router = axum::Router::new()
+        .route(
+            "/v1/clean/plan",
+            post(|headers: axum::http::HeaderMap, body: String| async move {
+                let token = headers
+                    .get("authorization")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("")
+                    .to_string();
+                axum::Json(serde_json::json!({ "got": body, "token": token }))
+            }),
+        )
+        .route(
+            "/v1/clean",
+            post(|| async {
+                (
+                    StatusCode::CONFLICT,
+                    axum::Json(
+                        serde_json::json!({ "error": "a build is running; nothing deleted" }),
+                    ),
+                )
+            }),
+        );
+    let dir = tmp("clean");
+    std::fs::write(dir.join("node.token"), format!("{NODE_TOKEN}\n")).expect("token file");
+    let addr = serve(node_router).await;
+    let nodes = vec![node(
+        "max",
+        &format!("http://{addr}"),
+        Some(dir.join("node.token")),
+    )];
+    let post_to = |path: &'static str| {
+        let request = Request::builder()
+            .method("POST")
+            .uri(path)
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"path":"/src/app","level":"target"}"#))
+            .expect("request");
+        let router = api_router(hub(nodes.clone()));
+        async move {
+            let response = router.oneshot(request).await.expect("answers");
+            let status = response.status();
+            let bytes = response
+                .into_body()
+                .collect()
+                .await
+                .expect("body")
+                .to_bytes();
+            (status, String::from_utf8_lossy(&bytes).into_owned())
+        }
+    };
+    let (status, said) = post_to("/api/clean/max/plan").await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert!(
+        said.contains("/src/app") && said.contains(&format!("Bearer {NODE_TOKEN}")),
+        "{said}"
+    );
+    // The node's refusal and its reason reach the browser.
+    let (status, said) = post_to("/api/clean/max").await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(
+        said.contains("HTTP 409") && said.contains("a build is running"),
+        "{said}"
+    );
+    assert_eq!(
+        post_to("/api/clean/nope/plan").await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(post_to("/api/clean/nope").await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn model_and_gpu_requests_are_passed_to_the_node() {
+    // A stand-in node: says which path and query it was asked.
+    let said = |uri: axum::http::Uri| async move {
+        axum::Json(serde_json::json!({ "asked": uri.to_string() }))
+    };
+    let node_router = axum::Router::new()
+        .route("/v1/models", axum::routing::get(said))
+        .route("/v1/gpu", axum::routing::get(said));
+    let dir = tmp("models");
+    std::fs::write(dir.join("node.token"), format!("{NODE_TOKEN}\n")).expect("token file");
+    let addr = serve(node_router).await;
+    let nodes = vec![
+        node(
+            "beast48",
+            &format!("http://{addr}"),
+            Some(dir.join("node.token")),
+        ),
+        node("gone", "http://127.0.0.1:1", None),
+    ];
+    let get_from = |path: &'static str| {
+        let request = Request::builder()
+            .uri(path)
+            .body(Body::empty())
+            .expect("request");
+        let router = api_router(hub(nodes.clone()));
+        async move {
+            let response = router.oneshot(request).await.expect("answers");
+            let status = response.status();
+            let bytes = response
+                .into_body()
+                .collect()
+                .await
+                .expect("body")
+                .to_bytes();
+            (status, String::from_utf8_lossy(&bytes).into_owned())
+        }
+    };
+    let (status, body) = get_from("/api/models/beast48").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("\"/v1/models\""), "{body}");
+    let (_, body) = get_from("/api/models/beast48?refresh=1").await;
+    assert!(body.contains("/v1/models?refresh=1"), "{body}");
+    let (status, body) = get_from("/api/gpu/beast48").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("/v1/gpu"), "{body}");
+    // A node that does not answer is a 502 with the reason.
+    let (status, body) = get_from("/api/gpu/gone").await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(body.contains("error"), "{body}");
+    assert_eq!(get_from("/api/models/nope").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(get_from("/api/gpu/nope").await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn model_server_requests_are_passed_to_the_node() {
+    use axum::routing::{get, post};
+    let node_router = axum::Router::new()
+        .route("/v1/servers", get(|| async { axum::Json(serde_json::json!({ "servers": [] })) }))
+        .route(
+            "/v1/servers/{name}/{action}",
+            post(|axum::extract::Path((name, action)): axum::extract::Path<(String, String)>| async move {
+                match name.as_str() {
+                    "qwen4" => axum::Json(serde_json::json!({ "did": action })).into_response(),
+                    _ => (StatusCode::FORBIDDEN, axum::Json(serde_json::json!({ "error": "off on this node" }))).into_response(),
+                }
+            }),
+        );
+    let addr = serve(node_router).await;
+    let nodes = vec![node("beast48", &format!("http://{addr}"), None)];
+    let ask = |method: &'static str, path: &'static str| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .body(Body::empty())
+            .expect("request");
+        let router = api_router(hub(nodes.clone()));
+        async move {
+            let response = router.oneshot(request).await.expect("answers");
+            let status = response.status();
+            let bytes = response
+                .into_body()
+                .collect()
+                .await
+                .expect("body")
+                .to_bytes();
+            (status, String::from_utf8_lossy(&bytes).into_owned())
+        }
+    };
+    let (status, body) = ask("GET", "/api/servers/beast48").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("servers"));
+    let (status, body) = ask("POST", "/api/servers/beast48/qwen4/start").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("\"did\":\"start\""), "{body}");
+    assert!(
+        ask("POST", "/api/servers/beast48/qwen4/stop")
+            .await
+            .1
+            .contains("stop")
+    );
+    // The node's refusal and its reason reach the browser.
+    let (status, body) = ask("POST", "/api/servers/beast48/other/start").await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(
+        body.contains("HTTP 403") && body.contains("off on this node"),
+        "{body}"
+    );
+    // Nothing but start and stop of a plainly named server is passed on.
+    for path in [
+        "/api/servers/beast48/qwen4/restart",
+        "/api/servers/beast48/a%2Fb/start",
+        "/api/servers/nope/qwen4/start",
+    ] {
+        assert_eq!(ask("POST", path).await.0, StatusCode::NOT_FOUND, "{path}");
+    }
+    assert_eq!(
+        ask("GET", "/api/servers/nope").await.0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn launch_requests_are_passed_to_the_node() {
+    use axum::routing::{get, post};
+    let node_router = axum::Router::new()
+        .route(
+            "/v1/agents",
+            get(|| async { axum::Json(serde_json::json!({ "agents": [] })) }),
+        )
+        .route(
+            "/v1/sessions/launch",
+            post(|body: String| async move {
+                match body.contains("claude") {
+                    true => axum::Json(serde_json::json!({ "got": body })).into_response(),
+                    false => (
+                        StatusCode::CONFLICT,
+                        axum::Json(serde_json::json!({ "error": "already exists" })),
+                    )
+                        .into_response(),
+                }
+            }),
+        );
+    let addr = serve(node_router).await;
+    let nodes = vec![node("max", &format!("http://{addr}"), None)];
+    let ask = |method: &'static str, path: &'static str, body: &'static str| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .body(Body::from(body))
+            .expect("request");
+        let router = api_router(hub(nodes.clone()));
+        async move {
+            let response = router.oneshot(request).await.expect("answers");
+            let status = response.status();
+            let bytes = response
+                .into_body()
+                .collect()
+                .await
+                .expect("body")
+                .to_bytes();
+            (status, String::from_utf8_lossy(&bytes).into_owned())
+        }
+    };
+    let (status, body) = ask("GET", "/api/agents/max", "").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("agents"));
+    let (status, body) = ask(
+        "POST",
+        "/api/launch/max",
+        r#"{"path":"/src/app","agent":"claude"}"#,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("/src/app"), "{body}");
+    let (status, body) = ask(
+        "POST",
+        "/api/launch/max",
+        r#"{"path":"/src/app","agent":"codex"}"#,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(
+        body.contains("HTTP 409") && body.contains("already exists"),
+        "{body}"
+    );
+    assert_eq!(
+        ask("GET", "/api/agents/nope", "").await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        ask("POST", "/api/launch/nope", "{}").await.0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn api_serves_the_fleet_status() {
+    let (status, _, body) = get(api_router(hub(two_nodes())), "/api/status").await;
+    assert_eq!(status, StatusCode::OK);
+    let fleet: catalog_types::FleetStatus = serde_json::from_slice(&body).expect("FleetStatus");
+    assert_eq!(fleet.hub, "large12");
+    // Nothing pulled yet: each node is offline and not seen, which
+    // is yellow, and nothing else is counted.
+    assert_eq!(
+        (fleet.red, fleet.yellow, fleet.green, fleet.gray),
+        (0, 2, 0, 0)
+    );
+    assert!(
+        fleet
+            .nodes
+            .iter()
+            .all(|n| n.reach.id == "reachability" && n.status.is_none())
+    );
 }

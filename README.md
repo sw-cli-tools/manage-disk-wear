@@ -28,6 +28,41 @@ node; the session keeps running when the tab closes. A terminal
 is a shell as the user running `fleetctl serve`, and traffic is
 not encrypted unless TLS is set up (`fleetctl tls`).
 
+The console's Projects view can run the same cleanup (dry run
+first, typed confirmation) on nodes that set `[clean] remote =
+true`.
+
+`fleetctl models` lists the models downloaded on a node (size,
+format, declared kind, date, path) and `fleetctl gpu` its NVIDIA
+GPUs; the console's Models view shows both for the whole fleet.
+Model directories are named per node in a models configuration
+(`config/models.toml` is the example).
+
+`fleetctl servers` and `fleetctl server start|stop <name>` run the
+model servers a node defines (`[[servers]]` in its models
+configuration: a program and an argument array), each in its own
+tmux session; the Models view shows their state and can start and
+stop them on nodes that set `[control] remote = true`.
+
+`fleetctl status` says what needs attention on this machine:
+drive wear used, wear rate per month, time left, and free space
+per file system, each `ok`, `ATTENTION` or `ACTION` by the
+limits in `config/status.toml`.
+
+The console's Status view shows that judgment for the whole
+fleet on one page, worst machine first, with what to do about
+each line that is not OK.
+
+The Projects view can launch an agent session in a checkout:
+choose an agent CLI and a model endpoint the node defines
+(`[[agents]]`, `[[endpoints]]` in its models configuration) and
+it starts in a new tmux session with its declaration recorded.
+
+`fleetctl sessions` lists this node's tmux sessions with the agent
+CLI and model of each (detected from the running process, or
+declared with `fleetctl declare`); the console shows the same per
+checkout across the fleet.
+
 `docs/fleet-setup.md` walks through starting the node managers,
 the hub, terminals, and TLS, with a check after each stage.
 

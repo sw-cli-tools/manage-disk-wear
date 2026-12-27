@@ -74,7 +74,31 @@ pub fn prepare(config: &Path) -> Result<(NodeConfig, AppState, SocketAddr), Stri
         None => None,
     };
     crate::auth::bind_allowed(&addr, token.is_some())?;
+    let models_config = config
+        .models
+        .as_ref()
+        .map(|m| model_inventory::config::load(&m.config))
+        .transpose()?;
+    // Model servers run on the tmux server the terminals use, so
+    // each server's console is an ordinary terminal session.
+    let servers = model_serve::Servers::of(
+        models_config.as_ref(),
+        model_serve::Tmux {
+            program: config
+                .terminal
+                .tmux
+                .clone()
+                .unwrap_or_else(|| "tmux".into()),
+            socket: config.terminal.tmux_socket.clone(),
+        },
+    );
+    let models = models_api::Models::new(models_config);
+    let thresholds = config.status.as_ref().map(|s| s.thresholds.as_path());
+    let rules = Arc::new(node_status::rules::load(thresholds)?);
     let state = AppState {
+        rules,
+        models,
+        servers,
         node: Arc::from(config.node.name.as_str()),
         token: token.map(Arc::from),
         snapshot: Arc::default(),
@@ -90,6 +114,9 @@ pub fn prepare(config: &Path) -> Result<(NodeConfig, AppState, SocketAddr), Stri
                 std::env::var_os("SHELL").map_or_else(|| "/bin/sh".into(), Into::into)
             }),
         }),
+        audit_log: Arc::new(config.clean.audit_log.clone()),
+        remote_clean: config.clean.remote,
+        rescan: Arc::default(),
     };
     Ok((config, state, addr))
 }
@@ -130,6 +157,7 @@ pub async fn serve_on(
         let token = state.token.clone();
         hub_api::Hub {
             fleet,
+            rules: state.rules.clone(),
             nodes: config.hub.trusted_nodes().into(),
             token_ok: Arc::new(move |given| {
                 let header = format!("Bearer {given}");
@@ -181,6 +209,10 @@ async fn refresh(config: NodeConfig, tools: Tools, state: AppState) {
         if let Ok(snapshot) = tokio::task::spawn_blocking(move || gather(&job.0, &job.1)).await {
             publish(&state, snapshot);
         }
-        tokio::time::sleep(pause).await;
+        // Until the next scheduled scan, or a cleanup asks sooner.
+        tokio::select! {
+            () = tokio::time::sleep(pause) => {}
+            () = state.rescan.notified() => {}
+        }
     }
 }

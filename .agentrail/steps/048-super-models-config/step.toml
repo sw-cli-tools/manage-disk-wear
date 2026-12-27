@@ -1,0 +1,9 @@
+number = 48
+slug = "super-models-config"
+status = "pending"
+description = "On super (Mac), after super-fleet-node: write config/models/super.toml from c..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T02:00:05"
+commits = []
+reserved_for = "super"

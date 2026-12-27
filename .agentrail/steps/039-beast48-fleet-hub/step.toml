@@ -1,0 +1,9 @@
+number = 39
+slug = "beast48-fleet-hub"
+status = "pending"
+description = "On beast48, after this machine's beast48-fleet-node step and once the other t..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T00:26:07"
+commits = []
+reserved_for = "beast48"

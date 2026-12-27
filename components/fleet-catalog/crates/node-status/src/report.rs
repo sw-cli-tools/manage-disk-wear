@@ -1,0 +1,165 @@
+//! The status of a node: every indicator, worst first, with the
+//! counts per level; its text form; and the exit code of
+//! `fleetctl status`.
+
+use std::collections::BTreeMap;
+
+use catalog_types::{Indicator, Level, NodeFacts, NodeReport, NodeStatus};
+
+use crate::judge::{gray, word};
+use crate::rules::Rules;
+
+/// Judge the facts of a node at the time `now` (RFC 3339). With
+/// the node's project `report`, the build output of its checkouts
+/// is judged per file system too.
+pub fn status(
+    facts: &NodeFacts,
+    report: Option<&NodeReport>,
+    rules: &Rules,
+    now: &str,
+) -> NodeStatus {
+    let node = facts.node.as_str();
+    let mut indicators: Vec<Indicator> = Vec::new();
+    for drive in &facts.drives {
+        let limits = rules.drive(node, drive.serial.as_deref(), &drive.device);
+        indicators.extend(crate::drives::indicators(drive, &limits, now));
+    }
+    if facts.drives.is_empty() {
+        let why =
+            "no wear readings stored for this node: run wearctl snapshot, and set [wear] snapshots";
+        indicators.push(gray("snapshot-age", "Wear reading age", "drives", why));
+    }
+    let mut build: BTreeMap<&str, u64> = BTreeMap::new();
+    for placement in report.iter().flat_map(|r| &r.placements) {
+        let mount = crate::space::mount_of(&placement.path, &facts.filesystems);
+        if let (Some(mount), Some(usage)) = (mount, &placement.usage) {
+            *build.entry(mount).or_default() += usage.build_bytes;
+        }
+    }
+    for fs in &facts.filesystems {
+        let root = crate::space::is_root(&fs.mount_point);
+        let limits = rules.space(node, &fs.mount_point, root);
+        indicators.extend(crate::space::indicator(fs, &limits));
+        let built = build.get(fs.mount_point.as_str());
+        indicators.extend(built.and_then(|b| crate::space::build_output(fs, *b, &limits)));
+    }
+    if facts.filesystems.is_empty() {
+        indicators.push(gray(
+            "free-space",
+            "Free space",
+            "file systems",
+            "no file systems reported",
+        ));
+    }
+    // Worst first; among equals, the order they were measured in.
+    // Gray sorts after green: unknown is listed last, though it
+    // is never counted as good.
+    let rank = |level: Level| match level {
+        Level::Red => 0,
+        Level::Yellow => 1,
+        Level::Green => 2,
+        Level::Gray => 3,
+    };
+    indicators.sort_by_key(|i| rank(i.level));
+    for indicator in &mut indicators {
+        indicator.advice = advice(&indicator.id, indicator.level).map(str::to_string);
+    }
+    let count = |level: Level| indicators.iter().filter(|i| i.level == level).count() as u32;
+    NodeStatus {
+        node: node.to_string(),
+        generated_at: now.to_string(),
+        worst: indicators
+            .iter()
+            .map(|i| i.level)
+            .max()
+            .unwrap_or(Level::Gray),
+        red: count(Level::Red),
+        yellow: count(Level::Yellow),
+        green: count(Level::Green),
+        gray: count(Level::Gray),
+        indicators,
+    }
+}
+
+/// What to do about an indicator that is yellow or red (STA-9).
+pub fn advice(id: &str, level: Level) -> Option<&'static str> {
+    if !matches!(level, Level::Yellow | Level::Red) {
+        return None;
+    }
+    Some(match (id, level) {
+        ("free-space", _) => {
+            "Delete build output of checkouts on this file system (Projects, sorted by build output), or move data off it."
+        }
+        ("build-output", _) => {
+            "Clean the build output of the largest checkouts here; keep the binaries if they are in use."
+        }
+        ("wear-rate" | "time-left", _) => {
+            "Move write-heavy work (builds, agent logs, caches) from this drive to a replaceable one."
+        }
+        ("wear-used", Level::Red) => {
+            "Plan this drive's replacement, and move work that writes a lot off it."
+        }
+        ("wear-used", _) => "Watch the wear rate of this drive; keep write-heavy work off it.",
+        ("spare" | "drive-health", _) => "Back up what is on this drive and plan its replacement.",
+        ("snapshot-age", _) => "Run wearctl snapshot on this node and check that it runs daily.",
+        ("reachability", _) => {
+            "Check that the machine is on and that its node manager (fleetctl serve) runs."
+        }
+        _ => return None,
+    })
+}
+
+/// The text form: a summary line, then one line per indicator
+/// with its level as a word.
+pub fn table(status: &NodeStatus) -> String {
+    let mut out = format!(
+        "{}: {} ({} action needed, {} attention, {} ok, {} unknown)\n",
+        status.node,
+        word(status.worst),
+        status.red,
+        status.yellow,
+        status.green,
+        status.gray
+    );
+    let wide = |of: fn(&Indicator) -> usize| status.indicators.iter().map(of).max().unwrap_or(0);
+    let (labels, subjects) = (wide(|i| i.label.len()), wide(|i| i.subject.len()));
+    for i in &status.indicators {
+        let line = format!(
+            "{:<9}  {:<labels$}  {:<subjects$}  {}",
+            word(i.level),
+            i.label,
+            i.subject,
+            i.text
+        );
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out
+}
+
+/// Exit code of `fleetctl status`: 0 nothing yellow or red, 1
+/// something yellow, 2 something red.
+pub fn exit_code(status: &NodeStatus) -> i32 {
+    match (status.red, status.yellow) {
+        (0, 0) => 0,
+        (0, _) => 1,
+        _ => 2,
+    }
+}
+
+/// Print the status in `format` (`human`, `toml`, `json`) and
+/// give the exit code.
+pub fn run(status: &NodeStatus, format: &str) -> i32 {
+    let text = match format {
+        "json" => serde_json::to_string_pretty(status)
+            .map(|s| s + "\n")
+            .map_err(|e| e.to_string()),
+        "toml" => toml::to_string(status).map_err(|e| e.to_string()),
+        _ => Ok(table(status)),
+    };
+    match text {
+        Ok(text) => print!("{text}"),
+        Err(why) => eprintln!("fleetctl: cannot write the status: {why}"),
+    }
+    exit_code(status)
+}

@@ -41,6 +41,8 @@ fn config(root: &Path) -> NodeConfig {
         clean: Default::default(),
         hub: Default::default(),
         terminal: Default::default(),
+        models: None,
+        status: None,
     }
 }
 
@@ -62,6 +64,18 @@ fn state(token: Option<&str>) -> AppState {
             tmux_socket: None,
             shell: "/bin/sh".into(),
         }),
+        audit_log: Arc::new(std::env::temp_dir().join("node-api-test-unused-audit.toml")),
+        remote_clean: false,
+        models: models_api::Models::default(),
+        rules: Arc::new(node_status::rules::load(None).expect("defaults")),
+        servers: model_serve::Servers::of(
+            None,
+            model_serve::Tmux {
+                program: "tmux".into(),
+                socket: None,
+            },
+        ),
+        rescan: Arc::default(),
     }
 }
 
@@ -108,7 +122,30 @@ async fn index_lists_every_endpoint() {
         .iter()
         .map(|e| e["path"].as_str().expect("path").to_string())
         .collect();
-    assert_eq!(paths, ["/v1/", "/v1/health", "/v1/projects", "/v1/system"]);
+    assert_eq!(body["writes"].as_array().map(Vec::len), Some(0));
+    assert_eq!(
+        paths,
+        [
+            "/v1/",
+            "/v1/health",
+            "/v1/projects",
+            "/v1/system",
+            "/v1/sessions",
+            "/v1/models",
+            "/v1/gpu",
+            "/v1/servers",
+            "/v1/agents",
+            "/v1/status"
+        ]
+    );
+    // A node that allows changes says which.
+    let open = AppState {
+        remote_clean: true,
+        ..state(None)
+    };
+    let (_, body) = get(open, "/v1/", None).await;
+    assert_eq!(body["read_only"], false);
+    assert_eq!(body["writes"][0]["route"], "POST /v1/clean");
     for path in &paths {
         let (status, _) = get(scanned("index", None), path, None).await;
         assert_eq!(status, StatusCode::OK, "{path} is routed");
@@ -310,6 +347,7 @@ async fn hub_mode_adds_the_fleet_api_behind_the_token_and_the_ui_without_it() {
     }];
     let hub = |token: Option<&'static str>| {
         let hub = hub_api::Hub {
+            rules: Arc::new(node_status::rules::load(None).expect("defaults")),
             fleet: hub_store::Fleet::new("testnode", &nodes, vec![]),
             nodes: nodes.clone().into(),
             token_ok: Arc::new(move |given| token.is_none_or(|t| t == given)),
@@ -364,25 +402,57 @@ async fn hub_mode_adds_the_fleet_api_behind_the_token_and_the_ui_without_it() {
 
 #[tokio::test]
 async fn terminal_routes_sit_behind_the_token_and_are_off_by_default() {
-    let ask = |token: Option<&'static str>, auth: Option<String>| async move {
-        let mut request = Request::builder().uri("/v1/sessions");
+    // Declaring a session's agent is the one write a node takes.
+    let ask = |method: &'static str,
+               path: &'static str,
+               token: Option<&'static str>,
+               auth: Option<String>| async move {
+        let mut request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("content-type", "application/json");
         if let Some(value) = auth {
             request = request.header("authorization", value);
         }
         let response = router(state(token))
-            .oneshot(request.body(Body::empty()).expect("request"))
+            .oneshot(request.body(Body::from("{}")).expect("request"))
             .await
             .expect("answers");
         response.status()
     };
-    assert_eq!(ask(Some(TOKEN), None).await, StatusCode::UNAUTHORIZED);
-    let good = Some(format!("Bearer {TOKEN}"));
+    let declare = "/v1/sessions/work/agent";
+    let good = || Some(format!("Bearer {TOKEN}"));
+    for (method, path) in [
+        ("POST", declare),
+        ("GET", "/v1/sessions"),
+        ("GET", "/v1/terminal"),
+    ] {
+        assert_eq!(
+            ask(method, path, Some(TOKEN), None).await,
+            StatusCode::UNAUTHORIZED,
+            "{path}"
+        );
+    }
     assert_eq!(
-        ask(Some(TOKEN), good).await,
+        ask("POST", declare, Some(TOKEN), good()).await,
         StatusCode::FORBIDDEN,
         "disabled"
     );
-    assert_eq!(ask(None, None).await, StatusCode::FORBIDDEN, "disabled");
+    assert_eq!(
+        ask("POST", declare, None, None).await,
+        StatusCode::FORBIDDEN,
+        "disabled"
+    );
+    assert_eq!(
+        ask("GET", "/v1/terminal", Some(TOKEN), good()).await,
+        StatusCode::FORBIDDEN,
+        "disabled"
+    );
+    // The session list is read-only and always served.
+    assert_eq!(
+        ask("GET", "/v1/sessions", Some(TOKEN), good()).await,
+        StatusCode::OK
+    );
 }
 
 #[tokio::test]
@@ -440,4 +510,171 @@ async fn serves_https_when_given_a_certificate_and_refuses_half_a_setup() {
         "the fleet CA must be named"
     );
     server.abort();
+}
+
+#[tokio::test]
+async fn cleanup_runs_only_in_scanned_checkouts_and_deletes_only_when_allowed() {
+    let ask = |state: AppState, route: &'static str, body: String| async move {
+        let request = Request::builder()
+            .method("POST")
+            .uri(route)
+            .header("content-type", "application/json")
+            .body(Body::from(body))
+            .expect("request");
+        let response = router(state).oneshot(request).await.expect("answers");
+        let status = response.status();
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
+        (
+            status,
+            serde_json::from_slice::<serde_json::Value>(&bytes).unwrap_or_default(),
+        )
+    };
+    let scan = scanned("clean", None);
+    let snapshot = node_api::state::current(&scan).expect("scanned");
+    let repo = snapshot.report.placements[0].path.clone();
+    let body = |path: &std::path::Path| {
+        serde_json::json!({ "path": path, "level": "target", "confirm": path.file_name().map(|n| n.to_string_lossy()) }).to_string()
+    };
+
+    let (status, said) = ask(scan.clone(), "/v1/clean/plan", body(&repo)).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert_eq!(said["remote"], false);
+    // Not a checkout of the scan: its parent directory.
+    let parent = repo.parent().expect("parent").to_path_buf();
+    assert_eq!(
+        ask(scan.clone(), "/v1/clean/plan", body(&parent)).await.0,
+        StatusCode::NOT_FOUND
+    );
+    // Deleting is off by default, and sits behind the token.
+    assert_eq!(
+        ask(scan.clone(), "/v1/clean", body(&repo)).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let guarded = scanned("clean-token", Some(TOKEN));
+    assert_eq!(
+        ask(guarded, "/v1/clean/plan", body(&repo)).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    // Before the first scan there are no checkouts to clean.
+    assert_eq!(
+        ask(state(None), "/v1/clean/plan", body(&repo)).await.0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn models_and_gpu_sit_behind_the_token_and_follow_the_models_configuration() {
+    let dir = tmp("models");
+    std::fs::write(dir.join("coder.gguf"), vec![b'x'; 1_500]).expect("model written");
+    let file = dir.join("models.toml");
+    let text = format!("[[roots]]\npath = {:?}\nkind = \"coding-llm\"\n", dir);
+    std::fs::write(&file, text).expect("models configuration written");
+    let with_models = |token| AppState {
+        models: models_api::load(Some(&file)).expect("loads"),
+        ..state(token)
+    };
+    let (status, _) = get(with_models(Some(TOKEN)), "/v1/models", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = get(with_models(Some(TOKEN)), "/v1/gpu", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let bearer = format!("Bearer {TOKEN}");
+    let (status, body) = get(with_models(Some(TOKEN)), "/v1/models", Some(&bearer)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["configured"], true);
+    assert_eq!(body["models"][0]["name"], "coder.gguf");
+    assert_eq!(body["models"][0]["kind"], "coding-llm");
+    assert_eq!(body["total_bytes"], 1_500);
+    // No scan of the projects is needed, and a node without a
+    // models configuration says so instead of failing.
+    let (status, body) = get(state(None), "/v1/models", None).await;
+    assert_eq!(
+        (status, &body["configured"]),
+        (StatusCode::OK, &serde_json::json!(false))
+    );
+    assert!(models_api::load(Some(&dir.join("absent.toml"))).is_err());
+}
+
+#[tokio::test]
+async fn model_servers_are_listed_behind_the_token_and_changed_only_when_allowed() {
+    let (status, _) = get(state(Some(TOKEN)), "/v1/servers", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, body) = get(state(None), "/v1/servers", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["configured"], false);
+    assert_eq!(body["servers"].as_array().map(Vec::len), Some(0));
+    // A models configuration with [control] remote = true shows
+    // up as a write route; without it the node stays read-only.
+    let config = |remote| model_inventory::ModelsConfig {
+        control: model_inventory::config::ControlSection { remote },
+        ..Default::default()
+    };
+    let with = |remote| AppState {
+        servers: model_serve::Servers::of(Some(&config(remote)), state(None).servers.tmux),
+        ..state(None)
+    };
+    let (_, closed) = get(with(false), "/v1/", None).await;
+    assert_eq!(closed["read_only"], true);
+    let (_, open) = get(with(true), "/v1/", None).await;
+    assert_eq!(open["read_only"], false);
+    assert!(
+        open["writes"][0]["route"]
+            .as_str()
+            .is_some_and(|r| r.contains("/v1/servers/{name}/start")),
+        "{open}"
+    );
+}
+
+#[tokio::test]
+async fn launching_sits_behind_the_token_and_needs_terminals_enabled() {
+    let (status, _) = get(state(Some(TOKEN)), "/v1/agents", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, body) = get(state(None), "/v1/agents", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["enabled"], false, "terminals are off by default");
+    assert_eq!(body["agents"].as_array().map(Vec::len), Some(0));
+    let post = |state: AppState, auth: Option<&'static str>| async move {
+        let mut request = Request::builder()
+            .method("POST")
+            .uri("/v1/sessions/launch")
+            .header("content-type", "application/json");
+        if let Some(value) = auth {
+            request = request.header("authorization", value);
+        }
+        let body = Body::from(r#"{"path":"/src/app","agent":"claude"}"#);
+        let response = router(state)
+            .oneshot(request.body(body).expect("request"))
+            .await
+            .expect("router answers");
+        response.status()
+    };
+    assert_eq!(
+        post(state(Some(TOKEN)), None).await,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(post(state(None), None).await, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn status_is_judged_from_the_scan_and_waits_for_it() {
+    let (code, body) = get(state(None), "/v1/status", None).await;
+    assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    let (code, body) = get(scanned("status", None), "/v1/status", None).await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["node"], "testnode");
+    let indicators = body["indicators"].as_array().expect("indicators");
+    // No wear store is configured: said in gray, not left out.
+    let wear = indicators
+        .iter()
+        .find(|i| i["id"] == "snapshot-age")
+        .expect("wear line");
+    assert_eq!(wear["level"], "gray");
+    let counted = ["red", "yellow", "green", "gray"].map(|l| body[l].as_u64().unwrap_or(0));
+    assert_eq!(counted.iter().sum::<u64>() as usize, indicators.len());
+    let (code, _) = get(scanned("status-token", Some(TOKEN)), "/v1/status", None).await;
+    assert_eq!(code, StatusCode::UNAUTHORIZED);
 }

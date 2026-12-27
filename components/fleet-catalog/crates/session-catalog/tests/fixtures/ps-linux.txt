@@ -1,0 +1,14 @@
+?        Ss   /usr/lib/systemd/systemd --user
+pts/3    Ss   -bash
+pts/3    Sl+  claude --model fable-5 --continue
+pts/4    Ss   -zsh
+pts/4    Sl+  node /usr/lib/node_modules/@openai/codex/bin/codex.js -m gpt-y
+pts/5    Ss   -bash
+pts/5    S+   /usr/local/bin/opencode
+pts/6    Ss   -bash
+pts/6    S+   vim notes.md
+pts/8    Ss   -bash
+pts/8    S    claude --model background-model
+pts/8    S+   less README.md
+pts/9    S+   aider --model=sonnet-x
+?        Sl   claude --model no-terminal

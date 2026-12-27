@@ -29,6 +29,31 @@ pub struct NodeConfig {
     /// Browser terminals on this node; off by default.
     #[serde(default)]
     pub terminal: TerminalSection,
+    /// Where this node's models configuration is; optional.
+    #[serde(default)]
+    pub models: Option<ModelsSection>,
+    /// Where the status thresholds are; optional.
+    #[serde(default)]
+    pub status: Option<StatusSection>,
+}
+
+/// Points at the thresholds the status indicators are judged by
+/// (`config/status.toml`, `docs/features.md` STA-5). Without it
+/// the built-in defaults apply.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct StatusSection {
+    /// The thresholds file.
+    pub thresholds: PathBuf,
+}
+
+/// Points at this node's models configuration
+/// (`config/models.toml`: model roots, kinds, GPU settings;
+/// `docs/features.md` LLM-1). Without it the node reports no
+/// model inventory.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ModelsSection {
+    /// The models configuration file.
+    pub config: PathBuf,
 }
 
 /// Whether and how this node manager serves terminals
@@ -37,7 +62,8 @@ pub struct NodeConfig {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct TerminalSection {
-    /// Whether `/v1/terminal` and `/v1/sessions` are served.
+    /// Whether `/v1/terminal` is served and sessions may be
+    /// declared over HTTP.
     pub enabled: bool,
     /// The `tmux` program; `None` means `tmux` on the PATH.
     pub tmux: Option<PathBuf>,
@@ -54,12 +80,17 @@ pub struct TerminalSection {
 pub struct CleanSection {
     /// The TOML log every deletion is appended to.
     pub audit_log: PathBuf,
+    /// Whether the node manager may delete build output on a
+    /// request over HTTP (the console's cleanup). Off unless set:
+    /// without it only `fleetctl clean` on the node deletes.
+    pub remote: bool,
 }
 
 impl Default for CleanSection {
     fn default() -> Self {
         Self {
             audit_log: PathBuf::from("state/clean-audit.toml"),
+            remote: false,
         }
     }
 }
@@ -98,6 +129,10 @@ impl Default for ServeSection {
 pub struct WearSection {
     /// The `wear-telemetry` snapshot store directory.
     pub snapshots: PathBuf,
+    /// Days of history the wear rate is taken over; 30 when
+    /// not given.
+    #[serde(default)]
+    pub rate_window_days: Option<f64>,
 }
 
 /// Identity of this node.

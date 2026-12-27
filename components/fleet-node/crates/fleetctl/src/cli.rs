@@ -101,11 +101,122 @@ pub enum Command {
         #[arg(long, default_value = "df")]
         df: PathBuf,
     },
+    /// List this node's tmux sessions and the agent of each.
+    Sessions {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "human")]
+        format: Format,
+    },
+    /// Declare the agent CLI and model a tmux session works with.
+    Declare {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// The tmux session; default: the one this command runs in.
+        #[arg(long)]
+        session: Option<String>,
+        /// Agent CLI: claude, codex, antigravity, opencode, ...
+        #[arg(long)]
+        agent: Option<String>,
+        /// Model name.
+        #[arg(long)]
+        model: Option<String>,
+        /// Who serves the model (a cloud provider, a local server).
+        #[arg(long)]
+        provider: Option<String>,
+        /// Where the model runs: cloud, or a fleet node name.
+        #[arg(long)]
+        runs_on: Option<String>,
+        /// Free text.
+        #[arg(long)]
+        note: Option<String>,
+    },
+    /// List the models downloaded on this node, largest first.
+    Models {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "human")]
+        format: Format,
+    },
+    /// Print this node's GPUs: load, memory, temperature, power.
+    Gpu {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "human")]
+        format: Format,
+    },
+    /// Show this node's status indicators: drive wear, wear rate,
+    /// time left, free space; each ok, ATTENTION, ACTION or
+    /// unknown by the thresholds.
+    #[command(
+        long_about = "Show this node's status indicators: for each drive the wear \
+used, the wear rate per month, the time left at that rate, spare blocks, health and \
+the age of the reading; for each file system the free space. Each is judged ok \
+(green), ATTENTION (yellow) or ACTION (red) by the thresholds in the file named by \
+[status] thresholds in the node configuration (config/status.toml shows the \
+defaults), or is unknown (gray) with the reason when it is not measured.\n\n\
+Exit status: 0 nothing needs attention, 1 something is yellow, 2 something is red, \
+3 the configuration or the thresholds did not load."
+    )]
+    Status {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "human")]
+        format: Format,
+        /// The `df` binary.
+        #[arg(long, default_value = "df")]
+        df: PathBuf,
+    },
+    /// List this node's model servers and the state of each.
+    Servers {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "human")]
+        format: Format,
+    },
+    /// Start or stop one of this node's model servers.
+    Server {
+        /// What to do.
+        #[command(subcommand)]
+        action: ServerAction,
+    },
     /// Create the fleet's private CA and per-node certificates.
     Tls {
         /// What to create.
         #[command(subcommand)]
         action: TlsAction,
+    },
+}
+
+/// `fleetctl server` subcommands.
+#[derive(Subcommand)]
+pub enum ServerAction {
+    /// Start a server in its own tmux session, model-<name>.
+    Start {
+        /// The server's name in the models configuration.
+        name: String,
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+    },
+    /// Stop a server: end its tmux session.
+    Stop {
+        /// The server's name in the models configuration.
+        name: String,
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
     },
 }
 
@@ -212,6 +323,134 @@ pub fn run() -> i32 {
                     out,
                 },
         }) => fleet_tls::issue::run_cert(&ca, &name, &hosts, &out),
+        Some(Command::Sessions { config, format }) => {
+            let name = format.to_possible_value().map(|v| v.get_name().to_string());
+            session_catalog::command::run_sessions(&config, name.as_deref().unwrap_or("human"))
+        }
+        Some(Command::Declare {
+            config,
+            session,
+            agent,
+            model,
+            provider,
+            runs_on,
+            note,
+        }) => {
+            let declaration = session_catalog::Declaration {
+                cli: agent,
+                model,
+                provider,
+                runs_on,
+                note,
+            };
+            session_catalog::command::run_declare(&config, session.as_deref(), &declaration)
+        }
+        Some(Command::Models { config, format }) => match models_file(&config) {
+            Ok(Some(file)) => model_inventory::command::run(&file, format_name(format)),
+            Ok(None) => {
+                let config = config.display();
+                eprintln!(
+                    "fleetctl: {config} has no [models] section; add [models] config = \"<models.toml>\" (see config/models.toml)"
+                );
+                2
+            }
+            Err(why) => {
+                eprintln!("fleetctl: {why}");
+                2
+            }
+        },
+        Some(Command::Gpu { config, format }) => {
+            let settings = models_file(&config).and_then(|file| match file {
+                Some(file) => model_inventory::config::load(&file),
+                None => Ok(model_inventory::ModelsConfig::default()),
+            });
+            match settings {
+                Ok(settings) => {
+                    gpu_facts::command::run(&settings.gpu.nvidia_smi, format_name(format))
+                }
+                Err(why) => {
+                    eprintln!("fleetctl: {why}");
+                    2
+                }
+            }
+        }
+        Some(Command::Status { config, format, df }) => status(&config, format, &df),
+        Some(Command::Servers { config, format }) => match servers(&config) {
+            Ok(servers) => model_serve::command::run_list(&servers, format_name(format)),
+            Err(why) => {
+                eprintln!("fleetctl: {why}");
+                2
+            }
+        },
+        Some(Command::Server { action }) => {
+            let (name, config, start) = match action {
+                ServerAction::Start { name, config } => (name, config, true),
+                ServerAction::Stop { name, config } => (name, config, false),
+            };
+            match servers(&config) {
+                Ok(servers) => model_serve::command::run_act(&servers, &name, start),
+                Err(why) => {
+                    eprintln!("fleetctl: {why}");
+                    2
+                }
+            }
+        }
         None => Cli::command().print_help().map_or(2, |()| 0),
     }
+}
+
+/// The models configuration file the node configuration names,
+/// if it names one.
+fn models_file(config: &std::path::Path) -> Result<Option<PathBuf>, String> {
+    let node = catalog_types::config::load(config).map_err(|e| e.to_string())?;
+    Ok(node.models.map(|models| models.config))
+}
+
+/// A format as the report commands of other crates take it.
+fn format_name(format: Format) -> &'static str {
+    match format {
+        Format::Human => "human",
+        Format::Toml => "toml",
+        Format::Json => "json",
+    }
+}
+
+/// `fleetctl status`: collect this node's facts and judge them.
+fn status(config: &std::path::Path, format: Format, df: &std::path::Path) -> i32 {
+    let judged = catalog_types::config::load(config)
+        .map_err(|e| e.to_string())
+        .and_then(|node| {
+            let thresholds = node.status.as_ref().map(|s| s.thresholds.as_path());
+            let rules = node_status::rules::load(thresholds)?;
+            let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+            Ok(node_status::status(
+                &node_facts::collect(&node, df),
+                None,
+                &rules,
+                &now,
+            ))
+        });
+    match judged {
+        Ok(status) => node_status::report::run(&status, format_name(format)),
+        Err(why) => {
+            eprintln!("fleetctl: {why}");
+            3
+        }
+    }
+}
+
+/// This node's model servers and the tmux server they run on,
+/// from the node configuration and the models configuration it
+/// names.
+fn servers(config: &std::path::Path) -> Result<model_serve::Servers, String> {
+    let node = catalog_types::config::load(config).map_err(|e| e.to_string())?;
+    let models = node
+        .models
+        .map(|models| model_inventory::config::load(&models.config))
+        .transpose()?;
+    let tmux = model_serve::Tmux {
+        program: node.terminal.tmux.unwrap_or_else(|| "tmux".into()),
+        socket: node.terminal.tmux_socket,
+    };
+    Ok(model_serve::Servers::of(models.as_ref(), tmux))
 }

@@ -441,8 +441,8 @@ dashboard on the always-on Arch workstation); macOS parts
 (cd components/wear-telemetry && cargo fmt --all && cargo fmt --all -- --check)
 (cd components/wear-telemetry && cargo test --workspace)   # one component
 # Same four commands in components/fleet-catalog,
-# components/fleet-node and components/fleet-console (the fleet
-# console; docs/features.md).
+# components/fleet-node, components/fleet-console and
+# components/fleet-models (the fleet console; docs/features.md).
 sw-checklist                            # caps + CLI rules
 sw-markdown-checker -f "docs/*.md"      # ASCII-only markdown
 ```
@@ -515,6 +515,15 @@ session protocol above for your reserved steps:
    numbers; leave that to the coordinating session.
 7. Never commit a token, a private key, a CA key, or collected
    snapshots. `config/nodes/<host>.toml` holds paths, not secrets.
+
+8. If you run inside tmux, say what you are, so the fleet console
+   shows it (`docs/fleet-setup.md`, "Who works where"):
+
+   ```bash
+   target/release/fleetctl declare --config config/nodes/<host>.toml --agent <cli> --model <model> --runs-on cloud
+   ```
+
+   Declare only what you know for certain; leave the rest out.
 
 A reserved step is that machine's alone: do not close or edit a
 step reserved for another host. Steps that are not reserved

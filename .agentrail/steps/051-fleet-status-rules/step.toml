@@ -1,0 +1,9 @@
+number = 51
+slug = "fleet-status-rules"
+status = "completed"
+description = "Saga 9 step 1, test-first (docs/features.md 4.8, STA-1..5, STA-8, STA-11..13)..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T16:09:33"
+completed_at = "2026-12-27T16:29:03"
+commits = ["c38dcd4c62de36aff1df77b50334fe4cf894ca8e"]

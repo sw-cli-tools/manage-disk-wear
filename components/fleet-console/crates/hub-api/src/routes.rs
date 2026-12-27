@@ -26,6 +26,8 @@ pub struct Hub {
     pub fleet: Fleet,
     /// The node managers this hub reaches.
     pub nodes: Arc<[HubNode]>,
+    /// The thresholds this hub judges reachability by.
+    pub rules: Arc<node_status::Rules>,
     /// The hub's own token rule, for the terminal's first message.
     pub token_ok: TokenCheck,
 }
@@ -35,7 +37,40 @@ pub struct Hub {
 pub fn api_router(hub: Hub) -> Router {
     Router::new()
         .route("/api/fleet", get(fleet_view))
+        // `GET /api/status`: the status indicators of every node.
+        .route(
+            "/api/status",
+            get(|State(hub): State<Hub>| async move {
+                let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+                let view = hub.fleet.view(&now);
+                Json(hub_store::status::fleet_status(&view, &hub.rules, &now))
+            }),
+        )
         .route("/api/sessions/{node}", get(crate::sessions::node_sessions))
+        .route("/api/agents/{node}", get(crate::sessions::choices))
+        .route(
+            "/api/launch/{node}",
+            axum::routing::post(crate::sessions::launch),
+        )
+        .route("/api/models/{node}", get(crate::models::inventory))
+        .route("/api/gpu/{node}", get(crate::models::gpu))
+        .route("/api/servers/{node}", get(crate::models::servers))
+        .route(
+            "/api/servers/{node}/{server}/{action}",
+            axum::routing::post(crate::models::control),
+        )
+        .route(
+            "/api/clean/{node}/plan",
+            axum::routing::post(crate::clean::plan),
+        )
+        .route(
+            "/api/clean/{node}",
+            axum::routing::post(crate::clean::clean),
+        )
+        .route(
+            "/api/sessions/{node}/{session}/agent",
+            axum::routing::post(crate::sessions::declare),
+        )
         .with_state(hub)
 }
 

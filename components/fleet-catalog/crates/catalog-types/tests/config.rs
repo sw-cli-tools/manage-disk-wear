@@ -72,7 +72,9 @@ fn hub_section_lists_nodes() {
          [[hub.nodes]]\nname = \"large12\"\nurl = \"http://127.0.0.1:7600\"\n\
          [[hub.nodes]]\nname = \"max\"\nurl = \"http://max:7600\"\ntoken_file = \"/etc/fleetctl/max.token\"\n",
     );
-    let hub = load(&path).expect("loads").hub;
+    let config = load(&path).expect("loads");
+    assert!(!config.clean.remote, "deleting over HTTP is off by default");
+    let hub = config.hub;
     assert!(hub.enabled);
     assert_eq!(hub.poll_secs, 30);
     assert_eq!(hub.cache_dir, PathBuf::from("state/hub"));
@@ -121,4 +123,15 @@ fn the_hub_ca_applies_to_nodes_without_their_own() {
         config.hub.nodes[0].ca_file, None,
         "the configuration itself is unchanged"
     );
+}
+
+#[test]
+fn remote_cleanup_is_opt_in() {
+    let path = tmp_file(
+        "clean-remote",
+        "[node]\nname = \"beast48\"\n[scan]\nroots = []\n[clean]\nremote = true\n",
+    );
+    let clean = load(&path).expect("loads").clean;
+    assert!(clean.remote);
+    assert_eq!(clean.audit_log, PathBuf::from("state/clean-audit.toml"));
 }

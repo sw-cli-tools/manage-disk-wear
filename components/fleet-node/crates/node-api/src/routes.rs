@@ -25,13 +25,19 @@ pub fn router(state: AppState) -> Router {
 /// they hold no data, and the page must load before a token can
 /// be typed.
 pub fn router_with_hub(state: AppState, hub: Option<hub_api::Hub>) -> Router {
+    let (terminal, cleaner, launcher) = crate::state::views(&state);
     let node = Router::new()
         .route("/v1/", get(crate::meta::index))
         .route("/v1/health", get(crate::meta::health))
         .route("/v1/projects", get(projects))
         .route("/v1/system", get(system))
+        .route("/v1/status", get(crate::meta::status))
         .with_state(state.clone())
-        .merge(pty_serve::router(crate::state::terminal(&state)));
+        .merge(models_api::router(state.models.clone()))
+        .merge(model_serve::http::router(state.servers.clone()))
+        .merge(model_serve::launch::router(launcher))
+        .merge(pty_serve::router(terminal))
+        .merge(build_clean::http::router(cleaner));
     let token_check = axum::middleware::from_fn_with_state(state, crate::auth::require_token);
     match hub {
         Some(hub) => node

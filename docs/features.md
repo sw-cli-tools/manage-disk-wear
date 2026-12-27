@@ -4,7 +4,14 @@ Status: Saga 6 is built (`fleetctl projects`, `fleetctl system`,
 `fleetctl serve`), so is build cleanup as a command
 (`fleetctl clean`, CLN-1..4), and so are the hub and three web
 views: Projects, Systems, and Terminal (PTY-1..4, PTY-6, over
-tmux); everything else here is design. `docs/plan.md` says what is done and what is next. This document
+tmux), TLS, and the session catalog (CAT-3, CAT-7, and the
+command-line part of CAT-4: agent and model per tmux session,
+declared or detected), build cleanup from the Projects
+view (CLN-2..4), and the model inventory with NVIDIA GPU
+telemetry in a Models view (LLM-1, LLM-2, GPU-1), and model
+servers with start, stop and status (LLM-3..5), and launching
+an agent session with a declared CLI and model (PTY-5, CAT-6);
+everything else here is design. `docs/plan.md` says what is done and what is next. This document
 describes the web front-end for managing projects across the Mac
 and Arch Linux systems, the node manager that backs it, and the
 features considered for later. `docs/plan.md` stays the normative
@@ -289,6 +296,88 @@ or `.fingerprint/`; intermediates live under
 `build/<package>/<hash>/`. Level (b) removes `build/` as well, so
 it covers both layouts.
 
+### 4.8 Status indicators (STA)
+
+Requested after the first views were in use: the numbers are
+there, but nothing says which of them need attention. Every
+indicator below is a measured value with a level: **green**
+(good), **yellow** (attention needed), **red** (action needed),
+or **gray** (not measured: never green by default). Thresholds
+live in TOML with the defaults proposed here, and a node can
+override them per drive or per file system (a small boot volume
+and a 4 TB data drive do not share a free-space rule).
+
+| ID | Pri | Feature |
+| --- | --- | --- |
+| STA-1 | P1 | Drive wear used: percent of rated endurance consumed, colored by threshold |
+| STA-2 | P1 | Drive wear rate: percentage points per month, from the stored snapshot history (the slope over a configurable window, default 30 days; at least two samples a day apart, else gray with the reason), colored by threshold; shown with terabytes written per month |
+| STA-3 | P1 | Drive time left: months until the wear threshold at the current rate, colored by threshold; "more than 10 years" is shown as that, not as a date |
+| STA-4 | P1 | File system space: percent free and bytes free for each root file system and each other file system, red when either limit is crossed, so a large drive is not green at 3% with 100 GiB free being fine, nor a small one at 20% with 2 GiB |
+| STA-5 | P1 | Thresholds file (`config/status.toml`): defaults per indicator, overrides per node, drive, or mount point; a threshold that does not parse is an error naming the line, never ignored |
+| STA-6 | P1 | Fleet overview page: every node on one page, one row or card per node with its worst level first, each indicator as a colored value, and a fleet line counting red and yellow; an offline node shows its last known levels grayed with their age |
+| STA-7 | P1 | Per-system status tab: every indicator of one node with value, level, threshold it was judged by, and when it was measured |
+| STA-8 | P2 | Level is never color alone: each has a word and a shape, for color-blind use and for the `fleetctl status` text form (exit 0 all green, 1 some yellow, 2 some red) |
+| STA-9 | P2 | Each yellow or red indicator says what to do next and links to it: the cleanup dialog for a full file system, the Projects view sorted by build output for a fast-wearing drive |
+| STA-10 | P3 | History: a small trend line per indicator (wear, free space) over the stored window |
+
+Proposed default thresholds (to be tuned on the real fleet):
+
+| Indicator | Green | Yellow | Red |
+| --- | --- | --- | --- |
+| Wear used | under 50% | 50% to under 80% | 80% and over |
+| Wear rate | under 0.5 points a month (16 or more years per drive) | 0.5 to under 1.5 | 1.5 and over (a drive worn out inside 5.5 years) |
+| Time left at this rate | over 36 months | 36 months or less | 12 months or less |
+| Spare blocks | more than 20 points above the vendor threshold | 20 points above it or less | at or under it |
+| File system free (root) | over 20% and over 20 GiB | 20% or 20 GiB, or less | 10% or 10 GiB, or less |
+| File system free (other) | over 15% and over 20 GiB | 15% or 20 GiB, or less | 5% or 5 GiB, or less |
+
+A value exactly on a limit takes the worse level. The GiB limits
+are not applied to a file system smaller than five times the
+yellow GiB limit (100 GiB by default): percent alone judges it.
+"Time left" counts months until wear reaches the red limit of
+"wear used" (80% by default), the point where action is due, not
+until 100%.
+
+How the wear rate is worked out: NVMe drives report wear as a
+whole percentage, which stays put for months and then moves by
+one, so its slope over 30 days is either zero or a jump. Bytes
+written move all the time. Where a drive reports both, the rate
+is the write rate over the window times the wear each terabyte
+has cost this drive over its life so far; the slope of the
+percentage is the fallback when a drive reports no bytes written
+or is still at 0%.
+
+A Mac's internal drive should be judged more strictly than a
+replaceable Arch drive: the overrides in STA-5 exist for that
+(for example red at 60% wear where the drive cannot be
+replaced).
+
+Further indicators suggested for the same pages. Each is
+measurable from data the nodes already collect or can read
+without new privileges:
+
+| ID | Pri | Indicator | Yellow / red proposal |
+| --- | --- | --- | --- |
+| STA-11 | P1 | Node reachability: online, or time since last seen | offline over 10 minutes / over 1 day (a laptop can be marked "expected offline") |
+| STA-12 | P1 | Wear snapshot age: time since the latest S.M.A.R.T. reading | over 2 days / over 7 days, since a stale reading makes every wear indicator stale |
+| STA-13 | P1 | Drive health flags: S.M.A.R.T. overall status, critical warning bits, media errors | any media error / failed status or critical warning |
+| STA-14 | P1 | Reclaimable build output: bytes of `target/` and similar on each file system, and its share of used space | over 25% of used space / over 50%, or enough to turn that file system's space indicator green |
+| STA-15 | P2 | Writes on the wrong drive: bytes written per month to a drive marked not replaceable | over 0.5 TB a month / over 2 TB |
+| STA-16 | P2 | Drive temperature from the same snapshot | over 60 C / over 70 C |
+| STA-17 | P2 | Inodes free on each file system (Linux) | under 10% / under 5% |
+| STA-18 | P2 | Memory available and swap in use | under 15% available / under 5%, or swap over 50% used |
+| STA-19 | P2 | Load: 1-minute load average per CPU | over 1.0 / over 2.0 for 15 minutes |
+| STA-20 | P2 | GPU memory free and GPU temperature, per GPU | under 10% free or over 80 C / under 3% or over 90 C |
+| STA-21 | P2 | Model servers: configured servers that are failing | starting past its start time / failing |
+| STA-22 | P2 | Checkout hygiene: checkouts with uncommitted changes older than N days, or commits not pushed | older than 7 days / older than 30 days |
+| STA-23 | P2 | Certificate expiry of the node's TLS certificate | under 30 days / under 7 days |
+| STA-24 | P3 | Time since boot with a pending kernel or OS update, where the node can tell | informational only (gray or yellow) |
+| STA-25 | P3 | Model library size on a not-replaceable drive | over 100 GiB / over 300 GiB |
+| STA-26 | P1 | Drive age against its estimated service life, from the manufacture date recorded for the drive in `config/fleet.toml` (S.M.A.R.T. does not report one, and a date is never guessed: without it the indicator is gray and says what to add). A drive past its service life is red even when it reports no errors: an error-free 10-year-old hard disk is still due for replacement | proposal: hard disk yellow from 7 years, red from 10; SSD yellow from 8, red from 12 |
+| STA-27 | P1 | Indicators chosen by drive kind and by what the drive reports. NVMe SSD: wear used, wear rate, time left, spare, media errors. SATA SSD: vendor wear attribute where present, reallocated sectors, health verdict. Hard disk: reallocated, pending and uncorrectable sectors, error log count, health verdict, power-on hours, age. Behind a USB bridge or without S.M.A.R.T.: age and free space only. An indicator a kind cannot have is not shown as gray noise; one it should have but does not report is gray with the reason | per indicator |
+| STA-28 | P1 | Unusual readings are yellow, marked "unexpected", rather than trusted or dropped: a counter that went down (bytes written, power-on hours, wear), wear over 100%, spare outside 0 to 100, a temperature outside 0 to 90 C, free space larger than the file system, a reading dated in the future, a jump no drive could make between two readings | yellow, with the two values shown |
+| STA-29 | P2 | Power-on hours as a second measure of age where the drive reports it | hard disk yellow from 40,000 hours, red from 60,000 |
+
 ## 5. Design rationale
 
 **Node manager per system, not SSH from one server.** ATN reaches
@@ -412,6 +501,7 @@ Considered, not scheduled. Roughly in order of expected value.
 | 6    | fleet-node    | Read-only node manager: placements, saga/step, file systems, wear from snapshots, usage scan, JSON API, `fleetctl` | ARC-1, ARC-4, CAT-1, CAT-2, SYS-1..4, PRJ-5, CLN-1 |
 | 7    | fleet-console | Hub and web UI: Systems and Projects views, terminals over tmux, session catalog, cleanup with dry run | ARC-2, ARC-3, PTY-1..4, PTY-6, CAT-3..5, PRJ-1..4, CLN-2..4 |
 | 8    | fleet-models  | Model inventory, model servers, GPU telemetry, session launch with declared model | LLM-1..5, GPU-1..3, PTY-5, CAT-6 |
+| 9    | fleet-status  | Status indicators with thresholds, wear rate and time left, fleet overview page, per-system status tab, `fleetctl status`, drive age and indicators by drive kind | STA-1..9, STA-11..14, STA-26..28; then STA-15..23, STA-29 |
 
 Saga 6 is useful alone: `curl` and `fleetctl` already answer
 "what is where and how big" before any UI exists, and every later

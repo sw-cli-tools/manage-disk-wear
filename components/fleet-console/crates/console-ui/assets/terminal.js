@@ -4,7 +4,7 @@
 // node. Closing or switching ends only this view of a session:
 // the tmux session and whatever runs in it keep going.
 
-import { el, api, token, readState, writeState } from "/assets/util.js";
+import { el, api, token, readState, writeState, agentText } from "/assets/util.js";
 
 /** The one live terminal: { term, fit, socket, key, parts }. */
 let live = null;
@@ -95,6 +95,68 @@ function connect(target) {
   live.term.focus();
 }
 
+const FIELDS = [
+  ["cli", "Agent CLI", "claude, codex, antigravity, opencode, ..."],
+  ["model", "Model", "as the CLI or provider names it"],
+  ["provider", "Provider", "Claude, ChatGPT, Z.ai, a local server, ..."],
+  ["runs_on", "Model runs on", "cloud, or a node name"],
+  ["note", "Note", ""],
+];
+
+/** Show what the current session runs, and whether it can be
+ *  declared (only a tmux session can carry a declaration). */
+function showAgent() {
+  const session = live.target?.session ? live.sessions.get(live.key) : null;
+  const agent = session?.agent;
+  live.parts.agent.textContent = agent ? `${agentText(agent)} (${agent.declared ? "declared" : "detected"})` : session ? "agent not known" : "";
+  live.parts.declare.hidden = !session;
+}
+
+/** The dialog that declares the current session's agent and
+ *  model (CAT-7). Saving replaces the declaration whole. */
+function declareDialog() {
+  const session = live.sessions.get(live.key);
+  const { node, session: name } = live.target;
+  const inputs = FIELDS.map(([key, label, hint]) => {
+    const input = el("input", { id: `declare-${key}`, value: session?.agent?.declared ? session.agent[key] ?? "" : "", placeholder: hint, maxlength: key === "note" ? 200 : 80, autocomplete: "off" });
+    return { key, input, row: [el("label", { for: `declare-${key}` }, label), input] };
+  });
+  const error = el("p", { class: "error", hidden: true, role: "alert" });
+  const cancel = el("button", { type: "button" }, "Cancel");
+  const form = el(
+    "form",
+    {},
+    el("h2", {}, `What runs in ${name} on ${node}`),
+    el("p", {}, "Declared values replace detected ones. Leave a field empty if it is not known; empty everything to clear the declaration."),
+    session?.agent && !session.agent.declared ? el("p", { class: "muted" }, `Detected now: ${agentText(session.agent)}`) : null,
+    inputs.flatMap((i) => i.row),
+    error,
+    el("div", { class: "actions" }, cancel, " ", el("button", { type: "submit" }, "Save")),
+  );
+  const dialog = el("dialog", { class: "declare" }, form);
+  const close = () => {
+    dialog.close();
+    dialog.remove();
+    live?.term.focus();
+  };
+  cancel.addEventListener("click", close);
+  dialog.addEventListener("cancel", close);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const body = Object.fromEntries(inputs.map((i) => [i.key, i.input.value.trim()]).filter(([, value]) => value));
+    const answer = await api(`/api/sessions/${encodeURIComponent(node)}/${encodeURIComponent(name)}/agent`, body);
+    if (answer.ok) {
+      close();
+      refreshSwitcher();
+    } else {
+      error.textContent = answer.data?.error ?? `HTTP ${answer.status}`;
+      error.hidden = false;
+    }
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 /** Step to the next or previous entry of the switcher. */
 function step(by) {
   if (!live || entries.length === 0) return;
@@ -119,13 +181,15 @@ function build(root) {
     select: el("select", { "aria-label": "Session" }),
     state: el("span", { class: "state", role: "status" }, "Choose a session or a checkout."),
     reconnect: el("button", { type: "button", hidden: true }, "Reconnect"),
+    agent: el("span", { class: "agent" }),
+    declare: el("button", { type: "button", hidden: true }, "Declare agent"),
     screen: el("div", { class: "terminal-screen" }),
   };
   root.replaceChildren(
     el(
       "div",
       { class: "terminal-view" },
-      el("div", { class: "terminal-bar" }, parts.select, parts.reconnect, parts.state, el("span", { class: "spacer" }), el("span", { class: "muted" }, el("kbd", {}, "Alt+Shift+Up/Down"), " switches session")),
+      el("div", { class: "terminal-bar" }, parts.select, parts.reconnect, parts.state, parts.agent, parts.declare, el("span", { class: "spacer" }), el("span", { class: "muted" }, el("kbd", {}, "Alt+Shift+Up/Down"), " switches session")),
       parts.screen,
     ),
   );
@@ -154,7 +218,8 @@ function build(root) {
     connect(entry.target);
   });
   parts.reconnect.addEventListener("click", () => live.target && connect(live.target));
-  live = { term, fit, observer, parts, socket: null, key: "", target: null, failed: false, fleet: null, asks: 0 };
+  parts.declare.addEventListener("click", declareDialog);
+  live = { term, fit, observer, parts, socket: null, key: "", target: null, failed: false, fleet: null, asks: 0, sessions: new Map() };
 }
 
 /** Rebuild the switcher: per online node its live tmux sessions,
@@ -171,9 +236,12 @@ async function refreshSwitcher() {
         const why = answer.data?.error ?? `HTTP ${answer.status}`;
         return { label: `${node.name} (${why.includes("disabled") ? "terminals disabled on this node" : `no terminals: ${why}`})`, items: [] };
       }
+      // A node that lists sessions but serves no terminals.
+      if (answer.data.terminals === false) return { label: `${node.name} (terminals disabled on this node)`, items: [] };
       const sessions = answer.data.sessions.map((s) => ({
-        label: `${s.name}  [${s.command ?? "?"}${s.attached ? ", attached" : ""}]  ${s.cwd ?? ""}`,
+        label: `${s.name}  [${agentText(s.agent) || (s.command ?? "?")}${s.attached ? ", attached" : ""}]  ${s.cwd ?? ""}`,
         target: { node: node.name, session: s.name },
+        session: s,
       }));
       const taken = new Set(answer.data.sessions.map((s) => s.name));
       const checkouts = (node.report?.placements ?? [])
@@ -185,6 +253,8 @@ async function refreshSwitcher() {
   );
   if (live !== mine || mine.asks !== asked) return;
   entries = groups.flatMap((group) => group.items);
+  mine.sessions = new Map(entries.filter((entry) => entry.session).map((entry) => [keyOf(entry.target), entry.session]));
+  showAgent();
   let index = 0;
   const options = groups.map((group) =>
     el("optgroup", { label: group.label }, group.items.map((item) => {

@@ -1,6 +1,10 @@
 //! Wear forecasting: velocity (percentage points per day, TB per
-//! day) and projected threshold dates from at least two stored
-//! samples.
+//! day) from at least two stored samples. Projected threshold
+//! dates are built on it by the callers that know the threshold
+//! (`docs/features.md` STA-2, STA-3).
 //!
-//! Built out in Saga 1 step 4 (`docs/plan.md`); this scaffold only
-//! fixes the crate boundary.
+//! Modules: `velocity` (how fast a drive wears, from a series).
+
+pub mod velocity;
+
+pub use velocity::{Velocity, velocity};

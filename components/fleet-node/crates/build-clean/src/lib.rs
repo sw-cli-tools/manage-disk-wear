@@ -7,10 +7,11 @@
 //!
 //! Modules: `level` (the cleanup levels and the plan types),
 //! `plan` (what a level would remove), `lock` (the Cargo build
-//! lock), `apply` (removal), `audit` (the TOML deletion log).
+//! lock), `apply` (removal and the TOML deletion log), `http`
+//! (the node manager's cleanup routes).
 
 pub mod apply;
-pub mod audit;
+pub mod http;
 pub mod level;
 pub mod lock;
 pub mod plan;

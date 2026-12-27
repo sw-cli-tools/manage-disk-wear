@@ -1,0 +1,31 @@
+# Node manager configuration for super, the 24x7 Mac Studio (schema
+# in components/fleet-catalog/crates/catalog-types/src/config.rs).
+# One file per node: copy config/node.toml and edit. Paths only:
+# the token lives outside the repository.
+
+[node]
+name = "super"                     # same name as config/fleet.toml [host]
+role = "mac"                       # arch | mac | cloud (optional)
+
+# Where project checkouts live on this node. A directory holding
+# `.git` is a placement; the search does not look inside one for
+# more, never follows symlinks, and skips hidden directories.
+[scan]
+roots = ["/Users/mike/github"]
+max_depth = 6                      # directory levels below a root
+skip = ["target", "node_modules"]  # names never entered
+
+# Drive wear: left out on purpose. wearctl on this branch has only
+# `capture` (no `snapshot`), so no snapshots exist on super and
+# `fleetctl system` reports "no stored wear snapshots". Enable once
+# wearctl stores snapshots here (step 012-wearctl-cli).
+# [wear]
+# snapshots = "snapshots"
+
+# How `fleetctl serve` (the node manager) listens. Everything it
+# serves is read-only. A non-loopback bind needs the token file,
+# which is outside the repository and readable only by its owner.
+[serve]
+bind = "0.0.0.0:7600"
+token_file = "/Users/mike/.config/fleetctl/token"
+refresh_secs = 300                 # seconds between background scans

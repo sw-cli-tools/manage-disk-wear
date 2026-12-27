@@ -339,8 +339,331 @@ bearer token.
 
 `docs/fleet-setup.md` is the step-by-step setup and manual test.
 
-Not yet done in Saga 7: the declared agent and model per
-checkout (CAT-2, CAT-3) and the cleanup UI.
+### Saga 7 session catalog (step 038)
+
+Which agent CLI and model work in which tmux session (CAT-3,
+CAT-4, CAT-7). New crate `session-catalog` in
+`components/fleet-catalog` (list, detect, declare, command); the
+session types moved to `catalog-types`, and `pty-serve` lost its
+`sessions` module and gained `annotate`.
+
+- Detected: the agent CLI in the foreground process group of the
+  session's active pane and its `--model`/`--model=`/`-m` flag,
+  from one `ps -A -o tty=,stat=,args=` call. Nothing else is
+  read: a model set inside a CLI or in its configuration file is
+  "unknown", not guessed (the per-CLI configuration adapters of
+  CAT-4 are not built).
+- Declared: five tmux session options (`@fleet_cli`,
+  `@fleet_model`, `@fleet_provider`, `@fleet_runs_on`,
+  `@fleet_note`), so a declaration lives and ends with its
+  session and the node manager still keeps no state. Set with
+  `fleetctl declare` (the current tmux session by default) or
+  from the Terminal view. Declared wins field by field; a
+  detected model is dropped when the declared CLI is a different
+  one.
+- `GET /v1/sessions` is now served whether or not terminals are
+  enabled (it is read-only) and says which in `terminals`.
+  `POST /v1/sessions/{name}/agent` is the node manager's first
+  write route; it needs `[terminal] enabled = true`, so a node
+  without terminals stays read-only. The hub proxies it at
+  `POST /api/sessions/{node}/{session}/agent`.
+- The hub pulls sessions with projects and system facts
+  (`NodeView.sessions`); a node manager too old to serve them is
+  still online. The Projects view shows them in an
+  "Agent / model" column, searchable and filterable.
+
+Checked with real binaries and a browser on Linux: detection of
+a stand-in agent process, `fleetctl declare` from inside tmux,
+the column across two nodes, the declare dialog and its refusal
+text. Not checked: real agent CLIs (their process names and
+flags are from their documentation, not observed here), macOS
+`ps` output (the fixture is hand-written), tmux older than 3.4.
+
+Known gaps: sessions outside tmux are not cataloged; provider
+and where the model runs are only ever declared (the model
+endpoint list, CAT-6, is Saga 8); a session is matched to a
+checkout by its active pane's directory only; no history
+(CAT-9).
+
+### Saga 7 cleanup in the console (step 043)
+
+A "Clean" action on every Projects row with build output opens a
+dialog: the four levels of `fleetctl clean`, the dry-run list
+with sizes for the chosen level, and a field for the checkout's
+directory name; Delete is enabled only when the name matches,
+the plan is not blocked by a running build, and the node allows
+deletion (CLN-2..4).
+
+- Node: `POST /v1/clean/plan` (dry run, always served) and
+  `POST /v1/clean` (deletes) in `build-clean::http`; `audit.rs`
+  was folded into `apply.rs` to stay within the module cap. Both
+  only accept a checkout the latest scan reports. Deleting also
+  needs `[clean] remote = true` (off by default), `confirm`
+  equal to the directory name, and no build holding the Cargo
+  lock; the plan is recomputed on the node at deletion time, so
+  what the browser showed is never trusted. Every removed path
+  goes to the node's deletion log, as with the CLI.
+- After a deletion the node's background scan is woken, so sizes
+  are current without waiting for `refresh_secs`.
+- Hub: `POST /api/clean/{node}/plan` and `POST /api/clean/{node}`
+  pass the request on with the node's token.
+- `GET /v1/` now lists the write routes that are enabled and
+  reports `read_only` accordingly.
+
+Checked with real binaries, a real `cargo build` tree and a
+browser on Linux: the dry run per level, the disabled state on a
+node without `remote = true`, a wrong name, deletion at
+keep-binaries (the binary still runs), the log entry, and the
+sizes updating. Not checked: macOS; large trees (the hub waits
+up to ten minutes for a deletion); a build starting between
+plan and deletion other than through the lock test.
+
+Not built: bulk cleanup (CLN-5), rebuild-cost hints naming a
+cheaper node (CLN-6), non-Cargo trees (CLN-7), staging binaries
+out (CLN-8). The deletion log is not shown in the console.
+
+Saga 7 as scheduled is complete.
+
+### Saga 8 model inventory and GPU telemetry (step 044)
+
+A fourth component, `components/fleet-models`, with three
+crates:
+
+- `model-inventory`: the models configuration (`config/models.toml`
+  is the example; a node names its own with `[models] config`),
+  and a read-only scan of its roots. Recognized: GGUF,
+  safetensors, ONNX, PyTorch (`.pt`, `.pth`) and whisper.cpp
+  `ggml-*.bin` files; a model directory (`config.json` beside
+  weights, or a `model_index.json` pipeline) as one entry; a
+  Hugging Face hub cache entry (`models--org--name`) as one
+  entry. Each has path, bytes, file count, newest modified
+  date, and format (LLM-1). The kind (coding-llm, chat-llm, tts,
+  text-to-image, text-to-video, speech-to-text, embedding) is
+  only what the configuration declares per root or by a path
+  rule; everything else is `unknown` (LLM-2).
+- `gpu-facts`: `nvidia-smi` in query mode, parsed into per-GPU
+  load, memory, temperature, power and per-process memory; a
+  value the driver marks not available is listed as unsupported
+  (GPU-1). A node without `nvidia-smi` says why it has no
+  telemetry.
+- `models-api`: `GET /v1/models` (the node keeps a scan for five
+  minutes; `?refresh=1` scans now) and `GET /v1/gpu`.
+
+`fleetctl models` and `fleetctl gpu` print the same on the
+command line. The hub passes `GET /api/models/{node}` and
+`GET /api/gpu/{node}` to the node, and the console has a Models
+view: GPU cards per node, refreshed every five seconds while the
+view is shown, and one searchable, sortable table of every
+node's models with node and kind filters.
+
+Checked with real binaries and a browser on Linux, three local
+nodes, model files made for the test, and a stand-in
+`nvidia-smi` that prints the fixture. Not checked: a real
+`nvidia-smi` (the fixtures are hand-written from its
+documentation), real model libraries, macOS. Known gaps: Ollama's
+blob store is not recognized; a bare `.bin` is not counted as a
+model; a model split over several GGUF files is one entry per
+file.
+
+### Saga 8 model servers (step 049)
+
+`[[servers]]` in the models configuration defines what a node
+can run: name, program, argument array, optional start
+directory and environment, the model it serves, port, health
+URL, expected memory (LLM-3). A fourth crate in `fleet-models`,
+`model-serve`:
+
+- Each server runs in its own tmux session, `model-<name>`, on
+  the tmux server the node's terminals use. tmux is given the
+  program and arguments as an array (no shell), and the pane is
+  kept when the program ends, so a failed start can be read in
+  its console. The server outlives the node manager, and "is it
+  running" is asked of tmux; there is no pid file (LLM-4).
+- State (LLM-5): `stopped` (no session); `failing` (its program
+  ended, or its check still fails after `start_secs`);
+  `starting` (check fails within `start_secs`); `healthy` (its
+  `health_url` answers 2xx, or, without one, its port accepts a
+  connection); `running` (alive with nothing to check it by:
+  not called healthy). Also pid, uptime, resident memory from
+  `ps`, and GPU memory when `nvidia-smi` lists the pid.
+- `GET /v1/servers` is always served. `POST
+  /v1/servers/{name}/start|stop` needs `[control] remote = true`
+  in the models configuration (off by default) and is listed in
+  `GET /v1/` when on. `fleetctl servers` and `fleetctl server
+  start|stop <name>` do the same on the node.
+- Hub: `GET /api/servers/{node}`, `POST
+  /api/servers/{node}/{server}/start|stop`. Console: a "Model
+  servers" table in the Models view with state, port, pid,
+  uptime, memory, a Console link to the server's tmux session,
+  Start / Stop / Restart where the node allows it, and "Used
+  by": the catalog sessions whose model is the server's name
+  (and that do not name another node as where it runs).
+
+Checked with real binaries, real tmux and a browser on Linux,
+with a small HTTP server standing in for a model server: start,
+healthy, stop, a program that does not exist (failing, readable
+in its console, cleared), refusal on a node without `remote`,
+"Used by" from a declared session. Not checked: a real model
+server (llama-server, mlx_lm.server, others), GPU memory per
+server (no GPU here), macOS, tmux older than 3.4 (`new-session
+-e` needs 3.2).
+
+Limits: memory is the server's own process, not its children;
+"Used by" matches on the declared model name only; stopping
+ends the tmux session, which sends the program a hangup, with
+no grace period of its own; no guard against starting more than
+GPU memory allows (LLM-6).
+
+### Saga 8 session launch (step 050)
+
+`[[agents]]` and `[[endpoints]]` in the models configuration
+name the agent CLIs a node can launch (program and argument
+array) and the models they can be pointed at: model name,
+provider, where it runs (`cloud` or a node), URL, which agents
+may use it, environment (CAT-6). `{model}` and `{url}` in an
+agent's arguments and environment are filled from the chosen
+endpoint.
+
+- `model-serve::launch`: `GET /v1/agents` lists the choices
+  (environment values are not served). `POST
+  /v1/sessions/launch` with `{path, agent, endpoint?}` starts
+  the agent in that checkout, in a new tmux session
+  `<directory>-<agent>`, and stores CLI, model, provider and
+  where the model runs as the session's declaration, so the
+  catalog shows them as declared from the first poll (PTY-5).
+- Refused: launching on a node without `[terminal] enabled`
+  (403); a path the scan does not report, an unknown agent or
+  endpoint (404); an endpoint not meant for the agent, or an
+  agent that needs a model or URL the choice does not give
+  (400); a session of that name already existing (409). An
+  agent that ends within 0.4 s (not installed, bad argument) is
+  reported with its exit status and leaves no session.
+- Hub: `GET /api/agents/{node}`, `POST /api/launch/{node}`.
+  Console: "Launch" beside "Terminal" on each Projects row opens
+  a dialog (agent, model, the command that will run, what will
+  be declared) and then the new session's terminal.
+
+Checked with real binaries, real tmux and a browser on Linux,
+with a small program standing in for an agent CLI: the dialog on
+a node with and without terminals, a launch landing in the
+terminal with the right arguments, directory and environment,
+the declared agent showing in the Projects view and under the
+model server's "Used by", a second launch refused, a missing
+program reported. Not checked: any real agent CLI (claude,
+codex, antigravity, opencode), macOS.
+
+Limits: one session per checkout and agent; the agent runs
+without a shell, so its PATH and environment are those of the
+node's tmux server, not of a login shell; the session ends when
+the agent exits; there is no command-line `fleetctl launch`.
+
+Next in Saga 8: Apple silicon GPU telemetry (GPU-2, open
+decision D-4) and the "open monitor" terminal (GPU-3).
+
+### Saga 9 status indicators [PLANNED]
+
+Requested: colored indicators (green, yellow, red, and gray for
+"not measured") for drive wear used, wear rate per month, and
+free space on every file system, with thresholds; an overview
+of the whole fleet on one page and a status tab per system.
+`docs/features.md` section 4.8 holds the requirements (STA-1 to
+STA-25), the proposed default thresholds, and further suggested
+indicators. Three steps, in order:
+
+1. `fleet-status-rules` [DONE, step 051]: the thresholds file,
+   the levels, wear rate and time left from the snapshot
+   history, file system space, `GET /v1/status`, `fleetctl
+   status` (STA-1..5, STA-8, STA-12, STA-13). Node reachability
+   (STA-11) moved to step 2: only a hub can judge it.
+2. `fleet-status-overview` [DONE, step 052]: the fleet overview
+   page (STA-6, STA-9, STA-11, STA-14).
+3. `fleet-status-system-tab`: the per-system status tab
+   (STA-7), then the P2 indicators that need no new collection
+   (STA-16, STA-18..21, STA-23).
+
+#### Saga 9 step 1 as built (step 051)
+
+- `wear-forecast::velocity` (wear-telemetry): wear points and
+  terabytes written per day over a window of a drive's stored
+  samples, with the reason when there is no rate (fewer than two
+  readings a day apart in the window).
+- `node-facts`: each drive's row gains `wear_pct_per_month`,
+  `written_tb_per_month`, `rate_days`, `rate_basis`,
+  `rate_unknown` and `media_errors`. `[wear] rate_window_days`
+  (default 30) in the node configuration sets the window.
+- `node-status` (new crate in fleet-catalog): `rules` (built-in
+  defaults, the node's thresholds file, `[[drive]]` and
+  `[[filesystem]]` overrides), `judge`, `drives`, `space`,
+  `report`. `config/status.toml` documents the file and equals
+  the defaults (a test holds them equal).
+- Node: `[status] thresholds = "..."`, `GET /v1/status`. A
+  thresholds file that does not load stops `fleetctl serve`.
+- `fleetctl status`: text with a word per level; exit 0, 1
+  (yellow), 2 (red), 3 (configuration or thresholds).
+
+Checked on Linux with real binaries and hand-written snapshot
+files for four made-up drives (steady, write-heavy, worn with
+media errors and an old reading, new with one reading): levels,
+texts, overrides, a misspelled key refused with its line.
+Not checked: any real drive's history (the fleet has at most a
+few days of snapshots), macOS, SATA drives beyond the health
+verdict (they report no wear percentage here, so their wear
+indicators are gray).
+
+`config/thresholds.toml` (wearctl's alert and retention rules,
+Saga 1) stays as it is; its `warn_pct` and `urgent_pct` equal the
+`wear_used` defaults here. Folding the two files into one is
+left for when `wearctl status` is built.
+
+Open for the user: the default thresholds are proposals; and
+whether the Macs' internal drives get stricter `[[drive]]`
+overrides.
+
+4. `fleet-status-drive-kinds` (requested while step 2 was being
+   built; recommended before step 3): drive age against service
+   life from a recorded manufacture date, red when past it even
+   without errors (STA-26); the indicator set chosen by drive
+   kind and by the metrics a drive reports (STA-27); unusual
+   readings shown yellow as "unexpected" (STA-28).
+
+#### Saga 9 step 2 as built (step 052)
+
+- Node: `GET /v1/status` now also judges build output per file
+  system (`build-output`: the share of a file system's used
+  space that is build output of the scanned checkouts; limits
+  `yellow_build_pct`, `red_build_pct` in `[space.root]` and
+  `[space.other]`), and every yellow or red indicator carries
+  `advice`: what to do about it.
+- Hub: pulls `/v1/status` with the rest and caches it.
+  `GET /api/status` gives the fleet: each node's indicators,
+  whether the hub reaches it (`[reachability]` in the hub's
+  thresholds: yellow from 10 minutes offline, red from a day;
+  nodes in `expected_offline` are gray while away; a node never
+  seen is yellow), nodes worst first, and counts. An offline
+  node keeps its last indicators for showing; only its
+  reachability is counted.
+- Console: the Status view, first in the navigation. A fleet
+  line with the counts; a card per node, worst first; groups
+  Action needed, Attention, Unknown, OK (the first two open);
+  each yellow or red line with its advice and a link to where
+  to act (Projects filtered to that node and sorted by build
+  output, or the Systems view). Level is a shape and a word as
+  well as a color; values stay in the text color.
+
+Checked with real binaries and headless Chromium on Linux: a hub
+with four configured nodes (one with worn made-up drives and a
+real cargo build tree, one healthy, one stopped after its first
+pull, one never started), at desktop width in light and dark and
+at phone width: order, counts, advice and links, groups staying
+open across refreshes, the offline node's last levels set apart,
+no sideways overflow, no page errors.
+Not checked: macOS, Safari or Firefox, a real fleet.
+
+Limits: `fleetctl status` does not scan projects, so it has no
+build-output line (the node manager's answer has). The
+"or enough to turn the space indicator green" part of STA-14 is
+not built: build output is judged by its share alone. There is
+no per-indicator history yet (STA-10).
 
 ## Per-node work [OPEN, IN PARALLEL]
 
@@ -353,10 +676,15 @@ is within a row, left to right, and the hub last.
 
 | Machine | Steps, in order |
 | --- | --- |
-| large12 (Arch, hub) | `large12-fleet-node`, `large12-wear-baseline`, `large12-fleet-hub` (after the other machines' `-fleet-node` steps) |
-| beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline` |
-| max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline` |
-| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline` |
+| large12 (Arch, hub) | `large12-fleet-node`, `large12-wear-baseline`, `large12-fleet-hub` (after the other machines' `-fleet-node` steps), `large12-models-config` |
+| beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline`, `beast48-fleet-hub`, `beast48-models-config` |
+| max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline`, `max-session-catalog-check`, `max-fleet-hub`, `max-models-config` |
+| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline`, `super-fleet-hub`, `super-models-config` |
+
+The `-fleet-hub` steps make every machine able to serve the
+console (`docs/fleet-setup.md`, "Every machine a hub"); each
+needs the other three node managers answering first. large12's
+also covers terminals and TLS.
 
 The `-wear-baseline` steps are the per-machine half of step 009;
 when all four are closed, the coordinating session writes

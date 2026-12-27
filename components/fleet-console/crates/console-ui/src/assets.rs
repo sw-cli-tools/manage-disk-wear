@@ -1,7 +1,7 @@
 //! The embedded UI files, by the path a browser asks for.
 
 /// Request path, content type, and content of every UI file.
-const FILES: [(&str, &str, &str); 10] = [
+const FILES: [(&str, &str, &str); 15] = [
     (
         "/",
         "text/html; charset=utf-8",
@@ -33,9 +33,34 @@ const FILES: [(&str, &str, &str); 10] = [
         include_str!("../assets/systems.js"),
     ),
     (
+        "/assets/models.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../assets/models.js"),
+    ),
+    (
+        "/assets/status.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../assets/status.js"),
+    ),
+    (
+        "/assets/launch.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../assets/launch.js"),
+    ),
+    (
+        "/assets/servers.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../assets/servers.js"),
+    ),
+    (
         "/assets/terminal.js",
         "text/javascript; charset=utf-8",
         include_str!("../assets/terminal.js"),
+    ),
+    (
+        "/assets/clean.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../assets/clean.js"),
     ),
     // Third-party terminal emulator; see assets/vendor/README.md.
     (

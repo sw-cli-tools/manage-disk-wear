@@ -39,6 +39,8 @@ fn linux_file_systems() {
 
 #[test]
 fn macos_file_systems() {
+    // Real capture from max (macOS 26.5), plus one hand-added
+    // external volume whose mount point holds a space.
     let types = parse_mount_types(&fixture("macos-mount.txt"));
     let found = parse_df(&fixture("macos-df.txt"), &types);
     let mounts: Vec<_> = found.iter().map(|f| f.mount_point.as_str()).collect();
@@ -47,13 +49,24 @@ fn macos_file_systems() {
         [
             "/",
             "/System/Volumes/VM",
+            "/System/Volumes/Preboot",
+            "/System/Volumes/Update",
+            "/System/Volumes/xarts",
+            "/System/Volumes/iSCPreboot",
+            "/System/Volumes/Hardware",
             "/System/Volumes/Data",
-            "/Volumes/Build Scratch"
-        ]
+            "/private/var/run/com.apple.security.cryptexd/mnt/\
+             com.apple.MobileAsset.MetalToolchain-v17.6.109.0.Whb64j",
+            "/Volumes/Build Scratch",
+        ],
+        "devfs and the autofs map are left out"
     );
     assert!(found.iter().all(|f| f.fs_type.as_deref() == Some("apfs")));
-    assert_eq!(found[3].device, "/dev/disk5s1");
-    assert_eq!(found[3].free_bytes, 1_140_964_018 * 1024);
+    let data = &found[7];
+    assert_eq!(data.device, "/dev/disk3s5");
+    assert_eq!(data.free_bytes, 50_528_988 * 1024);
+    assert_eq!(found[9].device, "/dev/disk6s1");
+    assert_eq!(found[9].free_bytes, 1_140_964_018 * 1024);
 }
 
 #[test]
@@ -92,7 +105,7 @@ fn meminfo_total() {
 #[test]
 fn macos_boot_time() {
     let text = fixture("macos-boottime.txt");
-    assert_eq!(parse_boottime(&text, 1_766_703_600), Some(3600));
+    assert_eq!(parse_boottime(&text, 1_798_077_353), Some(3600));
     assert_eq!(parse_boottime(&text, 5), None, "clock before boot");
     assert_eq!(parse_boottime("nonsense", 5), None);
 }

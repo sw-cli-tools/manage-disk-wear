@@ -1,0 +1,4 @@
+GPU-11111111-aaaa-bbbb-cccc-000000000001, 4242, /usr/local/bin/llama-server, 12980
+GPU-11111111-aaaa-bbbb-cccc-000000000001, 4300, python3 serve.py --name a,b, 250
+GPU-11111111-aaaa-bbbb-cccc-000000000002, 77, /usr/bin/Xorg, [N/A]
+GPU-99999999-0000-0000-0000-000000000000, 5, ghost, 10

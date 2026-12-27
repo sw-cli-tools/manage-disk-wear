@@ -189,6 +189,328 @@ Certificates, Authorities; Chrome on Linux: Settings, Manage
 certificates, Authorities). Certificates last 820 days; issue a
 new one with a new `--out` directory before then.
 
+## Every machine a hub
+
+Any node manager can also be a hub, so the console can be opened
+on whichever machine is up. A hub only reads the others; hubs do
+not talk to each other and keep no shared state, so several at
+once is safe. The procedure, on each of the four machines:
+
+1. Finish stage 2 on all four first: each has a token file, binds
+   its LAN address, and answers the stage 2 `curl` check from
+   another machine.
+2. Give this machine the other three tokens, one file each,
+   readable only by you, outside the repository. From the
+   machine that owns the token:
+
+   ```bash
+   scp ~/.config/fleetctl/token <this-machine>:.config/fleetctl/<owner>.token
+   ```
+
+   Twelve copies in all (four machines, three tokens each).
+3. In this machine's `config/nodes/<name>.toml`, enable the hub
+   and list all four nodes, itself by loopback or LAN address:
+
+   ```toml
+   [hub]
+   enabled = true
+
+   [[hub.nodes]]
+   name = "large12"
+   url = "http://large12:7600"
+   token_file = "/home/<you>/.config/fleetctl/large12.token"
+
+   [[hub.nodes]]
+   name = "beast48"
+   url = "http://beast48:7600"
+   token_file = "/home/<you>/.config/fleetctl/beast48.token"
+
+   [[hub.nodes]]
+   name = "max"
+   url = "http://max.local:7600"
+   token_file = "/home/<you>/.config/fleetctl/max.token"
+
+   [[hub.nodes]]
+   name = "super"
+   url = "http://super.local:7600"
+   token_file = "/home/<you>/.config/fleetctl/super.token"
+   ```
+
+   For its own entry a machine names its own token file. Use the
+   host names or addresses that resolve on your LAN.
+4. Restart `fleetctl serve` on this machine. Its start line now
+   ends "and the fleet console at http://...".
+5. Check from the command line, with this machine's own token:
+
+   ```bash
+   curl -s -H "Authorization: Bearer $(cat ~/.config/fleetctl/token)" http://127.0.0.1:7600/api/fleet
+   ```
+
+   Every node should have `"online":true`; a node that does not
+   carries an `"error"` saying why (wrong token: HTTP 401; not
+   running or firewalled: connection refused or timed out).
+6. Check in a browser on another machine:
+   `http://<this-machine>:7600/`, token of this machine. Systems
+   shows four cards, all online; Projects lists checkouts from
+   all four (filter by node to see each).
+7. Stop the node manager on one other machine: within a minute
+   its card here says offline and keeps its data. Start it again.
+
+With TLS (stage 5), step 2 also copies `fleet-ca.crt` to every
+machine, each `[hub]` names it as `ca_file`, and the URLs become
+`https://`. The browser then needs a certificate for whichever
+hub it opens, which every node already has.
+
+## Cleaning build output from the console
+
+Every Projects row with build output has a "Clean" action. It
+opens a dialog with four levels, smallest loss first, and shows
+a dry run for the chosen level: each path and what it frees.
+Nothing is deleted by looking.
+
+To delete from the console, the node that owns the checkout must
+allow it in its configuration, then be restarted:
+
+```toml
+[clean]
+remote = true
+```
+
+Then type the checkout's directory name in the dialog and press
+Delete. Check: at "Keep binaries" the program in `target/debug`
+still runs afterward; the node's deletion log
+(`[clean] audit_log`, default `state/clean-audit.toml`) has one
+entry per removed path; the Build column shrinks after the next
+refresh. While a `cargo build` runs in the checkout the dialog
+says "Blocked" and Delete stays off.
+
+On a node without `remote = true` the dialog still shows the dry
+run and says how to delete: the setting, or on the node itself
+
+```bash
+target/release/fleetctl clean <checkout> --level keep-binaries --config config/nodes/<name>.toml --confirm <directory-name>
+```
+
+Start with "Incremental only" or "Keep binaries" on a checkout
+you can rebuild; the keep-binaries level has not been run on a
+Mac yet.
+
+## Models and GPUs
+
+Each machine says where it keeps downloaded models in its own
+models configuration. Copy the example and edit the roots:
+
+```bash
+mkdir -p config/models
+```
+
+```bash
+cp config/models.toml config/models/<host>.toml
+```
+
+Then name it in `config/nodes/<host>.toml` and restart the node
+manager:
+
+```toml
+[models]
+config = "config/models/<host>.toml"
+```
+
+Check on the machine itself:
+
+```bash
+target/release/fleetctl models --config config/nodes/<host>.toml
+```
+
+```bash
+target/release/fleetctl gpu --config config/nodes/<host>.toml
+```
+
+`models` lists every model under the roots, largest first. A
+model's kind is only what the configuration declares (per root,
+or by a `[[rules]]` entry matching its path); the rest is shown
+as `unknown`. `gpu` needs `nvidia-smi`; on a Mac it says there
+is no GPU telemetry yet.
+
+In the console, the Models view shows the GPUs of every node
+(refreshed every five seconds while the view is open) and one
+table of all models, with search, node and kind filters, and
+sorting. A node keeps its inventory for five minutes; "Rescan
+models" reads the directories again.
+
+Not recognized yet: Ollama's blob store, and bare `.bin` files.
+If a model you expect is missing, note its path and layout in
+`docs/<host>/`.
+
+## Model servers
+
+Define the servers a machine can run in its models
+configuration, as a program and an argument array (see the
+commented example at the end of `config/models.toml`):
+
+```toml
+[[servers]]
+name = "qwen4"
+program = "/usr/bin/llama-server"
+args = ["-m", "/disk2/models/llm/qwen4-coder-q5.gguf", "--port", "8081"]
+port = 8081
+health_url = "http://127.0.0.1:8081/health"
+```
+
+On the machine:
+
+```bash
+target/release/fleetctl servers --config config/nodes/<host>.toml
+```
+
+```bash
+target/release/fleetctl server start qwen4 --config config/nodes/<host>.toml
+```
+
+```bash
+target/release/fleetctl server stop qwen4 --config config/nodes/<host>.toml
+```
+
+A started server runs in the tmux session `model-qwen4` and
+keeps running when the node manager stops. If it shows
+`failing`, its console has the program's output: in the console
+use the Console link, on the machine `tmux attach -t
+model-qwen4` (add `-L <socket>` if `[terminal] tmux_socket` is
+set).
+
+The Models view lists every node's servers. To start and stop
+them from the console, the node must allow it in its models
+configuration, then be restarted:
+
+```toml
+[control]
+remote = true
+```
+
+A session shows under a server's "Used by" when its declared
+model is the server's name, for example
+
+```bash
+target/release/fleetctl declare --config config/nodes/<host>.toml --agent opencode --model qwen4 --runs-on <host>
+```
+
+## Status: what needs attention
+
+`fleetctl status` judges this machine's drives and file systems:
+
+```bash
+target/release/fleetctl status --config config/nodes/<host>.toml
+```
+
+For each drive it shows wear used, wear rate per month, months
+left at that rate, spare blocks, health and the age of the
+reading; for each file system the free space. Each line starts
+with `ok`, `ATTENTION`, `ACTION` or `unknown` (with the reason).
+The exit status is 0, 1 (something needs attention), 2
+(something needs action) or 3 (configuration did not load), so
+it can be run from a timer.
+
+The wear rate needs at least two wear snapshots a day apart
+within the last 30 days: keep `wearctl snapshot` running daily.
+
+The limits are in `config/status.toml`, which shows the built-in
+defaults. To change them on a machine, copy the file, edit it,
+and name the copy in the node configuration:
+
+```toml
+[status]
+thresholds = "config/status.toml"
+```
+
+Stricter limits for one machine or one drive, or leaving a mount
+point out, go in `[[drive]]` and `[[filesystem]]` entries; the
+examples are at the end of the file. The node manager serves the
+same judgment at `GET /v1/status` and refuses to start on a
+thresholds file with a mistake, naming the line.
+
+### The Status page
+
+A hub's console opens a Status view (first in the navigation):
+the whole fleet on one page, one card per machine, the worst
+first. It shows what `fleetctl status` shows for each machine,
+plus build output per file system and whether the hub reaches
+the machine. Lines that need action or attention say what to do
+and link to where to do it.
+
+A machine that is off shows as "offline, last seen ..." (yellow
+after 10 minutes, red after a day) with its last known levels
+below, set apart. For a laptop that is often away, name it in
+the hub's thresholds file so it is shown as unknown instead:
+
+```toml
+[reachability]
+expected_offline = ["max"]
+```
+
+Every machine needs the current build for its card to fill in:
+a node manager from before this step answers the hub but serves
+no status, and its card says so.
+
+## Launching an agent session
+
+Name the agent CLIs a machine has, and the models they can use,
+in its models configuration (the commented example is at the end
+of `config/models.toml`):
+
+```toml
+[[agents]]
+name = "opencode"
+program = "opencode"
+args = ["--model", "{model}"]
+
+[[endpoints]]
+name = "qwen4"
+provider = "llama.cpp"
+runs_on = "beast48"
+url = "http://beast48:8081/v1"
+agents = ["opencode"]
+```
+
+The node needs `[terminal] enabled = true`; restart its node
+manager after editing. Then, in the console's Projects view,
+"Launch" on a row opens a dialog: choose the agent and the
+model, check the command shown, press Launch. The agent starts
+in that checkout in a tmux session named `<directory>-<agent>`
+and its terminal opens. The Projects row then shows the agent
+and model as declared.
+
+If the dialog reports that the program "ended at once", the CLI
+is not on the PATH of that node's tmux server: give `program` as
+a full path.
+
+## Who works where: agents and models
+
+The Projects view has an "Agent / model" column: for every
+checkout, the tmux sessions working in it and the agent CLI and
+model of each. A value is either declared or detected:
+
+- **Detected**: the agent CLI running in the foreground of the
+  session's active pane (`claude`, `codex`, `antigravity`,
+  `opencode`, `gemini`, `aider`) and the `--model` or `-m` on its
+  command line. A model chosen inside the CLI or in its own
+  configuration is not seen and shows as "unknown model".
+- **Declared**: set by hand, in the Terminal view ("Declare
+  agent") or on the node:
+
+  ```bash
+  target/release/fleetctl declare --config config/nodes/<name>.toml --agent claude --model <model> --provider Claude --runs-on cloud
+  target/release/fleetctl sessions --config config/nodes/<name>.toml
+  ```
+
+  Run inside a tmux session, `declare` applies to that session;
+  elsewhere, add `--session NAME`. A declaration replaces the
+  previous one whole and ends with the tmux session.
+
+Declared values win over detected ones. Only tmux sessions are
+cataloged: an agent started outside tmux is not seen. The hub
+picks sessions up with its regular pull, so the column can lag
+by `[hub] poll_secs`.
+
 ## Running as a service
 
 `components/fleet-node/deploy/` has an example systemd unit and

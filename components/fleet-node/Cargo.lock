@@ -226,11 +226,16 @@ dependencies = [
 name = "build-clean"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "chrono",
  "fs2",
+ "http-body-util",
  "project-scan",
  "serde",
+ "serde_json",
+ "tokio",
  "toml",
+ "tower",
 ]
 
 [[package]]
@@ -489,12 +494,17 @@ dependencies = [
  "chrono",
  "clap",
  "fleet-tls",
+ "gpu-facts",
  "hostname",
+ "model-inventory",
+ "model-serve",
  "node-api",
  "node-facts",
+ "node-status",
  "project-scan",
  "serde",
  "serde_json",
+ "session-catalog",
  "toml",
 ]
 
@@ -605,6 +615,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpu-facts"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -683,6 +702,7 @@ dependencies = [
  "fleet-tls",
  "futures-util",
  "hub-store",
+ "node-status",
  "pty-serve",
  "serde_json",
  "tokio",
@@ -696,6 +716,7 @@ dependencies = [
  "catalog-types",
  "chrono",
  "fleet-tls",
+ "node-status",
  "serde",
  "serde_json",
  "tokio",
@@ -969,6 +990,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "model-inventory"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "model-serve"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "gpu-facts",
+ "model-inventory",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+ "ureq",
+]
+
+[[package]]
+name = "models-api"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "gpu-facts",
+ "model-inventory",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "nix"
 version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -985,13 +1041,18 @@ name = "node-api"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "build-clean",
  "catalog-types",
  "chrono",
  "fleet-tls",
  "http-body-util",
  "hub-api",
  "hub-store",
+ "model-inventory",
+ "model-serve",
+ "models-api",
  "node-facts",
+ "node-status",
  "project-scan",
  "pty-serve",
  "serde_json",
@@ -1004,7 +1065,19 @@ name = "node-facts"
 version = "0.1.0"
 dependencies = [
  "catalog-types",
+ "wear-forecast",
  "wear-store",
+]
+
+[[package]]
+name = "node-status"
+version = "0.1.0"
+dependencies = [
+ "catalog-types",
+ "chrono",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -1167,10 +1240,12 @@ name = "pty-serve"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "catalog-types",
  "futures-util",
  "portable-pty",
  "serde",
  "serde_json",
+ "session-catalog",
  "tokio",
  "tokio-tungstenite",
 ]
@@ -1405,6 +1480,16 @@ dependencies = [
  "cfg-if",
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "session-catalog"
+version = "0.1.0"
+dependencies = [
+ "catalog-types",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -1904,6 +1989,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dade1fafdb9d96e4fe7a4797eab844745770c213fed7782d44f9315167bc87b4"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "wear-forecast"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "wear-store",
 ]
 
 [[package]]

@@ -10,7 +10,7 @@ use wear_store::series::{Series, load};
 /// The latest reading of every drive of `node` in the store at
 /// `store_dir`, sorted by device, plus the problems met. Series
 /// of other hosts in a shared store are left out.
-pub fn drive_wear(store_dir: &Path, node: &str) -> (Vec<DriveWear>, Vec<String>) {
+pub fn drive_wear(store_dir: &Path, node: &str, window_days: f64) -> (Vec<DriveWear>, Vec<String>) {
     let entries = match std::fs::read_dir(store_dir) {
         Ok(entries) => entries,
         // No directory yet means no snapshots yet: `wearctl` has
@@ -30,7 +30,7 @@ pub fn drive_wear(store_dir: &Path, node: &str) -> (Vec<DriveWear>, Vec<String>)
             continue;
         }
         match load(&path) {
-            Ok(Some(series)) if series.host == node => drives.extend(latest(&series)),
+            Ok(Some(series)) if series.host == node => drives.extend(latest(&series, window_days)),
             Ok(_) => {}
             Err(e) => problems.push(e.to_string()),
         }
@@ -39,12 +39,30 @@ pub fn drive_wear(store_dir: &Path, node: &str) -> (Vec<DriveWear>, Vec<String>)
     (drives, problems)
 }
 
-/// The newest sample of a series as a catalog row; `None` for an
-/// empty series.
-pub fn latest(series: &Series) -> Option<DriveWear> {
+/// Days in a month, for rates per month.
+const MONTH_DAYS: f64 = 30.44;
+
+/// The newest sample of a series as a catalog row, with the wear
+/// and write rates over the last `window_days` of its history;
+/// `None` for an empty series.
+pub fn latest(series: &Series, window_days: f64) -> Option<DriveWear> {
     let sample = series.samples.last()?;
     let nvme = sample.nvme.as_ref();
+    let velocity = wear_forecast::velocity(series, window_days);
+    let rate = velocity.as_ref().ok();
+    let basis = rate.and_then(|v| v.basis).map(|basis| match basis {
+        wear_forecast::velocity::Basis::Writes => "writes".to_string(),
+        wear_forecast::velocity::Basis::WearReadings => "wear-readings".to_string(),
+    });
     Some(DriveWear {
+        media_errors: nvme.and_then(|n| n.media_errors),
+        wear_pct_per_month: rate
+            .and_then(|v| v.wear_pct_per_day)
+            .map(|d| d * MONTH_DAYS),
+        written_tb_per_month: rate.and_then(|v| v.tb_per_day).map(|d| d * MONTH_DAYS),
+        rate_days: rate.map(|v| v.span_days),
+        rate_basis: basis,
+        rate_unknown: velocity.err(),
         device: sample.device.clone(),
         model: sample.model.clone(),
         serial: sample.serial.clone().or_else(|| series.serial.clone()),

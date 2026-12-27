@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{NodeFacts, NodeReport};
+use crate::{Indicator, Level, NodeFacts, NodeReport, NodeStatus, SessionList};
 
 /// The `[hub]` section of `config/node.toml`.
 #[derive(Debug, Clone, Deserialize)]
@@ -91,6 +91,56 @@ pub struct NodeView {
     /// The node's last system facts, possibly from the cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facts: Option<NodeFacts>,
+    /// The node's tmux sessions at the last pull; `None` from a
+    /// node manager that does not serve them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sessions: Option<SessionList>,
+    /// The node's status indicators at the last pull; `None` from
+    /// a node manager that does not serve them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<NodeStatus>,
+}
+
+/// One node in the fleet's status (`docs/features.md` STA-6).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NodeStatusView {
+    /// Fleet name of the node.
+    pub name: String,
+    /// Whether the latest pull succeeded.
+    pub online: bool,
+    /// When a pull last succeeded (RFC 3339); `None` if never.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_seen: Option<String>,
+    /// The worst level that counts now: of everything while the
+    /// node answers, of its reachability alone while it does not.
+    pub worst: Level,
+    /// Whether the hub reaches the node (STA-11).
+    pub reach: Indicator,
+    /// The node's own indicators as last received. While the node
+    /// is offline they are its last known levels, as old as
+    /// `last_seen`, and are not counted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<NodeStatus>,
+}
+
+/// The status of the whole fleet: the answer of `/api/status`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FleetStatus {
+    /// Fleet name of the hub that produced this.
+    pub hub: String,
+    /// When it was produced (RFC 3339).
+    pub generated_at: String,
+    /// Indicators at red across the fleet, counting only what is
+    /// current.
+    pub red: u32,
+    /// At yellow.
+    pub yellow: u32,
+    /// At green.
+    pub green: u32,
+    /// Not measured.
+    pub gray: u32,
+    /// Every configured node, worst first.
+    pub nodes: Vec<NodeStatusView>,
 }
 
 /// The whole fleet as one hub sees it: the answer of `/api/fleet`.

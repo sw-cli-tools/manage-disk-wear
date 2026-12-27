@@ -1,0 +1,65 @@
+# Built-in thresholds of the status indicators. A node's
+# thresholds file (config/status.toml) replaces any table here
+# and may add [[drive]] and [[filesystem]] overrides.
+#
+# Each table gives where yellow starts and where red starts.
+# Where red is the larger number, higher is worse; where red is
+# the smaller, lower is worse. A value exactly on a limit takes
+# the worse level.
+
+# Percent of rated endurance consumed.
+[wear_used]
+yellow = 50.0
+red = 80.0
+
+# Wear in percentage points per month.
+[wear_rate]
+yellow = 0.5
+red = 1.5
+
+# Months until wear reaches the red limit of wear_used.
+[time_left]
+yellow = 36.0
+red = 12.0
+
+# Spare blocks: percentage points above the vendor's alarm line.
+[spare]
+yellow = 20.0
+red = 0.0
+
+# Days since the latest wear reading.
+[snapshot_age]
+yellow = 2.0
+red = 7.0
+
+# Whether a hub reaches a node: minutes since it last answered.
+# A node named in expected_offline (a laptop that sleeps) is
+# shown as unknown while offline, not as yellow or red. Judged by
+# the hub's thresholds file, not the node's.
+[reachability]
+yellow_minutes = 10.0
+red_minutes = 1440.0
+expected_offline = []
+
+# Free space of the root file system: red or yellow when either
+# the percent or the GiB limit is crossed. The GiB limits are not
+# applied to a file system smaller than five times yellow_gib.
+[space.root]
+yellow_pct = 20.0
+red_pct = 10.0
+yellow_gib = 20.0
+red_gib = 10.0
+yellow_build_pct = 25.0
+red_build_pct = 50.0
+
+# Free space of every other file system. The build limits:
+# build output (cargo target directories and the like) as a
+# percent of the used space of its file system, which is space
+# a cleanup gives back.
+[space.other]
+yellow_pct = 15.0
+red_pct = 5.0
+yellow_gib = 20.0
+red_gib = 5.0
+yellow_build_pct = 25.0
+red_build_pct = 50.0
