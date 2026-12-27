@@ -29,3 +29,7 @@ snapshots = "snapshots"
 bind = "0.0.0.0:7600"
 token_file = "/Users/mike/.config/fleetctl/token"
 refresh_secs = 300                 # seconds between background scans
+
+# Downloaded models and GPU telemetry (docs/super/models.md).
+[models]
+config = "config/models/super.toml"
