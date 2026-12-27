@@ -494,7 +494,9 @@ dependencies = [
  "chrono",
  "clap",
  "fleet-tls",
+ "gpu-facts",
  "hostname",
+ "model-inventory",
  "node-api",
  "node-facts",
  "project-scan",
@@ -608,6 +610,15 @@ dependencies = [
  "cfg-if",
  "libc",
  "r-efi 7.2.0",
+]
+
+[[package]]
+name = "gpu-facts"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -975,6 +986,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "model-inventory"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "models-api"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "gpu-facts",
+ "model-inventory",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "nix"
 version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -998,6 +1030,7 @@ dependencies = [
  "http-body-util",
  "hub-api",
  "hub-store",
+ "models-api",
  "node-facts",
  "project-scan",
  "pty-serve",

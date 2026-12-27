@@ -1,0 +1,46 @@
+# Models configuration of one node: where it keeps downloaded
+# models, what kind they are, and how its GPUs are read
+# (docs/features.md LLM-1, LLM-2, GPU-1). Name this file in the
+# node configuration:
+#
+#   [models]
+#   config = "config/models/<host>.toml"
+#
+# `fleetctl models` and the console's Models view list every
+# model under the roots: GGUF, safetensors, ONNX, PyTorch and
+# whisper.cpp ggml files, model directories (config.json beside
+# weights, or a model_index.json pipeline), and Hugging Face hub
+# cache entries (models--org--name). Nothing is written and
+# symlinks are not followed.
+
+# A model's kind cannot be read from its files, so it is only
+# what is declared here: per root, or by a rule. Anything else is
+# listed as "unknown". Kinds: coding-llm, chat-llm, tts,
+# text-to-image, text-to-video, speech-to-text, embedding.
+
+[[roots]]
+path = "/disk2/models/llm"
+kind = "chat-llm"
+# max_depth = 8     # directory levels searched below the root
+
+[[roots]]
+path = "/disk2/models/tts"
+kind = "tts"
+
+[[roots]]
+path = "/home/example/.cache/huggingface/hub"
+
+# Rules are checked before a root's kind; the first one whose
+# text is in the model's path (ignoring case) wins.
+[[rules]]
+contains = "coder"
+kind = "coding-llm"
+
+[[rules]]
+contains = "whisper"
+kind = "speech-to-text"
+
+# GPU telemetry comes from nvidia-smi in query mode. A node
+# without it (a Mac, for now) reports "no GPU telemetry".
+[gpu]
+nvidia_smi = "nvidia-smi"

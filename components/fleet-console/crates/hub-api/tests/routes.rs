@@ -586,3 +586,57 @@ async fn cleanup_requests_are_passed_to_the_node_that_owns_the_checkout() {
     );
     assert_eq!(post_to("/api/clean/nope").await.0, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn model_and_gpu_requests_are_passed_to_the_node() {
+    // A stand-in node: says which path and query it was asked.
+    let said = |uri: axum::http::Uri| async move {
+        axum::Json(serde_json::json!({ "asked": uri.to_string() }))
+    };
+    let node_router = axum::Router::new()
+        .route("/v1/models", axum::routing::get(said))
+        .route("/v1/gpu", axum::routing::get(said));
+    let dir = tmp("models");
+    std::fs::write(dir.join("node.token"), format!("{NODE_TOKEN}\n")).expect("token file");
+    let addr = serve(node_router).await;
+    let nodes = vec![
+        node(
+            "beast48",
+            &format!("http://{addr}"),
+            Some(dir.join("node.token")),
+        ),
+        node("gone", "http://127.0.0.1:1", None),
+    ];
+    let get_from = |path: &'static str| {
+        let request = Request::builder()
+            .uri(path)
+            .body(Body::empty())
+            .expect("request");
+        let router = api_router(hub(nodes.clone()));
+        async move {
+            let response = router.oneshot(request).await.expect("answers");
+            let status = response.status();
+            let bytes = response
+                .into_body()
+                .collect()
+                .await
+                .expect("body")
+                .to_bytes();
+            (status, String::from_utf8_lossy(&bytes).into_owned())
+        }
+    };
+    let (status, body) = get_from("/api/models/beast48").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("\"/v1/models\""), "{body}");
+    let (_, body) = get_from("/api/models/beast48?refresh=1").await;
+    assert!(body.contains("/v1/models?refresh=1"), "{body}");
+    let (status, body) = get_from("/api/gpu/beast48").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("/v1/gpu"), "{body}");
+    // A node that does not answer is a 502 with the reason.
+    let (status, body) = get_from("/api/gpu/gone").await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(body.contains("error"), "{body}");
+    assert_eq!(get_from("/api/models/nope").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(get_from("/api/gpu/nope").await.0, StatusCode::NOT_FOUND);
+}

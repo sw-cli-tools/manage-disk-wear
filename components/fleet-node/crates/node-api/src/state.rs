@@ -41,6 +41,8 @@ pub struct AppState {
     pub audit_log: Arc<PathBuf>,
     /// Whether build output may be deleted over HTTP.
     pub remote_clean: bool,
+    /// This node's model inventory and GPU telemetry.
+    pub models: models_api::Models,
     /// Wakes the background scan ahead of its schedule.
     pub rescan: Arc<tokio::sync::Notify>,
 }

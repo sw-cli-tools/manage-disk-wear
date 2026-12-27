@@ -295,6 +295,53 @@ Start with "Incremental only" or "Keep binaries" on a checkout
 you can rebuild; the keep-binaries level has not been run on a
 Mac yet.
 
+## Models and GPUs
+
+Each machine says where it keeps downloaded models in its own
+models configuration. Copy the example and edit the roots:
+
+```bash
+mkdir -p config/models
+```
+
+```bash
+cp config/models.toml config/models/<host>.toml
+```
+
+Then name it in `config/nodes/<host>.toml` and restart the node
+manager:
+
+```toml
+[models]
+config = "config/models/<host>.toml"
+```
+
+Check on the machine itself:
+
+```bash
+target/release/fleetctl models --config config/nodes/<host>.toml
+```
+
+```bash
+target/release/fleetctl gpu --config config/nodes/<host>.toml
+```
+
+`models` lists every model under the roots, largest first. A
+model's kind is only what the configuration declares (per root,
+or by a `[[rules]]` entry matching its path); the rest is shown
+as `unknown`. `gpu` needs `nvidia-smi`; on a Mac it says there
+is no GPU telemetry yet.
+
+In the console, the Models view shows the GPUs of every node
+(refreshed every five seconds while the view is open) and one
+table of all models, with search, node and kind filters, and
+sorting. A node keeps its inventory for five minutes; "Rescan
+models" reads the directories again.
+
+Not recognized yet: Ollama's blob store, and bare `.bin` files.
+If a model you expect is missing, note its path and layout in
+`docs/<host>/`.
+
 ## Who works where: agents and models
 
 The Projects view has an "Agent / model" column: for every

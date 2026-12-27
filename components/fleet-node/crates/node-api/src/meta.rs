@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::state::{AppState, current};
 
 /// Endpoints, as `GET /v1/` lists them.
-const ENDPOINTS: [(&str, &str); 5] = [
+const ENDPOINTS: [(&str, &str); 7] = [
     ("/v1/", "this list"),
     (
         "/v1/health",
@@ -20,6 +20,14 @@ const ENDPOINTS: [(&str, &str); 5] = [
     (
         "/v1/sessions",
         "SessionList: tmux sessions and the agent and model of each",
+    ),
+    (
+        "/v1/models",
+        "Inventory: downloaded models under the configured roots (?refresh=1 scans now)",
+    ),
+    (
+        "/v1/gpu",
+        "GpuFacts: per-GPU load, memory, temperature, power, processes",
     ),
 ];
 

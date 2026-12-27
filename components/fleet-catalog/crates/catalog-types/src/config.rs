@@ -29,6 +29,19 @@ pub struct NodeConfig {
     /// Browser terminals on this node; off by default.
     #[serde(default)]
     pub terminal: TerminalSection,
+    /// Where this node's models configuration is; optional.
+    #[serde(default)]
+    pub models: Option<ModelsSection>,
+}
+
+/// Points at this node's models configuration
+/// (`config/models.toml`: model roots, kinds, GPU settings;
+/// `docs/features.md` LLM-1). Without it the node reports no
+/// model inventory.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ModelsSection {
+    /// The models configuration file.
+    pub config: PathBuf,
 }
 
 /// Whether and how this node manager serves terminals

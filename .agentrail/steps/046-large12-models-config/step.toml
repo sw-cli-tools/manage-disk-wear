@@ -1,0 +1,9 @@
+number = 46
+slug = "large12-models-config"
+status = "pending"
+description = "On large12 (Arch, NVIDIA GPU), after large12-fleet-node: write config/models/..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T02:00:05"
+commits = []
+reserved_for = "large12"

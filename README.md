@@ -32,6 +32,12 @@ The console's Projects view can run the same cleanup (dry run
 first, typed confirmation) on nodes that set `[clean] remote =
 true`.
 
+`fleetctl models` lists the models downloaded on a node (size,
+format, declared kind, date, path) and `fleetctl gpu` its NVIDIA
+GPUs; the console's Models view shows both for the whole fleet.
+Model directories are named per node in a models configuration
+(`config/models.toml` is the example).
+
 `fleetctl sessions` lists this node's tmux sessions with the agent
 CLI and model of each (detected from the running process, or
 declared with `fleetctl declare`); the console shows the same per

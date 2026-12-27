@@ -134,6 +134,24 @@ pub enum Command {
         #[arg(long)]
         note: Option<String>,
     },
+    /// List the models downloaded on this node, largest first.
+    Models {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "human")]
+        format: Format,
+    },
+    /// Print this node's GPUs: load, memory, temperature, power.
+    Gpu {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "human")]
+        format: Format,
+    },
     /// Create the fleet's private CA and per-node certificates.
     Tls {
         /// What to create.
@@ -267,6 +285,51 @@ pub fn run() -> i32 {
             };
             session_catalog::command::run_declare(&config, session.as_deref(), &declaration)
         }
+        Some(Command::Models { config, format }) => match models_file(&config) {
+            Ok(Some(file)) => model_inventory::command::run(&file, format_name(format)),
+            Ok(None) => {
+                let config = config.display();
+                eprintln!(
+                    "fleetctl: {config} has no [models] section; add [models] config = \"<models.toml>\" (see config/models.toml)"
+                );
+                2
+            }
+            Err(why) => {
+                eprintln!("fleetctl: {why}");
+                2
+            }
+        },
+        Some(Command::Gpu { config, format }) => {
+            let settings = models_file(&config).and_then(|file| match file {
+                Some(file) => model_inventory::config::load(&file),
+                None => Ok(model_inventory::ModelsConfig::default()),
+            });
+            match settings {
+                Ok(settings) => {
+                    gpu_facts::command::run(&settings.gpu.nvidia_smi, format_name(format))
+                }
+                Err(why) => {
+                    eprintln!("fleetctl: {why}");
+                    2
+                }
+            }
+        }
         None => Cli::command().print_help().map_or(2, |()| 0),
+    }
+}
+
+/// The models configuration file the node configuration names,
+/// if it names one.
+fn models_file(config: &std::path::Path) -> Result<Option<PathBuf>, String> {
+    let node = catalog_types::config::load(config).map_err(|e| e.to_string())?;
+    Ok(node.models.map(|models| models.config))
+}
+
+/// A format as the report commands of other crates take it.
+fn format_name(format: Format) -> &'static str {
+    match format {
+        Format::Human => "human",
+        Format::Toml => "toml",
+        Format::Json => "json",
     }
 }

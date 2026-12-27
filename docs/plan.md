@@ -422,9 +422,54 @@ Not built: bulk cleanup (CLN-5), rebuild-cost hints naming a
 cheaper node (CLN-6), non-Cargo trees (CLN-7), staging binaries
 out (CLN-8). The deletion log is not shown in the console.
 
-Saga 7 as scheduled is complete; Saga 8 (model inventory, model
-servers, GPU telemetry, launching sessions with a declared
-model) is next.
+Saga 7 as scheduled is complete.
+
+### Saga 8 model inventory and GPU telemetry (step 044)
+
+A fourth component, `components/fleet-models`, with three
+crates:
+
+- `model-inventory`: the models configuration (`config/models.toml`
+  is the example; a node names its own with `[models] config`),
+  and a read-only scan of its roots. Recognized: GGUF,
+  safetensors, ONNX, PyTorch (`.pt`, `.pth`) and whisper.cpp
+  `ggml-*.bin` files; a model directory (`config.json` beside
+  weights, or a `model_index.json` pipeline) as one entry; a
+  Hugging Face hub cache entry (`models--org--name`) as one
+  entry. Each has path, bytes, file count, newest modified
+  date, and format (LLM-1). The kind (coding-llm, chat-llm, tts,
+  text-to-image, text-to-video, speech-to-text, embedding) is
+  only what the configuration declares per root or by a path
+  rule; everything else is `unknown` (LLM-2).
+- `gpu-facts`: `nvidia-smi` in query mode, parsed into per-GPU
+  load, memory, temperature, power and per-process memory; a
+  value the driver marks not available is listed as unsupported
+  (GPU-1). A node without `nvidia-smi` says why it has no
+  telemetry.
+- `models-api`: `GET /v1/models` (the node keeps a scan for five
+  minutes; `?refresh=1` scans now) and `GET /v1/gpu`.
+
+`fleetctl models` and `fleetctl gpu` print the same on the
+command line. The hub passes `GET /api/models/{node}` and
+`GET /api/gpu/{node}` to the node, and the console has a Models
+view: GPU cards per node, refreshed every five seconds while the
+view is shown, and one searchable, sortable table of every
+node's models with node and kind filters.
+
+Checked with real binaries and a browser on Linux, three local
+nodes, model files made for the test, and a stand-in
+`nvidia-smi` that prints the fixture. Not checked: a real
+`nvidia-smi` (the fixtures are hand-written from its
+documentation), real model libraries, macOS. Known gaps: Ollama's
+blob store is not recognized; a bare `.bin` is not counted as a
+model; a model split over several GGUF files is one entry per
+file.
+
+Next in Saga 8: model server definitions with start, stop and
+status (LLM-3..5), Apple silicon GPU telemetry (GPU-2, open
+decision D-4), the "open monitor" terminal (GPU-3), and
+launching a session with a declared CLI and model (PTY-5,
+CAT-6).
 
 ## Per-node work [OPEN, IN PARALLEL]
 
@@ -437,10 +482,10 @@ is within a row, left to right, and the hub last.
 
 | Machine | Steps, in order |
 | --- | --- |
-| large12 (Arch, hub) | `large12-fleet-node`, `large12-wear-baseline`, `large12-fleet-hub` (after the other machines' `-fleet-node` steps) |
-| beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline`, `beast48-fleet-hub` |
-| max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline`, `max-session-catalog-check`, `max-fleet-hub` |
-| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline`, `super-fleet-hub` |
+| large12 (Arch, hub) | `large12-fleet-node`, `large12-wear-baseline`, `large12-fleet-hub` (after the other machines' `-fleet-node` steps), `large12-models-config` |
+| beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline`, `beast48-fleet-hub`, `beast48-models-config` |
+| max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline`, `max-session-catalog-check`, `max-fleet-hub`, `max-models-config` |
+| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline`, `super-fleet-hub`, `super-models-config` |
 
 The `-fleet-hub` steps make every machine able to serve the
 console (`docs/fleet-setup.md`, "Every machine a hub"); each

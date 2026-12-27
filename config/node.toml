@@ -44,6 +44,12 @@ audit_log = "state/clean-audit.toml"
                   # the console only shows the dry run, and only
                   # `fleetctl clean` on the node deletes.
 
+# This node's models configuration: model directories, kinds,
+# and GPU settings (see config/models.toml). Without it the node
+# reports no model inventory.
+# [models]
+# config = "config/models/example-arch-node.toml"
+
 # Hub mode: this node manager also pulls every node listed here
 # (itself included) and serves the fleet view and the web UI. Any
 # node can be a hub; a browser uses one hub at a time. The hub

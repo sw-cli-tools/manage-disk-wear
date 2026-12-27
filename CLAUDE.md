@@ -441,8 +441,8 @@ dashboard on the always-on Arch workstation); macOS parts
 (cd components/wear-telemetry && cargo fmt --all && cargo fmt --all -- --check)
 (cd components/wear-telemetry && cargo test --workspace)   # one component
 # Same four commands in components/fleet-catalog,
-# components/fleet-node and components/fleet-console (the fleet
-# console; docs/features.md).
+# components/fleet-node, components/fleet-console and
+# components/fleet-models (the fleet console; docs/features.md).
 sw-checklist                            # caps + CLI rules
 sw-markdown-checker -f "docs/*.md"      # ASCII-only markdown
 ```

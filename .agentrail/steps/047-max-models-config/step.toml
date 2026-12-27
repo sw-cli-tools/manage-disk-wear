@@ -1,0 +1,9 @@
+number = 47
+slug = "max-models-config"
+status = "pending"
+description = "On max (Mac), after max-fleet-node: write config/models/max.toml from config/..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T02:00:05"
+commits = []
+reserved_for = "max"

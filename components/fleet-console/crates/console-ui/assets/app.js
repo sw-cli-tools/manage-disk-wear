@@ -3,10 +3,11 @@
 
 import { render as renderProjects } from "/assets/projects.js";
 import { render as renderSystems } from "/assets/systems.js";
+import { render as renderModels, leave as leaveModels } from "/assets/models.js";
 import { render as renderTerminal, leave as leaveTerminal } from "/assets/terminal.js";
 import { ago } from "/assets/util.js";
 
-const VIEWS = { projects: renderProjects, systems: renderSystems, terminal: renderTerminal };
+const VIEWS = { projects: renderProjects, systems: renderSystems, models: renderModels, terminal: renderTerminal };
 const REFRESH_MS = 30_000;
 const TOKEN_KEY = "fleet-console-token";
 
@@ -30,6 +31,8 @@ function draw() {
   // The terminal keeps its connection across refreshes; leaving
   // the view closes it (the tmux session keeps running).
   if (name !== "terminal") leaveTerminal();
+  // The Models view polls GPUs only while it is shown.
+  if (name !== "models") leaveModels();
   document.body.classList.toggle("fills", name === "terminal");
   if (fleet) VIEWS[name](view, fleet, load);
 }

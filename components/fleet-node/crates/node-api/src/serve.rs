@@ -74,7 +74,9 @@ pub fn prepare(config: &Path) -> Result<(NodeConfig, AppState, SocketAddr), Stri
         None => None,
     };
     crate::auth::bind_allowed(&addr, token.is_some())?;
+    let models = models_api::load(config.models.as_ref().map(|m| m.config.as_path()))?;
     let state = AppState {
+        models,
         node: Arc::from(config.node.name.as_str()),
         token: token.map(Arc::from),
         snapshot: Arc::default(),

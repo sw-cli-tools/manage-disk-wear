@@ -1,0 +1,9 @@
+number = 45
+slug = "beast48-models-config"
+status = "pending"
+description = "On beast48 (Arch, NVIDIA GPU), after beast48-fleet-node: write config/models/..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T02:00:05"
+commits = []
+reserved_for = "beast48"

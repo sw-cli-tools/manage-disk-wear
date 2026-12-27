@@ -41,6 +41,7 @@ fn config(root: &Path) -> NodeConfig {
         clean: Default::default(),
         hub: Default::default(),
         terminal: Default::default(),
+        models: None,
     }
 }
 
@@ -64,6 +65,7 @@ fn state(token: Option<&str>) -> AppState {
         }),
         audit_log: Arc::new(std::env::temp_dir().join("node-api-test-unused-audit.toml")),
         remote_clean: false,
+        models: models_api::Models::default(),
         rescan: Arc::default(),
     }
 }
@@ -119,7 +121,9 @@ async fn index_lists_every_endpoint() {
             "/v1/health",
             "/v1/projects",
             "/v1/system",
-            "/v1/sessions"
+            "/v1/sessions",
+            "/v1/models",
+            "/v1/gpu"
         ]
     );
     // A node that allows changes says which.
@@ -548,4 +552,36 @@ async fn cleanup_runs_only_in_scanned_checkouts_and_deletes_only_when_allowed() 
         ask(state(None), "/v1/clean/plan", body(&repo)).await.0,
         StatusCode::NOT_FOUND
     );
+}
+
+#[tokio::test]
+async fn models_and_gpu_sit_behind_the_token_and_follow_the_models_configuration() {
+    let dir = tmp("models");
+    std::fs::write(dir.join("coder.gguf"), vec![b'x'; 1_500]).expect("model written");
+    let file = dir.join("models.toml");
+    let text = format!("[[roots]]\npath = {:?}\nkind = \"coding-llm\"\n", dir);
+    std::fs::write(&file, text).expect("models configuration written");
+    let with_models = |token| AppState {
+        models: models_api::load(Some(&file)).expect("loads"),
+        ..state(token)
+    };
+    let (status, _) = get(with_models(Some(TOKEN)), "/v1/models", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = get(with_models(Some(TOKEN)), "/v1/gpu", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let bearer = format!("Bearer {TOKEN}");
+    let (status, body) = get(with_models(Some(TOKEN)), "/v1/models", Some(&bearer)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["configured"], true);
+    assert_eq!(body["models"][0]["name"], "coder.gguf");
+    assert_eq!(body["models"][0]["kind"], "coding-llm");
+    assert_eq!(body["total_bytes"], 1_500);
+    // No scan of the projects is needed, and a node without a
+    // models configuration says so instead of failing.
+    let (status, body) = get(state(None), "/v1/models", None).await;
+    assert_eq!(
+        (status, &body["configured"]),
+        (StatusCode::OK, &serde_json::json!(false))
+    );
+    assert!(models_api::load(Some(&dir.join("absent.toml"))).is_err());
 }

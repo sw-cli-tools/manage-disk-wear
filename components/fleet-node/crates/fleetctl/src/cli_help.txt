@@ -56,6 +56,20 @@ NOTES:
   /v1/clean/plan, the dry run, is always served). GET /v1/ says
   which of these are on.
 
+  fleetctl models lists the models downloaded under the roots of
+  this node's models configuration ([models] config in the node
+  configuration; see config/models.toml), largest first: size,
+  format, kind, modified date, name, path. A kind is only what
+  the models configuration declares; anything else is "unknown".
+  Read-only; symlinks are not followed. Exit 0: listed; 1: a root
+  could not be read; 2: no or bad configuration.
+
+  fleetctl gpu prints each GPU's load, memory, temperature and
+  power, and the processes holding its memory, from nvidia-smi in
+  query mode. A value the driver does not report is "n/a". Exit
+  0: printed; 1: this node has no GPU telemetry (no nvidia-smi;
+  Apple silicon is not built yet) or some output was unreadable.
+
   fleetctl sessions lists this node's tmux sessions with the agent
   CLI and model each one works with. A value is "declared" (set
   with fleetctl declare or in the console) or "detected" (the

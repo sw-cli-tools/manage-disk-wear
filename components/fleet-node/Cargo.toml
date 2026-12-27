@@ -33,6 +33,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "time",
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 node-facts = { path = "crates/node-facts" }
+model-inventory = { path = "../fleet-models/crates/model-inventory" }
+gpu-facts = { path = "../fleet-models/crates/gpu-facts" }
+models-api = { path = "../fleet-models/crates/models-api" }
 session-catalog = { path = "../fleet-catalog/crates/session-catalog" }
 fleet-tls = { path = "../fleet-console/crates/fleet-tls" }
 hub-api = { path = "../fleet-console/crates/hub-api" }
