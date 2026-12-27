@@ -41,7 +41,32 @@ pub fn status(
             *build.entry(mount).or_default() += usage.build_bytes;
         }
     }
-    for fs in &facts.filesystems {
+    // APFS volumes of one container are one space (same size, same
+    // free): one line for it, on the data volume when there is
+    // one, else on the first.
+    let apfs = |fs: &catalog_types::FileSystem| fs.fs_type.as_deref() == Some("apfs");
+    let same = |a: &catalog_types::FileSystem, b: &catalog_types::FileSystem| {
+        apfs(a) && apfs(b) && (a.size_bytes, a.free_bytes) == (b.size_bytes, b.free_bytes)
+    };
+    let data = "/System/Volumes/Data";
+    let stands_for = |i: usize| {
+        let fs = &facts.filesystems[i];
+        let twins = || {
+            facts
+                .filesystems
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| same(fs, o))
+        };
+        let chosen = twins()
+            .find(|(_, o)| o.mount_point == data)
+            .or_else(|| twins().next());
+        chosen.is_none_or(|(at, _)| at == i)
+    };
+    for (i, fs) in facts.filesystems.iter().enumerate() {
+        if !stands_for(i) {
+            continue;
+        }
         let root = crate::space::is_root(&fs.mount_point);
         let limits = rules.space(node, &fs.mount_point, root);
         indicators.extend(crate::space::indicator(fs, &limits));

@@ -725,6 +725,17 @@ drives (ISSUE-3: not parsed, so they have no kind), macOS.
 Not built: SATA SSD wear from vendor attributes; a manufacture
 date for a drive that is in no fleet layout.
 
+#### Free space on APFS (step 056, ISSUE-12)
+
+Reported by max: volumes of one APFS container showed 80% to
+100% free while the container had 5%, and a read-only toolchain
+image showed as needing action. Now an APFS volume's percent
+free is available / container size, the volumes of one container
+(same size, same free) give one line, on the data volume when
+there is one, and mounts under `/private/var/run/` are not
+judged. Tested with the numbers from the report; not re-run on a
+Mac.
+
 ## Per-node work [OPEN, IN PARALLEL]
 
 Work that must run on a particular machine is a saga step

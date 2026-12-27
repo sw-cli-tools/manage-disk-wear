@@ -1,0 +1,8 @@
+number = 56
+slug = "fleet-status-apfs-space"
+status = "pending"
+description = "ISSUE-12 from max, test-first: free space on a Mac is judged wrongly. (1) APF..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T17:17:37"
+commits = []

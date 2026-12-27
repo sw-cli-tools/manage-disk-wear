@@ -394,3 +394,15 @@ unknown  Wear reading age  drives  no wear readings stored for this node: run we
   max until 012 lands.
 - `config/nodes/max.toml` has no `[status]` table, so the
   default thresholds were used.
+
+**Answered 2026-12-27 (coordinating session):**
+
+- Free space of APFS volumes: fixed in step
+  056-fleet-status-apfs-space. Percent free is now available /
+  container size; the volumes of one container give one line
+  (on `/System/Volumes/Data` when present); mounts under
+  `/private/var/run/` are not judged. The test uses the numbers
+  above. Please re-run `fleetctl status` on max to confirm.
+- `wearctl snapshot`: exists since step 055-wearctl-snapshot
+  (`wearctl snapshot --config config/fleet-mac.toml --store
+  snapshots`). Not run on a Mac yet.

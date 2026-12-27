@@ -24,7 +24,10 @@ pub fn is_root(mount_point: &str) -> bool {
 /// system smaller than five times the yellow GiB limit: there,
 /// percent alone judges.
 pub fn indicator(fs: &FileSystem, limits: &SpaceLimits) -> Option<Indicator> {
-    if limits.ignore || fs.size_bytes == 0 {
+    // Read-only system images that macOS mounts here are always
+    // nearly full and cannot be cleaned (ISSUE-12).
+    let image = fs.mount_point.starts_with("/private/var/run/");
+    if limits.ignore || image || fs.size_bytes == 0 {
         return None;
     }
     if fs.free_bytes > fs.size_bytes {
@@ -46,7 +49,12 @@ pub fn indicator(fs: &FileSystem, limits: &SpaceLimits) -> Option<Indicator> {
     let size_gib = fs.size_bytes as f64 / GIB;
     // Percent of what ordinary users can use: used + free leaves
     // out the blocks reserved for root, as `df` does.
-    let usable = (fs.used_bytes + fs.free_bytes).max(1) as f64;
+    // An APFS volume shares its container's free space with the
+    // other volumes, and its own "used" is only its share: the
+    // percent free is of the container's size.
+    let apfs = fs.fs_type.as_deref() == Some("apfs");
+    let own = (fs.used_bytes + fs.free_bytes).max(1);
+    let usable = if apfs { fs.size_bytes } else { own } as f64;
     let free_pct = fs.free_bytes as f64 * 100.0 / usable;
     let by_pct = judge(free_pct, limits.pct);
     let by_bytes = (size_gib >= 5.0 * limits.gib.yellow).then(|| judge(free_gib, limits.gib));

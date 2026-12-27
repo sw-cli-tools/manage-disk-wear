@@ -772,3 +772,80 @@ fn service_life_can_be_set_per_drive() {
         20.0
     );
 }
+
+#[test]
+fn a_mac_container_is_one_space_judged_by_its_own_size() {
+    // max, 2026-12-27 (ISSUE-12): one 926 GiB APFS container
+    // with 46 GiB free, seen as several volumes; and a read-only
+    // toolchain image that is always nearly full.
+    let apfs = |mount: &str, used_gib: u64| FileSystem {
+        mount_point: mount.to_string(),
+        device: "/dev/disk3s1".to_string(),
+        fs_type: Some("apfs".to_string()),
+        size_bytes: 926 * GIB,
+        used_bytes: used_gib * GIB,
+        free_bytes: 46 * GIB,
+    };
+    let mut image = fs(
+        "/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain",
+        2,
+        0,
+    );
+    image.fs_type = Some("apfs".to_string());
+    let mut other = apfs("/Volumes/backup", 100);
+    other.size_bytes = 2000 * GIB;
+    other.free_bytes = 1900 * GIB;
+    let systems = vec![
+        apfs("/", 12),
+        apfs("/System/Volumes/Preboot", 7),
+        apfs("/System/Volumes/Data", 850),
+        apfs("/System/Volumes/VM", 1),
+        image,
+        other,
+    ];
+    let rules = load(None).expect("defaults");
+    let s = status(&facts("max", vec![], systems), None, &rules, NOW);
+    let space: Vec<_> = s
+        .indicators
+        .iter()
+        .filter(|i| i.id == "free-space")
+        .map(|i| (i.subject.as_str(), i.level, i.text.as_str()))
+        .collect();
+    assert_eq!(
+        space,
+        [
+            (
+                "/System/Volumes/Data",
+                Level::Red,
+                "5% free (46 GiB of 926 GiB)"
+            ),
+            (
+                "/Volumes/backup",
+                Level::Green,
+                "95% free (1.9 TiB of 2.0 TiB)"
+            ),
+        ]
+    );
+    // Without a data volume the first of the container stands.
+    let s = status(
+        &facts(
+            "max",
+            vec![],
+            vec![apfs("/", 12), apfs("/System/Volumes/VM", 1)],
+        ),
+        None,
+        &rules,
+        NOW,
+    );
+    let space: Vec<_> = s
+        .indicators
+        .iter()
+        .filter(|i| i.id == "free-space")
+        .collect();
+    assert_eq!(space.len(), 1);
+    assert_eq!(
+        (space[0].subject.as_str(), space[0].level),
+        ("/", Level::Red),
+        "5% of the container, not 79% of the volume"
+    );
+}
