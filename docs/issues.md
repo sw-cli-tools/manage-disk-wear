@@ -300,3 +300,54 @@ Status values: open, fix queued (saga step named), fixed.
     the LAN. Not checked: max from another machine, or any tokened
     call across machines (each token stays on its own node). super
     reported port 22 refused on max (ISSUE-8); Remote Login is off.
+
+## ISSUE-10: session catalog on a Mac (max)
+
+Step max-session-catalog-check, 2026-12-27, max (macOS 26.5,
+tmux 3.x from Homebrew). Each CLI was started from a zsh prompt
+in its own tmux session, then `fleetctl sessions --config
+config/nodes/max.toml` was run. All detected; no code change.
+
+| CLI | ps shows | Detected | --model picked up |
+| --- | --- | --- | --- |
+| claude | `claude --model sonnet` | yes | yes (`sonnet`) |
+| codex | `codex -m gpt-5` (native binary) | yes | yes (`gpt-5`) |
+| opencode | `opencode -m anthropic/claude-sonnet-4` | yes | yes (whole `provider/model`) |
+| opencode | `opencode` | yes | no flag, shown as unknown |
+| gemini | `node /opt/homebrew/bin/gemini --model=gemini-2.5-pro` | yes | yes (`gemini-2.5-pro`) |
+| antigravity | not installed | not checked | not checked |
+
+Notes:
+
+- gemini shows two foreground processes per terminal: the
+  `node .../gemini` line, then node re-executed as
+  `.../node --max-old-space-size=32768 .../gemini ...`. Only the
+  first is recognized (the runner rule looks at the second
+  argument only), and it comes first in `ps` order, so detection
+  works. If `ps` ever listed the re-executed one first, gemini
+  would be missed. The COMMAND column (tmux's
+  `pane_current_command`) says `node`, not `gemini`.
+- When a CLI is the session's own command (`tmux new-session
+  "claude ..."`, no shell), ps shows `Ss+` on the CLI line; still
+  detected.
+- `fleetctl declare --agent claude --model opus --provider Claude
+  --runs-on cloud` run inside tmux printed "declared for tmux
+  session mw-shell" (exit 0) and `sessions` showed it as
+  `declared`. `declare --session mw-claude --model fable-5`
+  over a detected claude: `sessions` showed `fable-5`, source
+  `declared`; the provider left out stayed `unknown`.
+- The fixture `ps-macos.txt` is now this capture.
+
+## ISSUE-11: sw-checklist fails function length on recent code
+
+`sw-checklist` (2026-12-27, max, at 9c39250 plus a release build)
+reports 82 passed, 6 failed. The failures are all "Function LOC"
+(max 50); the tests and clippy pass:
+
+- fleetctl `cli.rs` `run`: 113 lines
+- node-api `serve.rs` `prepare`: 55, `serve_on`: 52
+- model-serve `status.rs` `list`: 60
+- model-serve `launch.rs` `plan`: 79, `start`: 75
+
+Left for the coordinating session (the code is shared); not
+changed on max.
