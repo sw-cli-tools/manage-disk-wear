@@ -1,0 +1,19 @@
+# Fleet layout for beast48 (schema in
+# components/wear-telemetry/crates/wear-store/src/config.rs).
+# Run with sudo from the repository root:
+#   sudo target/release/wearctl snapshot --config config/fleets/beast48.toml
+
+[host]
+name = "beast48"
+role = "arch"
+
+[[devices]]
+path = "/dev/nvme0n1"              # CT2000P3SSD8, /data
+kind = "nvme"
+
+[[devices]]
+path = "/dev/sda"                  # CT1000BX500SSD1, /
+kind = "ata"
+
+# Not listed: the SAS drives /dev/sdb, sdc, sdd, sde. There is no
+# scsi kind yet (docs/issues.md ISSUE-3).

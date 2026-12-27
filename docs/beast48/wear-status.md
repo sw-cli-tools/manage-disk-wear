@@ -20,6 +20,28 @@ mass-storage devices (File-Stor Gadget 21.2G, USB 3.2.1 FD
 
 Entries (newest first):
 
+## 2026-12-27T11:11:57-08:00
+
+- /dev/nvme0n1 (CT2000P3SSD8, SN 2410E89D3C14): wear 0%, spare 100%, 1.05 TB written, media errors 0, 38 C
+- /dev/sda (CT1000BX500SSD1, SN 2432E8BE0D9B): health passed, reallocated 0, pending 0, uncorrectable 0, log errors unknown, 29 C
+- /dev/sdb (X438_S1635400ATD, SN S2GUNAAH503749): health passed, endurance used 0%, defects 0, uncorrected r/w/v 0/0/0, 47 C
+- /dev/sdc (ST4000NM0063, SN Z1Z7W154): health passed, endurance used unknown, defects 0, uncorrected r/w/v 0/0/0, 47 C
+- /dev/sdd (ST4000NM0063, SN Z1Z50H0F): health passed, endurance used unknown, defects 0, uncorrected r/w/v 0/0/0, 53 C
+- /dev/sde (X438_S1635400ATD, SN S2GUNAAH503722): health passed, endurance used 0%, defects 0, uncorrected r/w/v 0/0/0, 45 C
+
+Step beast48-wear-baseline notes (smartctl -x -j, run with sudo;
+the SAS drives exit 4, ISSUE-2). NVMe raw data_units_written
+2,043,139 (x 512,000 B = 1.046 TB), power_on_hours 2,066, spare
+threshold 5%. Since the 2026-12-20 16:46 capture it wrote 111,471
+units = 57.1 GB in 162 power-on hours, about 8.5 GB/day; lifetime
+average 0.51 GB per power-on hour. Power-on hours: sda 3,383, sdb
+58,094, sdc 59,130, sdd 58,991, sde 58,094. The root drive sda
+reports attribute 202 (Percent_Lifetime_Remain) normalized 99,
+raw 1, average block erase count 10, and 5,609,730,761 LBAs
+written (2.87 TB if an LBA is 512 bytes). Lifetime writes from the
+SAS error counter logs: sdb 9.9 TB, sdc 200.3 TB, sdd 314.3 TB,
+sde 4.7 TB.
+
 ## 2026-12-20T16:46:00-08:00
 
 - /dev/nvme0n1 (CT2000P3SSD8, SN 2410E89D3C14): wear 0%, spare 100%, 0.99 TB written, media errors 0, 40 C
