@@ -16,6 +16,32 @@ pub enum DriveKind {
     Unknown,
 }
 
+/// What the drive is made of, as far as its answer tells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Media {
+    /// An NVMe solid state drive.
+    NvmeSsd,
+    /// An ATA drive that reports a rotation rate of zero.
+    SataSsd,
+    /// An ATA drive that reports a rotation rate above zero.
+    HardDisk,
+    /// The answer does not say.
+    #[default]
+    Unknown,
+}
+
+impl Media {
+    /// The name stored with a sample; `None` when unknown.
+    pub fn name(self) -> Option<&'static str> {
+        match self {
+            Media::NvmeSsd => Some("nvme-ssd"),
+            Media::SataSsd => Some("sata-ssd"),
+            Media::HardDisk => Some("hard-disk"),
+            Media::Unknown => None,
+        }
+    }
+}
+
 /// NVMe health log fields. A field the log omits stays `None` and
 /// is named in `DriveReport.unsupported` -- never guessed.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -59,6 +85,12 @@ pub struct DriveReport {
     pub serial: Option<String>,
     /// Current temperature in degrees Celsius.
     pub temperature_c: Option<f64>,
+    /// What the drive is made of.
+    pub media: Media,
+    /// `rotation_rate` in rpm; zero for a solid state drive.
+    pub rotation_rpm: Option<u64>,
+    /// `power_on_time.hours`.
+    pub power_on_hours: Option<u64>,
     /// NVMe health fields, when the drive speaks NVMe.
     pub nvme: Option<NvmeWear>,
     /// ATA attribute fields, when the drive speaks ATA.
@@ -85,9 +117,22 @@ pub fn normalize(root: &Value, device: &DeviceConfig) -> DriveReport {
             None => DriveKind::Unknown,
         },
     };
+    let rotation_rpm = root.get("rotation_rate").and_then(Value::as_u64);
+    let media = match (kind, rotation_rpm) {
+        (DriveKind::Nvme, _) => Media::NvmeSsd,
+        (DriveKind::Ata, Some(0)) => Media::SataSsd,
+        (DriveKind::Ata, Some(_)) => Media::HardDisk,
+        _ => Media::Unknown,
+    };
     let mut report = DriveReport {
         device: device.path.clone(),
         kind,
+        media,
+        rotation_rpm,
+        power_on_hours: root
+            .get("power_on_time")
+            .and_then(|t| t.get("hours"))
+            .and_then(Value::as_u64),
         model: text(root.get("model_name")),
         serial: text(root.get("serial_number")),
         temperature_c: root

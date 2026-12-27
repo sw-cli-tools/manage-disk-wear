@@ -21,7 +21,12 @@ pub fn status(
     let node = facts.node.as_str();
     let mut indicators: Vec<Indicator> = Vec::new();
     for drive in &facts.drives {
-        let limits = rules.drive(node, drive.serial.as_deref(), &drive.device);
+        let limits = rules.drive(
+            node,
+            drive.serial.as_deref(),
+            &drive.device,
+            drive.kind.as_deref(),
+        );
         indicators.extend(crate::drives::indicators(drive, &limits, now));
     }
     if facts.drives.is_empty() {
@@ -36,7 +41,32 @@ pub fn status(
             *build.entry(mount).or_default() += usage.build_bytes;
         }
     }
-    for fs in &facts.filesystems {
+    // APFS volumes of one container are one space (same size, same
+    // free): one line for it, on the data volume when there is
+    // one, else on the first.
+    let apfs = |fs: &catalog_types::FileSystem| fs.fs_type.as_deref() == Some("apfs");
+    let same = |a: &catalog_types::FileSystem, b: &catalog_types::FileSystem| {
+        apfs(a) && apfs(b) && (a.size_bytes, a.free_bytes) == (b.size_bytes, b.free_bytes)
+    };
+    let data = "/System/Volumes/Data";
+    let stands_for = |i: usize| {
+        let fs = &facts.filesystems[i];
+        let twins = || {
+            facts
+                .filesystems
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| same(fs, o))
+        };
+        let chosen = twins()
+            .find(|(_, o)| o.mount_point == data)
+            .or_else(|| twins().next());
+        chosen.is_none_or(|(at, _)| at == i)
+    };
+    for (i, fs) in facts.filesystems.iter().enumerate() {
+        if !stands_for(i) {
+            continue;
+        }
         let root = crate::space::is_root(&fs.mount_point);
         let limits = rules.space(node, &fs.mount_point, root);
         indicators.extend(crate::space::indicator(fs, &limits));
@@ -101,6 +131,18 @@ pub fn advice(id: &str, level: Level) -> Option<&'static str> {
         }
         ("wear-used", _) => "Watch the wear rate of this drive; keep write-heavy work off it.",
         ("spare" | "drive-health", _) => "Back up what is on this drive and plan its replacement.",
+        ("drive-age" | "power-on-hours", Level::Red) => {
+            "This drive is past its estimated service life: replace it, and do not keep the only copy of anything on it."
+        }
+        ("drive-age" | "power-on-hours", _) => {
+            "This drive is nearing the end of its estimated service life: plan its replacement."
+        }
+        ("bad-sectors", _) => {
+            "Back up what is on this drive; growing sector counts mean it is failing."
+        }
+        ("unexpected", _) => {
+            "Check this reading by hand (smartctl -x on the node); it may be a swapped drive, a bridge that misreports, or a fault."
+        }
         ("snapshot-age", _) => "Run wearctl snapshot on this node and check that it runs daily.",
         ("reachability", _) => {
             "Check that the machine is on and that its node manager (fleetctl serve) runs."

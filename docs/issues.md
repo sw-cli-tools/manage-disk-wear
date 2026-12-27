@@ -139,10 +139,11 @@ Status values: open, fix queued (saga step named), fixed.
 - Findings:
   - The LAN addresses are DHCP leases (`ip -4 addr show enp0s25`:
     192.168.1.180/24 and a secondary 192.168.1.179/24, both
-    `dynamic`). `[serve] bind` names 192.168.1.180, because
-    `0.0.0.0` would also listen on the libvirt and docker bridges.
-    If the lease changes, the bind fails; reserve the address in
-    the router.
+    `dynamic`). `[serve] bind` first named 192.168.1.180, which
+    left the second address unserved; it is now `0.0.0.0:7600`, so
+    other nodes reach either address and a lease change does not
+    break the bind. It also listens on the libvirt and docker
+    bridges; every route needs the token.
   - The example systemd unit needs `User`, `WorkingDirectory`, and
     `--config` edited, and has no `RequiresMountsFor=` for a
     checkout on a separate mount (here `/data2`). The edited unit
@@ -301,6 +302,12 @@ Status values: open, fix queued (saga step named), fixed.
     call across machines (each token stays on its own node). super
     reported port 22 refused on max (ISSUE-8); Remote Login is off.
 
+    Update 2026-12-27: max now binds `0.0.0.0:7600` (as super and
+    beast48 do), so a changed DHCP address or another network no
+    longer stops the listener; loopback is served too, and the
+    hub reaches max at `127.0.0.1`. Checked: 401 without and 200
+    with the token on 127.0.0.1 and 192.168.1.96.
+
 ## ISSUE-10: session catalog on a Mac (max)
 
 Step max-session-catalog-check, 2026-12-27, max (macOS 26.5,
@@ -393,3 +400,15 @@ unknown  Wear reading age  drives  no wear readings stored for this node: run we
   max until 012 lands.
 - `config/nodes/max.toml` has no `[status]` table, so the
   default thresholds were used.
+
+**Answered 2026-12-27 (coordinating session):**
+
+- Free space of APFS volumes: fixed in step
+  056-fleet-status-apfs-space. Percent free is now available /
+  container size; the volumes of one container give one line
+  (on `/System/Volumes/Data` when present); mounts under
+  `/private/var/run/` are not judged. The test uses the numbers
+  above. Please re-run `fleetctl status` on max to confirm.
+- `wearctl snapshot`: exists since step 055-wearctl-snapshot
+  (`wearctl snapshot --config config/fleet-mac.toml --store
+  snapshots`). Not run on a Mac yet.

@@ -410,8 +410,33 @@ The exit status is 0, 1 (something needs attention), 2
 (something needs action) or 3 (configuration did not load), so
 it can be run from a timer.
 
-The wear rate needs at least two wear snapshots a day apart
-within the last 30 days: keep `wearctl snapshot` running daily.
+Wear readings come from the snapshot store, which `wearctl
+snapshot` appends to (one reading per drive per run):
+
+```bash
+sudo target/release/wearctl snapshot --config config/fleet.toml --store snapshots
+```
+
+Give each drive its manufacture date in that fleet layout, from
+its label or purchase record, so its age can be judged (a drive
+past its estimated service life is flagged even with no errors;
+a hard disk at 10 years, an SSD at 12):
+
+```toml
+[[devices]]
+path = "/dev/sda"
+manufactured = "2015-03"
+```
+
+A drive that gives no S.M.A.R.T. reading at all (some USB
+enclosures) is still recorded when it has that date.
+
+Use the fleet layout this machine already uses for `wearctl
+capture`, and the directory its node configuration names under
+`[wear] snapshots`. Run it once a day (a systemd timer or
+launchd job; nothing in this repository installs one yet). The
+wear rate needs two readings at least a day apart within the
+last 30 days; until then it shows as unknown, with that reason.
 
 The limits are in `config/status.toml`, which shows the built-in
 defaults. To change them on a machine, copy the file, edit it,

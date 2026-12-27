@@ -22,7 +22,7 @@ export function actionFor(node, indicator) {
   const projects = `#/projects?${new URLSearchParams({ node, sort: "build", dir: "desc", build: "1" })}`;
   if (["free-space", "build-output"].includes(indicator.id)) return { href: projects, text: "Projects with build output, largest first" };
   if (["wear-rate", "time-left"].includes(indicator.id)) return { href: projects, text: "Projects on this node by build output" };
-  if (["wear-used", "spare", "drive-health", "snapshot-age"].includes(indicator.id)) return { href: "#/systems", text: "Drives in the Systems view" };
+  if (["wear-used", "spare", "drive-health", "snapshot-age", "drive-age", "power-on-hours", "bad-sectors", "unexpected"].includes(indicator.id)) return { href: "#/systems", text: "Drives in the Systems view" };
   return null;
 }
 

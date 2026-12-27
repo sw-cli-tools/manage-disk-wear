@@ -123,6 +123,33 @@ pub struct DriveWear {
     /// Why there is no rate, when there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate_unknown: Option<String>,
+    /// What the drive is: `nvme-ssd`, `sata-ssd`, `hard-disk`;
+    /// `None` when its reading does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Hours the drive has been powered on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_on_hours: Option<u64>,
+    /// When the drive was made (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`),
+    /// as configured for it; drives do not report it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manufactured: Option<String>,
+    /// Reallocated sectors (ATA attribute 5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reallocated_sectors: Option<u64>,
+    /// Sectors waiting to be remapped (ATA attribute 197).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_sectors: Option<u64>,
+    /// Sectors that could not be read offline (ATA attribute 198).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncorrectable_sectors: Option<u64>,
+    /// Entries in the drive's own error log (ATA).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_log_count: Option<u64>,
+    /// What is unusual about the latest reading: a counter that
+    /// went down, a value outside its range.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unexpected: Vec<String>,
 }
 
 /// How an indicator stands (`docs/features.md` STA-1..8). Ordered
@@ -146,7 +173,8 @@ pub enum Level {
 pub struct Indicator {
     /// Which indicator: `wear-used`, `wear-rate`, `time-left`,
     /// `spare`, `drive-health`, `snapshot-age`, `free-space`,
-    /// `build-output`, `reachability`.
+    /// `build-output`, `reachability`, `drive-age`,
+    /// `power-on-hours`, `bad-sectors`, `unexpected`.
     pub id: String,
     /// What it is about: a drive or a mount point.
     pub subject: String,

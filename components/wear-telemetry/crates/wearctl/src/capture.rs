@@ -52,7 +52,7 @@ pub fn render(config: &Path, smartctl: &Path, timestamp: &str) -> Result<Capture
 }
 
 /// Run smartctl for one device, keeping exit-4 JSON (ISSUE-2).
-fn probe(smartctl: &Path, device: &DeviceConfig) -> Result<DriveReport, String> {
+pub fn probe(smartctl: &Path, device: &DeviceConfig) -> Result<DriveReport, String> {
     let raw = match smart_probe::run(smartctl, device) {
         Ok(stdout) => stdout,
         Err(err) => usable_output(&err)
@@ -65,7 +65,7 @@ fn probe(smartctl: &Path, device: &DeviceConfig) -> Result<DriveReport, String> 
 }
 
 /// Local time with its UTC offset, as docs/wear-status.md wants.
-fn now() -> String {
+pub fn now() -> String {
     chrono::Local::now()
         .format("%Y-%m-%dT%H:%M:%S%:z")
         .to_string()
