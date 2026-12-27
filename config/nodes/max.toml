@@ -34,3 +34,17 @@ refresh_secs = 3600                # a full scan takes about 5 min here
 # and GPUs).
 [models]
 config = "config/models/max.toml"
+
+# Hub mode (docs/fleet-setup.md, Every machine a hub). For now
+# max alone; super, beast48 and large12 join once their tokens are
+# on max (step max-fleet-hub).
+[hub]
+enabled = true
+poll_secs = 60
+cache_dir = "state/hub"
+cache_write_secs = 900
+
+[[hub.nodes]]
+name = "max"
+url = "http://192.168.1.96:7600"
+token_file = "/Users/mike/.config/fleetctl/token"
