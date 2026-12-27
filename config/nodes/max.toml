@@ -35,9 +35,8 @@ refresh_secs = 3600                # a full scan takes about 5 min here
 [models]
 config = "config/models/max.toml"
 
-# Hub mode (docs/fleet-setup.md, Every machine a hub). For now
-# max alone; super, beast48 and large12 join once their tokens are
-# on max (step max-fleet-hub).
+# Hub mode (docs/fleet-setup.md, Every machine a hub). large12
+# joins once it serves the LAN (step max-fleet-hub).
 [hub]
 enabled = true
 poll_secs = 60
@@ -48,3 +47,20 @@ cache_write_secs = 900
 name = "max"
 url = "http://127.0.0.1:7600"
 token_file = "/Users/mike/.config/fleetctl/token"
+
+[[hub.nodes]]
+name = "super"
+url = "http://192.168.1.21:7600"
+token_file = "/Users/mike/.config/fleetctl/super.token"
+
+[[hub.nodes]]
+name = "beast48"
+url = "http://192.168.1.180:7600"
+token_file = "/Users/mike/.config/fleetctl/beast48.token"
+
+# large12 binds 127.0.0.1 for now, so this shows offline until it
+# serves the LAN.
+[[hub.nodes]]
+name = "large12"
+url = "http://192.168.1.177:7600"
+token_file = "/Users/mike/.config/fleetctl/large12.token"
