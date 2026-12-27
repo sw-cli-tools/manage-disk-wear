@@ -817,7 +817,7 @@ is within a row, left to right, and the hub last.
 | large12 (Arch, hub) | `large12-fleet-node`, `large12-wear-baseline`, `large12-fleet-hub` (after the other machines' `-fleet-node` steps), `large12-models-config`, `large12-browser-tests`, `large12-tls-ca`, `large12-tls-files`, `large12-tls-check` |
 | beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline`, `beast48-fleet-hub`, `beast48-models-config`, `beast48-browser-tests`, `beast48-tls-files`, `beast48-tls-check` |
 | max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline`, `max-session-catalog-check`, `max-fleet-hub`, `max-models-config`, `max-browser-tests`, `max-tls-files`, `max-tls-check` |
-| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline`, `super-fleet-hub`, `super-models-config`, `super-browser-tests`, `super-tls-files`, `super-tls-check` |
+| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline`, `super-fleet-hub`, `super-models-config`, `super-browser-tests`, `super-tls-files`, `super-tls-ca-spare`, `super-tls-check` |
 
 The `-fleet-hub` steps make every machine able to serve the
 console (`docs/fleet-setup.md`, "Every machine a hub"); each
@@ -857,10 +857,14 @@ working: the issued certificates stay valid until they expire
 (820 days). Recovery is a new CA, four new certificates, and
 importing the new CA in each browser. A second CA would have
 to be trusted by every hub and browser as well, which doubles
-what must be protected for no gain at this size. If a spare is
-wanted, it is a copy of large12's `~/.config/fleetctl/ca/`
-directory kept on super (mode 700, key mode 600), made by the
-owner; it is the same CA, not another one.
+what must be protected for no gain at this size.
+
+A spare copy, by the owner's choice: the owner copies large12's
+`~/.config/fleetctl/ca/` directory to super as
+`~/.config/fleetctl/ca-spare/` (mode 700, key mode 600). It is
+the same CA, kept for recovery only; nothing is issued from it
+while large12's exists. `super-tls-ca-spare` checks it is there
+and matches.
 
 The `-wear-baseline` steps are the per-machine half of step 009;
 when all four are closed, the coordinating session writes
