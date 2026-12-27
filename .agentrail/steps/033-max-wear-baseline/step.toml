@@ -1,9 +1,9 @@
 number = 33
 slug = "max-wear-baseline"
-status = "pending"
+status = "completed"
 description = "On max: this machine's part of step 009-fleet-wear-baseline. Add a fresh entr..."
 role = "production"
 context_files = []
 created_at = "2026-12-26T23:32:34"
-commits = []
-reserved_for = "max"
+completed_at = "2026-12-26T16:24:48"
+commits = ["02995e599ba1b32e9c462010e893bbf2788eabf7"]
