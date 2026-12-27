@@ -302,6 +302,12 @@ Status values: open, fix queued (saga step named), fixed.
     call across machines (each token stays on its own node). super
     reported port 22 refused on max (ISSUE-8); Remote Login is off.
 
+    Update 2026-12-27: max now binds `0.0.0.0:7600` (as super and
+    beast48 do), so a changed DHCP address or another network no
+    longer stops the listener; loopback is served too, and the
+    hub reaches max at `127.0.0.1`. Checked: 401 without and 200
+    with the token on 127.0.0.1 and 192.168.1.96.
+
 ## ISSUE-10: session catalog on a Mac (max)
 
 Step max-session-catalog-check, 2026-12-27, max (macOS 26.5,
