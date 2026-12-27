@@ -308,6 +308,18 @@ Status values: open, fix queued (saga step named), fixed.
     hub reaches max at `127.0.0.1`. Checked: 401 without and 200
     with the token on 127.0.0.1 and 192.168.1.96.
 
+    Local Network privacy (macOS 15 and later): after each update
+    the hub on max reported every other node as `Connect error: No
+    route to host (os error 65)` while `curl` from a shell on max
+    got 200 from all three. Cargo builds are ad-hoc signed
+    (`codesign -dv`: `Signature=adhoc`, `flags=adhoc,linker-signed`),
+    so each build is a new program to macOS and loses the Local
+    Network permission the previous one had. Fix on the machine:
+    System Settings, Privacy & Security, Local Network, turn on
+    `fleetctl` (or answer the "find devices on local networks"
+    prompt), then restart the agent. Expect this on every Mac after
+    every rebuild until the binary is signed with a stable identity.
+
 ## ISSUE-10: session catalog on a Mac (max)
 
 Step max-session-catalog-check, 2026-12-27, max (macOS 26.5,
