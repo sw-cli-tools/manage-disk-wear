@@ -187,3 +187,48 @@ Status values: open, fix queued (saga step named), fixed.
     `sw_vers -productVersion` and `sysctl -n hw.model` give both.
 - Not checked: the Disk Utility and About This Mac windows
   themselves (compared through their command-line sources only).
+
+## ISSUE-8: super node manager bring-up findings
+
+- Status: open (found in saga step super-fleet-node, 2026-12-26).
+- Affected: super; the launchd notes apply to any Mac node.
+- Findings:
+  - The first scan is slow. `time fleetctl projects --config
+    config/nodes/super.toml --sort build`: 76.4 s wall, 3.1 s user,
+    50.9 s system, for 35 checkouts and 193.0 GiB on disk. Under
+    `fleetctl serve` the first scan took about 70 s, with
+    `/v1/health` answering `"scan_ready":false` until then. Every
+    restart (including a launchd KeepAlive restart, checked by
+    killing the process: `runs = 2`) scans again from nothing, so
+    a hub would show super offline for about a minute each time.
+    The system time points at the size walk over build trees.
+  - 168.6 GiB of build output sits on super's internal SSD, which
+    cannot be replaced. Largest: X_eTaL-graphics 56 GiB,
+    X_eTaL-extensions 52 GiB, X_eTaL-RET 17 GiB, X_eTaL-demos
+    12 GiB, X_eTaL-manifolds 11 GiB (all under
+    /Users/mike/github/softwarewrighter). This is the churn
+    Sagas 4-5 are meant to move to RAM disks or Arch workers.
+  - The launchd example works after three edits: the program path
+    (`/Users/mike/fleetctl/current/fleetctl`, a symlink to the
+    versioned directory `0.1.0-e3be325`), `--config
+    config/nodes/super.toml`, and `WorkingDirectory`
+    (`/Users/mike/github/sw-cli-tools/manage-disk-wear`). The
+    README's `launchctl load` still works on macOS 27.2.1 (exit 0);
+    `launchctl bootstrap gui/<uid>` is its current replacement.
+  - The service reads its configuration from the live checkout
+    through a relative path. Switching that checkout to a branch
+    without `config/nodes/super.toml` would leave the service
+    restarting in a loop, logging only to `/tmp/fleetctl.err.log`.
+    A copy of the node file outside the checkout would avoid that.
+  - Stage 2 from another machine is not done. From super, `ssh
+    large12` and `ssh beast48` fail with "Host key verification
+    failed" and `ssh max` with "Connection refused" (port 22), so
+    no other node could run the curl checks. Checked on super's
+    own LAN address instead: `/v1/health` 200 with the token, 401
+    without; `/v1/projects` 200 (35 placements) and `/v1/system`
+    200 (10 file systems).
+  - `wearctl` has no `snapshot` subcommand (ISSUE-6), so
+    `config/nodes/super.toml` leaves `[wear]` commented out.
+  - Not checked: whether 192.168.1.21 is a DHCP lease (bind is
+    `0.0.0.0`, so a new address does not break the listener). The
+    macOS application firewall is off on super.
