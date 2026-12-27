@@ -31,7 +31,7 @@ pub struct NodeFacts {
 }
 
 /// Operating system and hardware header of a node.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct HostFacts {
     /// `linux` or `macos`.
     pub os: String,
@@ -49,6 +49,19 @@ pub struct HostFacts {
     /// Seconds since boot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uptime_seconds: Option<u64>,
+    /// Memory a new program could use without swapping, in bytes
+    /// (Linux `MemAvailable`; not read on macOS).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_available_bytes: Option<u64>,
+    /// Swap space in bytes; zero when none is set up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub swap_total_bytes: Option<u64>,
+    /// Swap in use, in bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub swap_used_bytes: Option<u64>,
+    /// Load averages over 1, 5 and 15 minutes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub load: Option<[f64; 3]>,
 }
 
 /// One mounted file system.
@@ -174,7 +187,10 @@ pub struct Indicator {
     /// Which indicator: `wear-used`, `wear-rate`, `time-left`,
     /// `spare`, `drive-health`, `snapshot-age`, `free-space`,
     /// `build-output`, `reachability`, `drive-age`,
-    /// `power-on-hours`, `bad-sectors`, `unexpected`.
+    /// `power-on-hours`, `bad-sectors`, `unexpected`,
+    /// `drive-temperature`, `memory`, `swap`, `load`,
+    /// `gpu-memory`, `gpu-temperature`, `model-server`,
+    /// `certificate`.
     pub id: String,
     /// What it is about: a drive or a mount point.
     pub subject: String,

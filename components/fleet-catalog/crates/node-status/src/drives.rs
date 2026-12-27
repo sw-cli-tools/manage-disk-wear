@@ -213,6 +213,20 @@ fn condition(drive: &DriveWear, limits: &DriveLimits, subject: &str) -> Vec<Indi
             "this drive reports no sector counts",
         ));
     }
+    if let Some(celsius) = drive.temperature_c {
+        let level = judge(celsius, limits.temperature);
+        let (id, label) = ("drive-temperature", "Drive temperature");
+        let mut made = measured(
+            id,
+            label,
+            subject,
+            level,
+            celsius,
+            format!("{celsius:.0} C"),
+        );
+        made.limits = Some(limits_text(limits.temperature, " C"));
+        found.push(made);
+    }
     found
 }
 

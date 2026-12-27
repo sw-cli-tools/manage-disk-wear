@@ -4,10 +4,11 @@
 // is a shape and a word too. An offline node shows its last
 // known levels, set apart and not counted.
 
-import { el, ago, api } from "/assets/util.js";
+import { el, ago, api, readState } from "/assets/util.js";
+import { tabs, systemTab } from "/assets/status-node.js";
 
 const LEVELS = ["red", "yellow", "gray", "green"];
-const WORDS = { red: "Action needed", yellow: "Attention", green: "OK", gray: "Unknown" };
+export const WORDS = { red: "Action needed", yellow: "Attention", green: "OK", gray: "Unknown" };
 // Groups a reader has opened or closed, kept across redraws.
 const toggled = new Map();
 let drawn = 0;
@@ -22,7 +23,9 @@ export function actionFor(node, indicator) {
   const projects = `#/projects?${new URLSearchParams({ node, sort: "build", dir: "desc", build: "1" })}`;
   if (["free-space", "build-output"].includes(indicator.id)) return { href: projects, text: "Projects with build output, largest first" };
   if (["wear-rate", "time-left"].includes(indicator.id)) return { href: projects, text: "Projects on this node by build output" };
-  if (["wear-used", "spare", "drive-health", "snapshot-age", "drive-age", "power-on-hours", "bad-sectors", "unexpected"].includes(indicator.id)) return { href: "#/systems", text: "Drives in the Systems view" };
+  if (["wear-used", "spare", "drive-health", "snapshot-age", "drive-age", "power-on-hours", "bad-sectors", "unexpected", "drive-temperature"].includes(indicator.id)) return { href: "#/systems", text: "Drives in the Systems view" };
+  if (["gpu-memory", "gpu-temperature", "model-server"].includes(indicator.id)) return { href: "#/models", text: "GPUs and model servers in the Models view" };
+  if (["memory", "swap", "load"].includes(indicator.id)) return { href: `#/terminal?${new URLSearchParams({ node })}`, text: "Open a terminal on this node" };
   return null;
 }
 
@@ -71,7 +74,7 @@ function card(node) {
   return el(
     "section",
     { class: `node status-card ${stale ? "offline" : ""}`, "aria-label": `${node.name}: ${WORDS[node.worst]}` },
-    el("header", {}, mark(node.worst), el("h2", {}, node.name), el("span", { class: "level-word" }, WORDS[node.worst]), el("span", { class: "muted" }, node.online ? tally(node.status ?? {}) : node.reach.text)),
+    el("header", {}, mark(node.worst), el("h2", {}, el("a", { href: `#/status?${new URLSearchParams({ node: node.name })}`, title: "Every indicator of this system" }, node.name)), el("span", { class: "level-word" }, WORDS[node.worst]), el("span", { class: "muted" }, node.online ? tally(node.status ?? {}) : node.reach.text)),
     reachRow,
     none,
     body,
@@ -94,12 +97,21 @@ export async function render(view) {
   if (!answer.ok) return view.replaceChildren(el("p", { class: "error status-view" }, answer.data?.error ?? `The hub answered HTTP ${answer.status}.`));
   const fleet = answer.data;
   const worst = LEVELS.find((level) => fleet[level] > 0 && level !== "gray") ?? "gray";
+  const wanted = readState().get("node");
+  const one = fleet.nodes.find((n) => n.name === wanted);
+  const body = one
+    ? systemTab(one)
+    : [
+        el("p", { class: "fleet-line" }, mark(worst), el("strong", {}, ` Fleet: ${tally(fleet)}`), el("span", { class: "muted" }, ` across ${fleet.nodes.length} ${fleet.nodes.length === 1 ? "node" : "nodes"}`)),
+        wanted ? el("p", { class: "error" }, `This hub knows no node named ${wanted}.`) : null,
+        el("div", { class: "status-cards" }, fleet.nodes.map(card)),
+      ];
   view.replaceChildren(
     el(
       "div",
       { class: "status-view" },
-      el("p", { class: "fleet-line" }, mark(worst), el("strong", {}, ` Fleet: ${tally(fleet)}`), el("span", { class: "muted" }, ` across ${fleet.nodes.length} ${fleet.nodes.length === 1 ? "node" : "nodes"}`)),
-      el("div", { class: "status-cards" }, fleet.nodes.map(card)),
+      tabs(fleet.nodes, one?.name),
+      body,
       el("p", { class: "muted legend" }, mark("red"), " action needed ", mark("yellow"), " attention ", mark("green"), " OK ", mark("gray"), " unknown: not measured, never counted as good. Limits are in each node's thresholds file (config/status.toml)."),
     ),
   );

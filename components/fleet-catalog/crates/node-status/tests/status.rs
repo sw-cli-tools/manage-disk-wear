@@ -849,3 +849,26 @@ fn a_mac_container_is_one_space_judged_by_its_own_size() {
         "5% of the container, not 79% of the volume"
     );
 }
+
+#[test]
+fn a_drive_that_reports_its_temperature_is_judged_on_it() {
+    let rules = load(None).expect("defaults");
+    let at = |celsius: Option<f64>| {
+        let mut d = drive(20.0, 0.2);
+        d.temperature_c = celsius;
+        let s = status(
+            &facts("large12", vec![d], vec![fs("/", 500, 300)]),
+            None,
+            &rules,
+            NOW,
+        );
+        s.indicators
+            .iter()
+            .find(|i| i.id == "drive-temperature")
+            .map(|i| (i.level, i.text.clone()))
+    };
+    assert_eq!(at(Some(41.0)), Some((Level::Green, "41 C".to_string())));
+    assert_eq!(at(Some(60.0)).map(|l| l.0), Some(Level::Yellow));
+    assert_eq!(at(Some(73.0)).map(|l| l.0), Some(Level::Red));
+    assert_eq!(at(None), None, "no reading, no line");
+}

@@ -21,6 +21,7 @@ fn facts() -> NodeFacts {
             cpus: Some(24),
             memory_bytes: Some(256 * 1024 * 1024 * 1024),
             uptime_seconds: Some(3 * 86400 + 2 * 3600 + 5),
+            ..HostFacts::default()
         },
         filesystems: vec![FileSystem {
             mount_point: "/home".to_string(),

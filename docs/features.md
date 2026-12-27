@@ -11,8 +11,9 @@ view (CLN-2..4), and the model inventory with NVIDIA GPU
 telemetry in a Models view (LLM-1, LLM-2, GPU-1), and model
 servers with start, stop and status (LLM-3..5), launching an
 agent session with a declared CLI and model (PTY-5, CAT-6),
-and the status indicators with the fleet Status page (STA-1..9,
-STA-11..14, STA-26..29);
+and the status indicators with the fleet Status page and a tab
+per system (STA-1..9, STA-11..14, STA-16, STA-18..21, STA-23,
+STA-26..29);
 everything else here is design. `docs/plan.md` says what is done and what is next. This document
 describes the web front-end for managing projects across the Mac
 and Arch Linux systems, the node manager that backs it, and the

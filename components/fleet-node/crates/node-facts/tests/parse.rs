@@ -97,9 +97,9 @@ fn junk_df_output_is_empty_not_a_panic() {
 #[test]
 fn meminfo_total() {
     let text = "MemTotal:       16473148 kB\nMemFree:        15107412 kB\n";
-    assert_eq!(parse_meminfo(text), Some(16_473_148 * 1024));
-    assert_eq!(parse_meminfo("MemFree: 1 kB\n"), None);
-    assert_eq!(parse_meminfo("MemTotal: lots kB\n"), None);
+    assert_eq!(parse_meminfo(text, "MemTotal"), Some(16_473_148 * 1024));
+    assert_eq!(parse_meminfo("MemFree: 1 kB\n", "MemTotal"), None);
+    assert_eq!(parse_meminfo("MemTotal: lots kB\n", "MemTotal"), None);
 }
 
 #[test]
@@ -108,4 +108,34 @@ fn macos_boot_time() {
     assert_eq!(parse_boottime(&text, 1_798_077_353), Some(3600));
     assert_eq!(parse_boottime(&text, 5), None, "clock before boot");
     assert_eq!(parse_boottime("nonsense", 5), None);
+}
+
+#[test]
+fn memory_swap_and_load_are_read_from_each_system_s_own_text() {
+    use node_facts::facts::{parse_load, parse_swapusage};
+    let meminfo = "MemTotal:       16473148 kB\nMemFree:          200 kB\nMemAvailable:    8000000 kB\nSwapCached:  5 kB\nSwapTotal:       4194300 kB\nSwapFree:        1048575 kB\n";
+    assert_eq!(
+        parse_meminfo(meminfo, "MemAvailable"),
+        Some(8_000_000 * 1024)
+    );
+    assert_eq!(parse_meminfo(meminfo, "SwapTotal"), Some(4_194_300 * 1024));
+    assert_eq!(parse_meminfo(meminfo, "SwapFree"), Some(1_048_575 * 1024));
+    assert_eq!(parse_meminfo(meminfo, "Swap"), None, "a key, not a prefix");
+    assert_eq!(
+        parse_load("0.52 0.41 0.30 1/823 4242\n"),
+        Some([0.52, 0.41, 0.30])
+    );
+    assert_eq!(parse_load("{ 1.82 1.71 1.65 }\n"), Some([1.82, 1.71, 1.65]));
+    assert_eq!(parse_load("0.5 high 0.3"), None);
+    assert_eq!(parse_load(""), None);
+    let swap = "total = 2048.00M  used = 1024.50M  free = 1023.50M  (encrypted)";
+    assert_eq!(
+        parse_swapusage(swap),
+        Some((2048 * 1024 * 1024, 1_074_266_112))
+    );
+    assert_eq!(
+        parse_swapusage("total = 0.00M  used = 0.00M  free = 0.00M"),
+        Some((0, 0))
+    );
+    assert_eq!(parse_swapusage("total = lots"), None);
 }

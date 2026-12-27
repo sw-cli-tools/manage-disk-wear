@@ -34,3 +34,34 @@ pub fn collect(config: &NodeConfig, df: &Path) -> NodeFacts {
         drives,
     }
 }
+
+/// The 1, 5 and 15 minute load averages from Linux
+/// `/proc/loadavg` text (`0.52 0.41 0.30 1/823 4242`) or macOS
+/// `sysctl -n vm.loadavg` text (`{ 1.82 1.71 1.65 }`).
+pub fn parse_load(text: &str) -> Option<[f64; 3]> {
+    let mut numbers = text
+        .split_whitespace()
+        .filter(|word| *word != "{")
+        .map(str::parse::<f64>);
+    let mut next = || numbers.next()?.ok().filter(|n| n.is_finite() && *n >= 0.0);
+    Some([next()?, next()?, next()?])
+}
+
+/// Swap total and used, in bytes, from macOS `sysctl -n
+/// vm.swapusage` text (`total = 2048.00M  used = 1024.50M  free
+/// = 1023.50M  (encrypted)`).
+pub fn parse_swapusage(text: &str) -> Option<(u64, u64)> {
+    let field = |name: &str| {
+        let (_, rest) = text.split_once(&format!("{name} = "))?;
+        let word = rest.split_whitespace().next()?;
+        let scale = match word.chars().last()? {
+            'K' => 1024.0,
+            'M' => 1024.0 * 1024.0,
+            'G' => 1024.0 * 1024.0 * 1024.0,
+            _ => return None,
+        };
+        let amount: f64 = word[..word.len() - 1].parse().ok()?;
+        (amount >= 0.0).then_some((amount * scale) as u64)
+    };
+    Some((field("total")?, field("used")?))
+}

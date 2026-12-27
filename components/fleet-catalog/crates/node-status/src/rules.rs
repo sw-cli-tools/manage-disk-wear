@@ -51,6 +51,8 @@ pub struct DriveRules {
     pub power_on_hours: Option<Limits>,
     #[serde(default)]
     pub bad_sectors: Option<Limits>,
+    #[serde(default)]
+    pub temperature: Option<Limits>,
 }
 
 /// The `[service_life]` table: years, by what the drive is.
@@ -141,6 +143,28 @@ pub struct RulesFile {
     pub power_on_hours: Option<Limits>,
     #[serde(default)]
     pub bad_sectors: Option<Limits>,
+    /// Drive temperature, degrees Celsius.
+    #[serde(default)]
+    pub temperature: Option<Limits>,
+    /// Memory available, percent of installed.
+    #[serde(default)]
+    pub memory: Option<Limits>,
+    /// Swap in use, percent of swap space.
+    #[serde(default)]
+    pub swap: Option<Limits>,
+    /// Load per CPU: yellow by the 1-minute average, red by the
+    /// 15-minute one.
+    #[serde(default)]
+    pub load: Option<Limits>,
+    /// GPU memory free, percent.
+    #[serde(default)]
+    pub gpu_memory: Option<Limits>,
+    /// GPU temperature, degrees Celsius.
+    #[serde(default)]
+    pub gpu_temperature: Option<Limits>,
+    /// Days until the node's TLS certificate expires.
+    #[serde(default)]
+    pub certificate: Option<Limits>,
     #[serde(default)]
     pub space: Space,
     #[serde(default)]
@@ -165,6 +189,7 @@ pub struct DriveLimits {
     pub service_life: Limits,
     pub power_on_hours: Limits,
     pub bad_sectors: Limits,
+    pub temperature: Limits,
 }
 
 /// The limits one file system is judged by, all resolved.
@@ -259,6 +284,7 @@ impl Rules {
             },
             power_on_hours: pick(|r| r.power_on_hours, |t| t.power_on_hours),
             bad_sectors: pick(|r| r.bad_sectors, |t| t.bad_sectors),
+            temperature: pick(|r| r.temperature, |t| t.temperature),
         }
     }
 

@@ -79,6 +79,45 @@ red = 60000.0
 yellow = 1.0
 red = 50.0
 
+# Drive temperature in degrees Celsius, from the same reading.
+[temperature]
+yellow = 60.0
+red = 70.0
+
+# Memory a new program could use, as a percentage of installed
+# memory (Linux; not read on macOS, where it shows as unknown).
+[memory]
+yellow = 15.0
+red = 5.0
+
+# Swap in use, as a percentage of the swap space.
+[swap]
+yellow = 50.0
+red = 90.0
+
+# Load per CPU: yellow when the 1-minute average reaches the
+# yellow limit, red when the 15-minute average reaches the red
+# one (a short burst is not an alarm).
+[load]
+yellow = 1.0
+red = 2.0
+
+# GPU memory free, percent. A GPU filled by a model server on
+# purpose will sit here: raise the limits on such a node.
+[gpu_memory]
+yellow = 10.0
+red = 3.0
+
+# GPU temperature in degrees Celsius.
+[gpu_temperature]
+yellow = 80.0
+red = 90.0
+
+# Days until this node's TLS certificate expires.
+[certificate]
+yellow = 30.0
+red = 7.0
+
 # Whether a hub reaches a node: minutes since it last answered.
 # A node named in expected_offline (a laptop that sleeps) is
 # shown as unknown while offline, not as yellow or red. Judged by
@@ -116,7 +155,8 @@ red_build_pct = 50.0
 # Overrides. A [[drive]] applies to the drives it matches: all of
 # a node (node), one drive (serial or device), or both; it may
 # set any of wear_used, wear_rate, time_left, spare,
-# snapshot_age, service_life, power_on_hours, bad_sectors, and what it leaves out falls back to the tables
+# snapshot_age, service_life, power_on_hours, bad_sectors,
+# temperature, and what it leaves out falls back to the tables
 # above. A later override wins over an earlier one.
 #
 # A drive that cannot be replaced deserves stricter limits:

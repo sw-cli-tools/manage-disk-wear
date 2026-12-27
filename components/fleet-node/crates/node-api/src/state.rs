@@ -47,6 +47,9 @@ pub struct AppState {
     pub models: models_api::Models,
     /// The thresholds the status indicators are judged by.
     pub rules: Arc<node_status::Rules>,
+    /// The last valid second of the TLS certificate being served,
+    /// or why it is not known; `None` without TLS.
+    pub cert_not_after: Option<Result<i64, String>>,
     /// Wakes the background scan ahead of its schedule.
     pub rescan: Arc<tokio::sync::Notify>,
 }

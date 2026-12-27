@@ -472,6 +472,13 @@ the hub's thresholds file so it is shown as unknown instead:
 expected_offline = ["max"]
 ```
 
+The tabs above the cards open one machine at a time
+(`#/status?node=<name>`): every indicator of that machine in one
+table, with the limits each was judged by and when it was
+measured. Besides drives and space it lists memory, swap, load
+per CPU, each GPU's free memory and temperature, model servers
+that are failing, and the days left on the TLS certificate.
+
 Every machine needs the current build for its card to fill in:
 a node manager from before this step answers the hub but serves
 no status, and its card says so.
@@ -535,6 +542,38 @@ Declared values win over detected ones. Only tmux sessions are
 cataloged: an agent started outside tmux is not seen. The hub
 picks sessions up with its regular pull, so the column can lag
 by `[hub] poll_secs`.
+
+## Updating a machine
+
+Whenever the branch has new commits you want (new indicators, a
+fix), on each machine:
+
+```bash
+git pull --ff-only
+```
+
+```bash
+(cd components/fleet-node && cargo build --release)
+```
+
+```bash
+(cd components/wear-telemetry && cargo build --release)
+```
+
+Then stop `fleetctl serve` on that machine (Ctrl-C where it
+runs) and start it again with the same command. Building while
+it runs is safe: the running program keeps the old binary until
+it is restarted. A restart drops open browser terminals, which
+reconnect; tmux sessions, agents and model servers keep running.
+
+The order of machines does not matter. Old and new node managers
+work together: a hub shows what each node serves, so a node not
+yet updated simply lacks the newer lines. Update the hub you
+browse first if you want the new pages at once, then the others
+when convenient. Changes to `config/nodes/<host>.toml`, the
+models file or the thresholds file also need only the restart,
+not a build. `wearctl snapshot` and `fleetctl status` are run
+fresh each time, so they pick up a new build by themselves.
 
 ## Running as a service
 

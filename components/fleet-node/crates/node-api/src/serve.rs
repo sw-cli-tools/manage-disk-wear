@@ -97,6 +97,11 @@ pub fn prepare(config: &Path) -> Result<(NodeConfig, AppState, SocketAddr), Stri
     let rules = Arc::new(node_status::rules::load(thresholds)?);
     let state = AppState {
         rules,
+        cert_not_after: config
+            .serve
+            .tls_cert
+            .as_deref()
+            .map(fleet_tls::server::not_after),
         models,
         servers,
         node: Arc::from(config.node.name.as_str()),

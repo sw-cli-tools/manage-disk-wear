@@ -156,7 +156,8 @@ pub enum Command {
     /// time left, free space; each ok, ATTENTION, ACTION or
     /// unknown by the thresholds.
     #[command(
-        long_about = "Show this node's status indicators: for each drive the wear \
+        long_about = "Show this node's status indicators: memory, swap, load, GPUs, model servers \
+and the TLS certificate as they are now, and for each drive the wear \
 used, the wear rate per month, the time left at that rate, spare blocks, health and \
 the age of the reading; for each file system the free space. Each is judged ok \
 (green), ATTENTION (yellow) or ACTION (red) by the thresholds in the file named by \
@@ -422,13 +423,25 @@ fn status(config: &std::path::Path, format: Format, df: &std::path::Path) -> i32
         .and_then(|node| {
             let thresholds = node.status.as_ref().map(|s| s.thresholds.as_path());
             let rules = node_status::rules::load(thresholds)?;
-            let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-            Ok(node_status::status(
-                &node_facts::collect(&node, df),
-                None,
-                &rules,
-                &now,
-            ))
+            let clock = chrono::Local::now();
+            let now = clock.to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+            let facts = node_facts::collect(&node, df);
+            let stored = node_status::status(&facts, None, &rules, &now);
+            // As the node manager does: GPUs and model servers
+            // as they are now, and the configured certificate.
+            let servers = servers(config)?;
+            let gpu = gpu_facts::collect(&servers.nvidia_smi);
+            let list = model_serve::status::list(&servers).servers;
+            let cert = node.serve.tls_cert.as_deref();
+            let cert = cert.map(fleet_tls::server::not_after);
+            let seen = host_status::Now {
+                host: Some(&facts.host),
+                gpu: Some(&gpu),
+                servers: &list,
+                cert_not_after: cert.as_ref(),
+                now_unix: clock.timestamp(),
+            };
+            Ok(host_status::with(stored, &seen, &rules))
         });
     match judged {
         Ok(status) => node_status::report::run(&status, format_name(format)),

@@ -372,6 +372,7 @@ dependencies = [
  "tokio-rustls",
  "ureq",
  "webpki-roots 1.0.12",
+ "x509-parser",
 ]
 
 [[package]]

@@ -577,9 +577,9 @@ indicators. Three steps, in order:
    (STA-11) moved to step 2: only a hub can judge it.
 2. `fleet-status-overview` [DONE, step 052]: the fleet overview
    page (STA-6, STA-9, STA-11, STA-14).
-3. `fleet-status-system-tab`: the per-system status tab
-   (STA-7), then the P2 indicators that need no new collection
-   (STA-16, STA-18..21, STA-23).
+3. `fleet-status-system-tab` [DONE, step 053]: the per-system
+   status tab (STA-7) and the P2 indicators STA-16, STA-18..21,
+   STA-23.
 
 #### Saga 9 step 1 as built (step 051)
 
@@ -735,6 +735,46 @@ free is available / container size, the volumes of one container
 there is one, and mounts under `/private/var/run/` are not
 judged. Tested with the numbers from the report; not re-run on a
 Mac.
+
+#### Saga 9 step 3 as built (step 053)
+
+- Status tab per system (STA-7): the Status view has a tab
+  strip, "Fleet" and one tab per node with its level
+  (`#/status?node=<name>`; a card's name links to it). The tab
+  is one table, worst first: level, indicator, what it is of,
+  value, the limits it was judged by, when it was measured, and
+  what to do, with a link for yellow and red lines. How the hub
+  reaches the node is its first row. On a narrow screen each
+  indicator is a block instead of a table row.
+- New indicators, all with limits in the thresholds file:
+  drive temperature (STA-16, `[temperature]` 60/70 C, per-drive
+  override), memory available (STA-18, `[memory]` 15/5 percent;
+  Linux only, unknown on macOS), swap in use (`[swap]` 50/90
+  percent; no line without swap), load per CPU (STA-19, `[load]`:
+  yellow by the 1-minute average at 1.0, red by the 15-minute
+  average at 2.0), GPU memory free and GPU temperature per GPU
+  (STA-20, `[gpu_memory]` 10/3 percent, `[gpu_temperature]`
+  80/90 C; no lines without a GPU source), model servers
+  (STA-21: yellow when running but not answering past its start
+  time, red when its program ended; a stopped server has no
+  line), TLS certificate (STA-23, `[certificate]` 30/7 days; no
+  line without TLS).
+- Memory, swap, load, GPUs and model servers are looked at when
+  the status is asked for, not at the node's last scan.
+- A fifth crate in `fleet-models`, `host-status`, judges these
+  and adds them to the status `node-status` makes; it sits
+  there because it reads GPU and model server types.
+  `fleet-tls` reads a certificate's expiry. `fleetctl status`
+  prints the same lines.
+
+Checked on Linux: hub and nodes as real programs with a
+stand-in `nvidia-smi` replaying the committed sample, two
+stand-in model servers (one ended, one silent), a certificate
+from `fleetctl tls cert`; the tab in Chromium at desktop width
+light and dark and at phone width. Not checked: a real GPU, a
+real model server, macOS (swap and load parsing are tested from
+sample text only), Safari, Firefox. Not built: STA-10, STA-15,
+STA-17, STA-22, STA-24, STA-25; memory available on macOS.
 
 ## Per-node work [OPEN, IN PARALLEL]
 

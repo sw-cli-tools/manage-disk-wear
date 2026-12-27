@@ -37,3 +37,17 @@ pub fn config(cert: &Path, key: &Path) -> Result<ServerTls, String> {
     config.alpn_protocols = vec![b"http/1.1".to_vec()];
     Ok(Arc::new(config))
 }
+
+/// The last second (Unix time) at which the first certificate in
+/// the PEM file `cert` is valid.
+pub fn not_after(cert: &Path) -> Result<i64, String> {
+    let unreadable = |why: String| format!("cannot read TLS certificate {}: {why}", cert.display());
+    let first = CertificateDer::pem_file_iter(cert)
+        .map_err(|e| unreadable(e.to_string()))?
+        .next()
+        .ok_or_else(|| format!("no certificate in {}", cert.display()))?
+        .map_err(|e| unreadable(e.to_string()))?;
+    let (_, parsed) =
+        x509_parser::parse_x509_certificate(&first).map_err(|e| unreadable(e.to_string()))?;
+    Ok(parsed.validity().not_after.timestamp())
+}

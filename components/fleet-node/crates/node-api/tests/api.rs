@@ -68,6 +68,7 @@ fn state(token: Option<&str>) -> AppState {
         remote_clean: false,
         models: models_api::Models::default(),
         rules: Arc::new(node_status::rules::load(None).expect("defaults")),
+        cert_not_after: None,
         servers: model_serve::Servers::of(
             None,
             model_serve::Tmux {

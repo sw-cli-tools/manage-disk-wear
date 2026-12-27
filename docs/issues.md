@@ -412,3 +412,15 @@ unknown  Wear reading age  drives  no wear readings stored for this node: run we
 - `wearctl snapshot`: exists since step 055-wearctl-snapshot
   (`wearctl snapshot --config config/fleet-mac.toml --store
   snapshots`). Not run on a Mac yet.
+
+## ISSUE-13: a tmux socket given as a path starts nothing
+
+2026-12-27, coordinating session, Linux test run. With
+`[terminal] tmux_socket = "/some/dir/tmux.sock"`, `fleetctl
+server start <name>` prints "started ... in tmux session
+model-<name>" and exits 0, but no session exists afterwards and
+`fleetctl servers` lists the server as stopped. The value is a
+socket name (`tmux -L`), not a path; with a plain name
+("fleet-b") everything works. To do: refuse a value containing
+`/` when the configuration loads, and make `server start` check
+that the session exists before saying so. Not fixed.

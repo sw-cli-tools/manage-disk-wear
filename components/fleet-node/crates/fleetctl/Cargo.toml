@@ -16,6 +16,7 @@ fleet-tls.workspace = true
 gpu-facts.workspace = true
 model-inventory.workspace = true
 model-serve.workspace = true
+host-status.workspace = true
 node-api.workspace = true
 node-facts.workspace = true
 node-status.workspace = true

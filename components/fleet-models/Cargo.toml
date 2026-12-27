@@ -5,7 +5,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/model-inventory", "crates/gpu-facts", "crates/models-api", "crates/model-serve"]
+members = ["crates/model-inventory", "crates/gpu-facts", "crates/models-api", "crates/model-serve", "crates/host-status"]
 
 [workspace.package]
 version = "0.1.0"
@@ -25,4 +25,7 @@ tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 model-inventory = { path = "crates/model-inventory" }
 gpu-facts = { path = "crates/gpu-facts" }
+model-serve = { path = "crates/model-serve" }
+catalog-types = { path = "../fleet-catalog/crates/catalog-types" }
+node-status = { path = "../fleet-catalog/crates/node-status" }
 ureq = { version = "2", default-features = false }

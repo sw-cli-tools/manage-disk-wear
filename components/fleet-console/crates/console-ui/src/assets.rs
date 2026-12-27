@@ -1,7 +1,7 @@
 //! The embedded UI files, by the path a browser asks for.
 
 /// Request path, content type, and content of every UI file.
-const FILES: [(&str, &str, &str); 15] = [
+const FILES: [(&str, &str, &str); 16] = [
     (
         "/",
         "text/html; charset=utf-8",
@@ -36,6 +36,11 @@ const FILES: [(&str, &str, &str); 15] = [
         "/assets/models.js",
         "text/javascript; charset=utf-8",
         include_str!("../assets/models.js"),
+    ),
+    (
+        "/assets/status-node.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../assets/status-node.js"),
     ),
     (
         "/assets/status.js",

@@ -143,6 +143,31 @@ pub fn advice(id: &str, level: Level) -> Option<&'static str> {
         ("unexpected", _) => {
             "Check this reading by hand (smartctl -x on the node); it may be a swapped drive, a bridge that misreports, or a fault."
         }
+        ("drive-temperature", _) => {
+            "Check this drive's airflow and what is writing to it; heat shortens its life."
+        }
+        ("memory", _) => {
+            "Find what is using the memory (the node's terminal: top); a model server or a build may need moving to another node."
+        }
+        ("swap", _) => {
+            "This node is swapping, which writes to its drive: stop or move what does not fit in memory."
+        }
+        ("load", _) => {
+            "More is running than this node has CPUs for: move a build or an agent to another node."
+        }
+        ("gpu-memory", _) => {
+            "Stop a model server on this GPU, or run a smaller model, before starting another."
+        }
+        ("gpu-temperature", _) => "Check this GPU's cooling and load.",
+        ("model-server", _) => {
+            "Open the server's console in the Models view to see why, then restart it."
+        }
+        ("certificate", Level::Red) => {
+            "Issue a new certificate for this node now (fleetctl tls cert) and restart its node manager: browsers and hubs refuse an expired one."
+        }
+        ("certificate", _) => {
+            "Issue a new certificate for this node (fleetctl tls cert) and restart its node manager."
+        }
         ("snapshot-age", _) => "Run wearctl snapshot on this node and check that it runs daily.",
         ("reachability", _) => {
             "Check that the machine is on and that its node manager (fleetctl serve) runs."

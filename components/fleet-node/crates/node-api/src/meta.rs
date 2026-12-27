@@ -102,15 +102,28 @@ pub async fn status(State(state): State<AppState>) -> Response {
         let wait = json!({ "error": "the first scan has not finished yet" });
         return (axum::http::StatusCode::SERVICE_UNAVAILABLE, Json(wait)).into_response();
     };
-    let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    let report = Some(&snapshot.report);
-    Json(node_status::status(
-        &snapshot.facts,
-        report,
-        &state.rules,
-        &now,
-    ))
-    .into_response()
+    let clock = chrono::Local::now();
+    let now = clock.to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    // Drives, space and build output come from the latest scan;
+    // memory, load, GPUs and model servers are looked at now.
+    let servers = state.servers.clone();
+    let looked = tokio::task::spawn_blocking(move || {
+        let list = model_serve::status::list(&servers).servers;
+        let gpu = gpu_facts::collect(&servers.nvidia_smi);
+        (node_facts::host::host_facts(), gpu, list)
+    });
+    let Ok((host, gpu, list)) = looked.await else {
+        return axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let stored = node_status::status(&snapshot.facts, Some(&snapshot.report), &state.rules, &now);
+    let seen = host_status::Now {
+        host: Some(&host),
+        gpu: Some(&gpu),
+        servers: &list,
+        cert_not_after: state.cert_not_after.as_ref(),
+        now_unix: clock.timestamp(),
+    };
+    Json(host_status::with(stored, &seen, &state.rules)).into_response()
 }
 
 /// `GET /v1/health`: alive, and when the served scan was made.
