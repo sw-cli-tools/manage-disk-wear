@@ -1,0 +1,9 @@
+number = 61
+slug = "beast48-browser-tests"
+status = "pending"
+description = "On beast48, after beast48-fleet-hub and after updating and restarting (docs/f..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T18:56:25"
+commits = []
+reserved_for = "beast48"

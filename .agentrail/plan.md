@@ -814,15 +814,23 @@ is within a row, left to right, and the hub last.
 
 | Machine | Steps, in order |
 | --- | --- |
-| large12 (Arch, hub) | `large12-fleet-node`, `large12-wear-baseline`, `large12-fleet-hub` (after the other machines' `-fleet-node` steps), `large12-models-config` |
-| beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline`, `beast48-fleet-hub`, `beast48-models-config` |
-| max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline`, `max-session-catalog-check`, `max-fleet-hub`, `max-models-config` |
-| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline`, `super-fleet-hub`, `super-models-config` |
+| large12 (Arch, hub) | `large12-fleet-node`, `large12-wear-baseline`, `large12-fleet-hub` (after the other machines' `-fleet-node` steps), `large12-models-config`, `large12-browser-tests` |
+| beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline`, `beast48-fleet-hub`, `beast48-models-config`, `beast48-browser-tests` |
+| max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline`, `max-session-catalog-check`, `max-fleet-hub`, `max-models-config`, `max-browser-tests` |
+| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline`, `super-fleet-hub`, `super-models-config`, `super-browser-tests` |
 
 The `-fleet-hub` steps make every machine able to serve the
 console (`docs/fleet-setup.md`, "Every machine a hub"); each
 needs the other three node managers answering first. large12's
 also covers terminals and TLS.
+
+The `-browser-tests` steps check the console in a real browser
+on each machine, driven by that machine's agent through the
+Claude in Chrome extension: `docs/browser-tests.md` is the
+script (read-only cases; results in
+`docs/<host>/browser-tests.md`, failures in `docs/issues.md`).
+They come after that machine's `-fleet-hub` step and can be run
+again after any update.
 
 The `-wear-baseline` steps are the per-machine half of step 009;
 when all four are closed, the coordinating session writes

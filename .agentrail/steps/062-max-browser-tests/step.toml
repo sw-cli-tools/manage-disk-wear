@@ -1,0 +1,9 @@
+number = 62
+slug = "max-browser-tests"
+status = "pending"
+description = "On max, after max-fleet-hub and after updating and restarting (docs/fleet-set..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T18:56:25"
+commits = []
+reserved_for = "max"
