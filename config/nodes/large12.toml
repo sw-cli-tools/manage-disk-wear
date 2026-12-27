@@ -26,6 +26,17 @@ snapshots = "snapshots"
 # interface and name a file holding a long random token (keep
 # that file out of the repository).
 [serve]
-bind = "127.0.0.1:7600"
-# token_file = "/etc/fleetctl/token"
+bind = "0.0.0.0:7600"
+token_file = "/home/mike/.config/fleetctl/token"
 refresh_secs = 300                 # seconds between background scans
+
+# large12 is also the fleet hub: it serves the console and pulls
+# the other nodes (docs/fleet-setup.md stages 3+). The self entry
+# covers this machine's own node manager.
+[hub]
+enabled = true
+
+[[hub.nodes]]
+name = "large12"
+url = "http://127.0.0.1:7600"
+token_file = "/home/mike/.config/fleetctl/token"
