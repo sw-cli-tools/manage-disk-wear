@@ -54,7 +54,21 @@ pub fn latest(series: &Series, window_days: f64) -> Option<DriveWear> {
         wear_forecast::velocity::Basis::Writes => "writes".to_string(),
         wear_forecast::velocity::Basis::WearReadings => "wear-readings".to_string(),
     });
+    let ata = sample.ata.as_ref();
     Some(DriveWear {
+        // A reading from before kinds were stored: NVMe fields
+        // mean an NVMe drive; anything else stays unknown.
+        kind: sample
+            .kind
+            .clone()
+            .or_else(|| nvme.map(|_| "nvme-ssd".to_string())),
+        power_on_hours: sample.power_on_hours,
+        manufactured: sample.manufactured.clone(),
+        reallocated_sectors: ata.and_then(|a| a.reallocated_sectors),
+        pending_sectors: ata.and_then(|a| a.pending_sectors),
+        uncorrectable_sectors: ata.and_then(|a| a.uncorrectable_sectors),
+        error_log_count: ata.and_then(|a| a.error_log_count),
+        unexpected: wear_forecast::anomaly::unusual(series),
         media_errors: nvme.and_then(|n| n.media_errors),
         wear_pct_per_month: rate
             .and_then(|v| v.wear_pct_per_day)

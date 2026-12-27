@@ -27,6 +27,21 @@ pub fn indicator(fs: &FileSystem, limits: &SpaceLimits) -> Option<Indicator> {
     if limits.ignore || fs.size_bytes == 0 {
         return None;
     }
+    if fs.free_bytes > fs.size_bytes {
+        let text = format!(
+            "free space ({} bytes) is larger than the file system ({} bytes)",
+            fs.free_bytes, fs.size_bytes
+        );
+        let level = catalog_types::Level::Yellow;
+        return Some(measured(
+            "unexpected",
+            "Unexpected reading",
+            &fs.mount_point,
+            level,
+            1.0,
+            text,
+        ));
+    }
     let free_gib = fs.free_bytes as f64 / GIB;
     let size_gib = fs.size_bytes as f64 / GIB;
     // Percent of what ordinary users can use: used + free leaves

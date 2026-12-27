@@ -417,6 +417,20 @@ snapshot` appends to (one reading per drive per run):
 sudo target/release/wearctl snapshot --config config/fleet.toml --store snapshots
 ```
 
+Give each drive its manufacture date in that fleet layout, from
+its label or purchase record, so its age can be judged (a drive
+past its estimated service life is flagged even with no errors;
+a hard disk at 10 years, an SSD at 12):
+
+```toml
+[[devices]]
+path = "/dev/sda"
+manufactured = "2015-03"
+```
+
+A drive that gives no S.M.A.R.T. reading at all (some USB
+enclosures) is still recorded when it has that date.
+
 Use the fleet layout this machine already uses for `wearctl
 capture`, and the directory its node configuration names under
 `[wear] snapshots`. Run it once a day (a systemd timer or

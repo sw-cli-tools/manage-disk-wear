@@ -51,6 +51,34 @@ red = 0.0
 yellow = 2.0
 red = 7.0
 
+# A drive's age against its estimated service life, in years
+# since it was made. The date is devices[].manufactured in the
+# fleet layout that wearctl snapshot reads: drives do not report
+# it and it is never guessed. A drive past its service life is
+# red even when it reports no errors.
+[service_life.hard_disk]
+yellow = 7.0
+red = 10.0
+
+[service_life.ssd]
+yellow = 8.0
+red = 12.0
+
+# Drives whose kind is not known (no S.M.A.R.T. reading).
+[service_life.other]
+yellow = 7.0
+red = 10.0
+
+# Hours a hard disk has been powered on.
+[power_on_hours]
+yellow = 40000.0
+red = 60000.0
+
+# Reallocated, pending and uncorrectable sectors, added up.
+[bad_sectors]
+yellow = 1.0
+red = 50.0
+
 # Whether a hub reaches a node: minutes since it last answered.
 # A node named in expected_offline (a laptop that sleeps) is
 # shown as unknown while offline, not as yellow or red. Judged by
@@ -88,7 +116,7 @@ red_build_pct = 50.0
 # Overrides. A [[drive]] applies to the drives it matches: all of
 # a node (node), one drive (serial or device), or both; it may
 # set any of wear_used, wear_rate, time_left, spare,
-# snapshot_age, and what it leaves out falls back to the tables
+# snapshot_age, service_life, power_on_hours, bad_sectors, and what it leaves out falls back to the tables
 # above. A later override wins over an earlier one.
 #
 # A drive that cannot be replaced deserves stricter limits:

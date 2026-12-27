@@ -1,10 +1,14 @@
-//! The indicators of one drive, from its latest stored wear
-//! reading and the rates over its history (STA-1..3, STA-12,
-//! STA-13). What a drive does not report is gray, with the
+//! The indicators of one drive, from its latest stored reading
+//! and the rates over its history (STA-1..3, STA-12, STA-13,
+//! STA-26..29). Which indicators a drive has follows from what
+//! it is and what it reports (STA-27): an NVMe SSD has wear
+//! lines, a hard disk has sector counts and power-on hours, and
+//! every drive has an age. A line a kind cannot have is left
+//! out; one it should have but does not report is gray, with the
 //! reason.
 
 use catalog_types::{DriveWear, Indicator, Level};
-use chrono::DateTime;
+use chrono::{DateTime, NaiveDate};
 
 use crate::judge::{gray, judge, limits_text, measured};
 use crate::rules::DriveLimits;
@@ -19,16 +23,25 @@ pub fn indicators(drive: &DriveWear, limits: &DriveLimits, now: &str) -> Vec<Ind
         Some(model) => format!("{} ({model})", drive.device),
         None => drive.device.clone(),
     };
-    let mut found = wear(drive, limits, &subject);
+    let mut found = match drive.kind.as_deref() {
+        Some("nvme-ssd") => wear(drive, limits, &subject),
+        Some("sata-ssd") => {
+            let why = "SATA wear attributes differ by vendor and are not read yet";
+            vec![gray("wear-used", "Wear used", &subject, why)]
+        }
+        _ => Vec::new(),
+    };
     found.extend(condition(drive, limits, &subject));
-    found.push(age(drive, limits, &subject, now));
+    found.extend(life(drive, limits, &subject, now));
+    found.extend(freshness(drive, limits, &subject, now));
     for indicator in &mut found {
         indicator.measured_at = Some(drive.collected_at.clone());
     }
     found
 }
 
-/// Wear used, wear rate, and the time left at that rate.
+/// Wear used, wear rate, the time left at that rate, and the
+/// spare blocks against the vendor's line (NVMe).
 fn wear(drive: &DriveWear, limits: &DriveLimits, subject: &str) -> Vec<Indicator> {
     let used = match drive.wear_pct {
         Some(pct) => {
@@ -122,100 +135,190 @@ fn wear(drive: &DriveWear, limits: &DriveLimits, subject: &str) -> Vec<Indicator
             "needs a wear percentage and a wear rate",
         ),
     };
-    vec![used, rate, left]
-}
-
-/// Spare blocks against the vendor's line, and the health flags.
-fn condition(drive: &DriveWear, limits: &DriveLimits, subject: &str) -> Vec<Indicator> {
-    let mut found = Vec::new();
+    let mut found = vec![used, rate, left];
     if let (Some(spare), Some(line)) = (drive.spare_pct, drive.spare_threshold_pct) {
         let text = format!("{spare:.0}% spare, vendor alarm at {line:.0}%");
-        let mut made = measured(
-            "spare",
-            "Spare blocks",
-            subject,
-            judge(spare - line, limits.spare),
-            spare,
-            text,
-        );
+        let level = judge(spare - line, limits.spare);
+        let mut made = measured("spare", "Spare blocks", subject, level, spare, text);
         made.limits = Some(limits_text(limits.spare, " points above the alarm"));
         found.push(made);
     }
+    found
+}
+
+/// The health flags, and the bad sectors of an ATA drive.
+fn condition(drive: &DriveWear, limits: &DriveLimits, subject: &str) -> Vec<Indicator> {
+    let (id, label) = ("drive-health", "Drive health");
     let failed = drive.health.as_deref().is_some_and(|h| h != "passed");
-    let errors = drive.media_errors;
-    let health = match (failed, errors, &drive.health) {
-        (true, _, _) => measured(
-            "drive-health",
-            "Drive health",
-            subject,
-            Level::Red,
-            1.0,
-            "S.M.A.R.T. verdict: failed".to_string(),
-        ),
-        (false, Some(n), _) if n > 0 => measured(
-            "drive-health",
-            "Drive health",
-            subject,
-            Level::Yellow,
-            n as f64,
-            format!("{n} media errors"),
-        ),
-        (false, Some(_), _) => measured(
-            "drive-health",
-            "Drive health",
-            subject,
-            Level::Green,
-            0.0,
-            "no media errors".to_string(),
-        ),
-        (false, None, Some(_)) => measured(
-            "drive-health",
-            "Drive health",
-            subject,
-            Level::Green,
-            0.0,
-            "S.M.A.R.T. verdict: passed".to_string(),
-        ),
-        (false, None, None) => gray(
-            "drive-health",
-            "Drive health",
+    let logged = drive.error_log_count.filter(|n| *n > 0);
+    let media = drive.media_errors.filter(|n| *n > 0);
+    let said = drive.health.is_some() || drive.media_errors.is_some();
+    let health = match (failed, media.or(logged), said) {
+        (true, ..) => {
+            let text = "S.M.A.R.T. verdict: failed".to_string();
+            measured(id, label, subject, Level::Red, 1.0, text)
+        }
+        (false, Some(n), _) => {
+            let what = if media.is_some() {
+                "media errors"
+            } else {
+                "errors in the drive's own log"
+            };
+            measured(
+                id,
+                label,
+                subject,
+                Level::Yellow,
+                n as f64,
+                format!("{n} {what}"),
+            )
+        }
+        (false, None, true) => {
+            let text = match &drive.health {
+                Some(_) => "S.M.A.R.T. verdict: passed",
+                None => "no media errors",
+            };
+            measured(id, label, subject, Level::Green, 0.0, text.to_string())
+        }
+        (false, None, false) if drive.kind.is_none() => {
+            gray(id, label, subject, "no S.M.A.R.T. reading from this drive")
+        }
+        (false, None, false) => gray(
+            id,
+            label,
             subject,
             "this drive reports no health verdict or error count",
         ),
     };
-    found.push(health);
+    let mut found = vec![health];
+    let sectors = [
+        drive.reallocated_sectors,
+        drive.pending_sectors,
+        drive.uncorrectable_sectors,
+    ];
+    let ata = matches!(drive.kind.as_deref(), Some("hard-disk" | "sata-ssd"));
+    if sectors.iter().any(Option::is_some) {
+        let [moved, pending, lost] = sectors.map(|n| n.unwrap_or(0));
+        let total = (moved + pending + lost) as f64;
+        let text = format!("{moved} reallocated, {pending} pending, {lost} uncorrectable");
+        let level = judge(total, limits.bad_sectors);
+        let mut made = measured("bad-sectors", "Bad sectors", subject, level, total, text);
+        made.limits = Some(limits_text(limits.bad_sectors, " sectors"));
+        found.push(made);
+    } else if ata {
+        found.push(gray(
+            "bad-sectors",
+            "Bad sectors",
+            subject,
+            "this drive reports no sector counts",
+        ));
+    }
     found
 }
 
-/// How old the latest reading is: a stale reading makes every
-/// other indicator of the drive stale.
-fn age(drive: &DriveWear, limits: &DriveLimits, subject: &str, now: &str) -> Indicator {
-    let parse = |stamp: &str| DateTime::parse_from_rfc3339(stamp).ok();
-    let Some((taken, now)) = parse(&drive.collected_at).zip(parse(now)) else {
-        return gray(
-            "snapshot-age",
-            "Wear reading age",
+/// The drive's age against its service life, from the configured
+/// manufacture date, and a hard disk's power-on hours.
+fn life(drive: &DriveWear, limits: &DriveLimits, subject: &str, now: &str) -> Vec<Indicator> {
+    let (id, label) = ("drive-age", "Drive age");
+    // A date given as a year or a month counts from its start:
+    // the drive is at least that old.
+    let made_on = drive.manufactured.as_deref().and_then(|text| {
+        let mut parts = text.split('-').map(str::parse::<u32>);
+        let year = parts.next()?.ok()?;
+        let month = parts.next().map_or(Some(1), Result::ok)?;
+        let day = parts.next().map_or(Some(1), Result::ok)?;
+        NaiveDate::from_ymd_opt(year as i32, month, day)
+    });
+    let today = DateTime::parse_from_rfc3339(now)
+        .ok()
+        .map(|t| t.date_naive());
+    let age = match (&drive.manufactured, made_on.zip(today)) {
+        (None, _) => {
+            let why = "no manufacture date recorded: add manufactured = \"YYYY-MM\" to this drive in the fleet layout";
+            gray(id, label, subject, why)
+        }
+        (Some(text), None) => gray(
+            id,
+            label,
             subject,
-            "the time of the reading cannot be read",
-        );
-    };
-    let days = ((now - taken).num_seconds() as f64 / 86_400.0).max(0.0);
-    let text = if days < 1.0 {
-        format!("{:.0} hours old", days * 24.0)
-    } else {
-        match days.round() as u64 {
-            1 => "1 day old".to_string(),
-            whole => format!("{whole} days old"),
+            &format!("manufacture date {text:?} cannot be read"),
+        ),
+        (Some(text), Some((made_on, today))) => {
+            let years = ((today - made_on).num_days() as f64 / 365.25).max(0.0);
+            let level = judge(years, limits.service_life);
+            let shown = format!("{years:.1} years old (made {text})");
+            let mut made = measured(id, label, subject, level, years, shown);
+            made.limits = Some(limits_text(limits.service_life, " years"));
+            made
         }
     };
-    let mut made = measured(
-        "snapshot-age",
-        "Wear reading age",
-        subject,
-        judge(days, limits.snapshot_age),
-        days,
-        text,
-    );
-    made.limits = Some(limits_text(limits.snapshot_age, " days"));
-    made
+    let mut found = vec![age];
+    let (id, label) = ("power-on-hours", "Power-on hours");
+    match (drive.kind.as_deref(), drive.power_on_hours) {
+        (Some("hard-disk"), Some(hours)) => {
+            let text = format!(
+                "{hours} hours powered on ({:.1} years)",
+                hours as f64 / 8766.0
+            );
+            let level = judge(hours as f64, limits.power_on_hours);
+            let mut made = measured(id, label, subject, level, hours as f64, text);
+            made.limits = Some(limits_text(limits.power_on_hours, " hours"));
+            found.push(made);
+        }
+        (Some("hard-disk"), None) => {
+            found.push(gray(
+                id,
+                label,
+                subject,
+                "this hard disk reports no power-on hours",
+            ));
+        }
+        _ => {}
+    }
+    found
+}
+
+/// How old the latest reading is (a stale reading makes every
+/// other indicator of the drive stale), and what is unusual
+/// about it: each oddity is yellow, not trusted and not dropped.
+fn freshness(drive: &DriveWear, limits: &DriveLimits, subject: &str, now: &str) -> Vec<Indicator> {
+    let (id, label) = ("snapshot-age", "Reading age");
+    let parse = |stamp: &str| DateTime::parse_from_rfc3339(stamp).ok();
+    let mut odd = drive.unexpected.clone();
+    let age = match parse(&drive.collected_at).zip(parse(now)) {
+        None => gray(id, label, subject, "the time of the reading cannot be read"),
+        Some((taken, now)) => {
+            let days = (now - taken).num_seconds() as f64 / 86_400.0;
+            // More than an hour ahead of this node's clock.
+            if days < -1.0 / 24.0 {
+                odd.push(format!(
+                    "the reading is dated in the future ({})",
+                    drive.collected_at
+                ));
+            }
+            let days = days.max(0.0);
+            let text = match days {
+                d if d < 1.0 => format!("{:.0} hours old", d * 24.0),
+                d if d.round() == 1.0 => "1 day old".to_string(),
+                d => format!("{d:.0} days old"),
+            };
+            let level = judge(days, limits.snapshot_age);
+            let mut made = measured(id, label, subject, level, days, text);
+            made.limits = Some(limits_text(limits.snapshot_age, " days"));
+            made
+        }
+    };
+    let unexpected = |what: String| {
+        measured(
+            "unexpected",
+            "Unexpected reading",
+            subject,
+            Level::Yellow,
+            1.0,
+            what,
+        )
+    };
+    std::iter::once(age)
+        .chain(odd.into_iter().map(unexpected))
+        .collect()
 }

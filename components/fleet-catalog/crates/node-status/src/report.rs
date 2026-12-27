@@ -21,7 +21,12 @@ pub fn status(
     let node = facts.node.as_str();
     let mut indicators: Vec<Indicator> = Vec::new();
     for drive in &facts.drives {
-        let limits = rules.drive(node, drive.serial.as_deref(), &drive.device);
+        let limits = rules.drive(
+            node,
+            drive.serial.as_deref(),
+            &drive.device,
+            drive.kind.as_deref(),
+        );
         indicators.extend(crate::drives::indicators(drive, &limits, now));
     }
     if facts.drives.is_empty() {
@@ -101,6 +106,18 @@ pub fn advice(id: &str, level: Level) -> Option<&'static str> {
         }
         ("wear-used", _) => "Watch the wear rate of this drive; keep write-heavy work off it.",
         ("spare" | "drive-health", _) => "Back up what is on this drive and plan its replacement.",
+        ("drive-age" | "power-on-hours", Level::Red) => {
+            "This drive is past its estimated service life: replace it, and do not keep the only copy of anything on it."
+        }
+        ("drive-age" | "power-on-hours", _) => {
+            "This drive is nearing the end of its estimated service life: plan its replacement."
+        }
+        ("bad-sectors", _) => {
+            "Back up what is on this drive; growing sector counts mean it is failing."
+        }
+        ("unexpected", _) => {
+            "Check this reading by hand (smartctl -x on the node); it may be a swapped drive, a bridge that misreports, or a fault."
+        }
         ("snapshot-age", _) => "Run wearctl snapshot on this node and check that it runs daily.",
         ("reachability", _) => {
             "Check that the machine is on and that its node manager (fleetctl serve) runs."

@@ -45,6 +45,25 @@ pub struct DriveRules {
     pub spare: Option<Limits>,
     #[serde(default)]
     pub snapshot_age: Option<Limits>,
+    #[serde(default)]
+    pub service_life: Option<Limits>,
+    #[serde(default)]
+    pub power_on_hours: Option<Limits>,
+    #[serde(default)]
+    pub bad_sectors: Option<Limits>,
+}
+
+/// The `[service_life]` table: years, by what the drive is.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ServiceLife {
+    #[serde(default)]
+    pub hard_disk: Option<Limits>,
+    #[serde(default)]
+    pub ssd: Option<Limits>,
+    /// Drives whose kind is not known.
+    #[serde(default)]
+    pub other: Option<Limits>,
 }
 
 /// The free-space limits of a file system; `None` falls back.
@@ -117,6 +136,12 @@ pub struct RulesFile {
     #[serde(default)]
     pub snapshot_age: Option<Limits>,
     #[serde(default)]
+    pub service_life: ServiceLife,
+    #[serde(default)]
+    pub power_on_hours: Option<Limits>,
+    #[serde(default)]
+    pub bad_sectors: Option<Limits>,
+    #[serde(default)]
     pub space: Space,
     #[serde(default)]
     pub reachability: Reach,
@@ -136,6 +161,10 @@ pub struct DriveLimits {
     pub time_left: Limits,
     pub spare: Limits,
     pub snapshot_age: Limits,
+    /// Years since the drive was made.
+    pub service_life: Limits,
+    pub power_on_hours: Limits,
+    pub bad_sectors: Limits,
 }
 
 /// The limits one file system is judged by, all resolved.
@@ -190,9 +219,16 @@ pub fn load(path: Option<&Path>) -> Result<Rules, String> {
 
 impl Rules {
     /// The limits for the drive with `serial` at `device` on
-    /// `node`: the last matching override that sets a limit, then
+    /// `node`, of `kind` (`nvme-ssd`, `sata-ssd`, `hard-disk`, or
+    /// unknown), which picks its service life: the last matching override that sets a limit, then
     /// the node's file, then the defaults.
-    pub fn drive(&self, node: &str, serial: Option<&str>, device: &str) -> DriveLimits {
+    pub fn drive(
+        &self,
+        node: &str,
+        serial: Option<&str>,
+        device: &str,
+        kind: Option<&str>,
+    ) -> DriveLimits {
         let fits = |rule: &&DriveRules| {
             rule.node.as_deref().is_none_or(|n| n == node)
                 && rule.serial.as_deref().is_none_or(|s| Some(s) == serial)
@@ -216,6 +252,13 @@ impl Rules {
             time_left: pick(|r| r.time_left, |t| t.time_left),
             spare: pick(|r| r.spare, |t| t.spare),
             snapshot_age: pick(|r| r.snapshot_age, |t| t.snapshot_age),
+            service_life: match kind {
+                Some("hard-disk") => pick(|r| r.service_life, |t| t.service_life.hard_disk),
+                Some("nvme-ssd" | "sata-ssd") => pick(|r| r.service_life, |t| t.service_life.ssd),
+                _ => pick(|r| r.service_life, |t| t.service_life.other),
+            },
+            power_on_hours: pick(|r| r.power_on_hours, |t| t.power_on_hours),
+            bad_sectors: pick(|r| r.bad_sectors, |t| t.bad_sectors),
         }
     }
 

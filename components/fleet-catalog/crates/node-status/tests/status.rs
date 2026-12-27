@@ -44,6 +44,8 @@ fn drive(wear: f64, rate: f64) -> DriveWear {
         written_tb_per_month: Some(1.0),
         rate_days: Some(29.0),
         rate_basis: Some("writes".to_string()),
+        kind: Some("nvme-ssd".to_string()),
+        manufactured: Some("2024-06".to_string()),
         ..DriveWear::default()
     }
 }
@@ -112,7 +114,7 @@ fn a_value_on_a_limit_takes_the_worse_level_in_either_direction() {
 #[test]
 fn the_defaults_are_the_documented_ones() {
     let rules = load(None).expect("defaults");
-    let d = rules.drive("large12", None, "/dev/nvme0");
+    let d = rules.drive("large12", None, "/dev/nvme0", None);
     assert_eq!((d.wear_used.yellow, d.wear_used.red), (50.0, 80.0));
     assert_eq!((d.wear_rate.yellow, d.wear_rate.red), (0.5, 1.5));
     assert_eq!((d.time_left.yellow, d.time_left.red), (36.0, 12.0));
@@ -155,12 +157,12 @@ fn a_file_replaces_tables_and_overrides_narrow_to_node_drive_and_mount() {
     );
     assert_eq!(
         rules
-            .drive("large12", Some("NV1"), "/dev/nvme0")
+            .drive("large12", Some("NV1"), "/dev/nvme0", None)
             .wear_used
             .red,
         70.0
     );
-    let mac = rules.drive("max", Some("NV1"), "disk0");
+    let mac = rules.drive("max", Some("NV1"), "disk0", None);
     assert_eq!((mac.wear_used.yellow, mac.wear_used.red), (30.0, 60.0));
     assert_eq!(
         mac.wear_rate.red, 1.5,
@@ -168,7 +170,7 @@ fn a_file_replaces_tables_and_overrides_narrow_to_node_drive_and_mount() {
     );
     assert_eq!(
         rules
-            .drive("large12", Some("NV9"), "/dev/nvme1")
+            .drive("large12", Some("NV9"), "/dev/nvme1", None)
             .wear_rate
             .red,
         0.2
@@ -227,7 +229,7 @@ fn a_drive_is_judged_on_wear_rate_time_left_spare_health_and_age() {
         (Level::Green, 0, 0, 0),
         "{good:#?}"
     );
-    assert_eq!(good.green, 7, "six of the drive, one file system");
+    assert_eq!(good.green, 8, "seven of the drive, one file system");
     let left = good
         .indicators
         .iter()
@@ -285,27 +287,37 @@ fn a_drive_is_judged_on_wear_rate_time_left_spare_health_and_age() {
 #[test]
 fn what_is_not_measured_is_gray_with_the_reason_and_never_green() {
     let rules = load(None).expect("defaults");
-    let ata = DriveWear {
-        device: "/dev/sda".to_string(),
+    // An NVMe drive with one reading: its wear lines are there,
+    // the ones that need history gray with the reason.
+    let young = DriveWear {
+        device: "/dev/nvme1".to_string(),
         collected_at: "2026-12-27T08:00:00-08:00".to_string(),
-        health: Some("failed".to_string()),
+        kind: Some("nvme-ssd".to_string()),
+        wear_pct: Some(1.0),
         rate_unknown: Some(
             "needs two wear readings at least a day apart within 30 days; has 1 over 0.0 days"
                 .to_string(),
         ),
         ..DriveWear::default()
     };
-    let s = status(&facts("large12", vec![ata], vec![]), None, &rules, NOW);
-    for id in ["wear-used", "wear-rate", "time-left"] {
-        assert_eq!(level(&s, id, "sda"), Level::Gray, "{id}");
+    let s = status(&facts("large12", vec![young], vec![]), None, &rules, NOW);
+    for id in ["wear-rate", "time-left", "drive-health", "drive-age"] {
+        assert_eq!(level(&s, id, "nvme1"), Level::Gray, "{id}");
     }
-    let rate = s
-        .indicators
-        .iter()
-        .find(|i| i.id == "wear-rate")
-        .expect("rate");
-    assert!(rate.text.contains("has 1 over 0.0 days"), "{}", rate.text);
-    assert_eq!(level(&s, "drive-health", "sda"), Level::Red);
+    let text = |id: &str| {
+        s.indicators
+            .iter()
+            .find(|i| i.id == id)
+            .expect(id)
+            .text
+            .clone()
+    };
+    assert!(text("wear-rate").contains("has 1 over 0.0 days"));
+    assert!(
+        text("drive-age").contains("add manufactured ="),
+        "{}",
+        text("drive-age")
+    );
     assert!(
         !s.indicators.iter().any(|i| i.id == "spare"),
         "no spare reading, no spare line"
@@ -400,7 +412,7 @@ fn the_text_form_says_each_level_in_a_word_and_the_exit_code_follows() {
     );
     let text = table(&s);
     assert!(
-        text.starts_with("large12: ATTENTION (0 action needed, 1 attention, 6 ok, 0 unknown)\n"),
+        text.starts_with("large12: ATTENTION (0 action needed, 1 attention, 7 ok, 0 unknown)\n"),
         "{text}"
     );
     let first = text.lines().nth(1).expect("a line");
@@ -534,4 +546,229 @@ fn reachability_limits_come_from_the_file_and_name_expected_absences() {
         )
     );
     assert!(!rules.reach("large12").1);
+}
+
+fn kinds(drive: DriveWear) -> (catalog_types::NodeStatus, Vec<String>) {
+    let rules = load(None).expect("defaults");
+    let s = status(
+        &facts("large12", vec![drive], vec![fs("/", 500, 300)]),
+        None,
+        &rules,
+        NOW,
+    );
+    let of_drive = s.indicators.iter().filter(|i| i.id != "free-space");
+    let ids = of_drive.map(|i| i.id.clone()).collect();
+    (s, ids)
+}
+
+fn has(ids: &[String], wanted: &[&str]) -> bool {
+    let mut got: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let mut wanted = wanted.to_vec();
+    got.sort_unstable();
+    wanted.sort_unstable();
+    got == wanted
+}
+
+#[test]
+fn the_indicators_of_a_drive_follow_its_kind() {
+    // A hard disk: no wear lines at all; sectors, hours and age.
+    let disk = DriveWear {
+        device: "/dev/sda".to_string(),
+        collected_at: "2026-12-27T08:00:00-08:00".to_string(),
+        kind: Some("hard-disk".to_string()),
+        health: Some("passed".to_string()),
+        reallocated_sectors: Some(0),
+        pending_sectors: Some(0),
+        uncorrectable_sectors: Some(0),
+        error_log_count: Some(0),
+        power_on_hours: Some(20_000),
+        manufactured: Some("2021-05".to_string()),
+        ..DriveWear::default()
+    };
+    let (s, ids) = kinds(disk.clone());
+    assert!(
+        has(
+            &ids,
+            &[
+                "drive-health",
+                "bad-sectors",
+                "drive-age",
+                "power-on-hours",
+                "snapshot-age"
+            ]
+        ),
+        "{ids:?}"
+    );
+    assert_eq!((s.worst, s.gray), (Level::Green, 0), "{s:#?}");
+
+    // The same disk, error-free but eleven years old: red on age
+    // alone, and on its hours.
+    let old = DriveWear {
+        manufactured: Some("2015".to_string()),
+        power_on_hours: Some(60_243),
+        ..disk.clone()
+    };
+    let (s, _) = kinds(old);
+    assert_eq!(level(&s, "drive-health", "sda"), Level::Green);
+    assert_eq!(level(&s, "bad-sectors", "sda"), Level::Green);
+    assert_eq!(level(&s, "drive-age", "sda"), Level::Red);
+    assert_eq!(level(&s, "power-on-hours", "sda"), Level::Red);
+    let age = s
+        .indicators
+        .iter()
+        .find(|i| i.id == "drive-age")
+        .expect("age");
+    assert_eq!(age.text, "12.0 years old (made 2015)");
+    assert!(
+        age.advice
+            .as_deref()
+            .is_some_and(|a| a.contains("past its estimated service life"))
+    );
+    assert_eq!(exit_code(&s), 2);
+
+    // Sector counts: any is yellow, many are red; a logged error
+    // is yellow on health.
+    let failing = DriveWear {
+        reallocated_sectors: Some(3),
+        pending_sectors: Some(1),
+        error_log_count: Some(4),
+        ..disk.clone()
+    };
+    let (s, _) = kinds(failing);
+    assert_eq!(level(&s, "bad-sectors", "sda"), Level::Yellow);
+    assert_eq!(level(&s, "drive-health", "sda"), Level::Yellow);
+    let sectors = s
+        .indicators
+        .iter()
+        .find(|i| i.id == "bad-sectors")
+        .expect("sectors");
+    assert_eq!(sectors.text, "3 reallocated, 1 pending, 0 uncorrectable");
+    let (s, _) = kinds(DriveWear {
+        reallocated_sectors: Some(80),
+        ..disk.clone()
+    });
+    assert_eq!(level(&s, "bad-sectors", "sda"), Level::Red);
+
+    // A SATA SSD: wear is said to be unread, not left out; no
+    // power-on hours line; SSD service life (8 and 12 years).
+    let ssd = DriveWear {
+        kind: Some("sata-ssd".to_string()),
+        manufactured: Some("2017-12".to_string()),
+        ..disk.clone()
+    };
+    let (s, ids) = kinds(ssd);
+    assert!(
+        has(
+            &ids,
+            &[
+                "wear-used",
+                "drive-health",
+                "bad-sectors",
+                "drive-age",
+                "snapshot-age"
+            ]
+        ),
+        "{ids:?}"
+    );
+    assert_eq!(level(&s, "wear-used", "sda"), Level::Gray);
+    assert_eq!(
+        level(&s, "drive-age", "sda"),
+        Level::Yellow,
+        "9 years: past 8, short of 12"
+    );
+
+    // A drive with no S.M.A.R.T. reading: only what can be said.
+    let mute = DriveWear {
+        device: "/dev/sdx".to_string(),
+        collected_at: "2026-12-27T08:00:00-08:00".to_string(),
+        manufactured: Some("2012-01-15".to_string()),
+        ..DriveWear::default()
+    };
+    let (s, ids) = kinds(mute);
+    assert!(
+        has(&ids, &["drive-health", "drive-age", "snapshot-age"]),
+        "{ids:?}"
+    );
+    assert_eq!(level(&s, "drive-age", "sdx"), Level::Red);
+    let health = s
+        .indicators
+        .iter()
+        .find(|i| i.id == "drive-health")
+        .expect("health");
+    assert_eq!(
+        (health.level, health.text.as_str()),
+        (Level::Gray, "no S.M.A.R.T. reading from this drive")
+    );
+}
+
+#[test]
+fn unusual_readings_are_yellow_and_say_what_is_odd() {
+    let mut odd = drive(20.0, 0.2);
+    odd.unexpected = vec!["terabytes written went down, from 50 to 1".to_string()];
+    odd.collected_at = "2026-12-29T08:00:00-08:00".to_string();
+    let (s, _) = kinds(odd);
+    let found: Vec<_> = s
+        .indicators
+        .iter()
+        .filter(|i| i.id == "unexpected")
+        .collect();
+    assert_eq!(found.len(), 2, "{s:#?}");
+    assert!(
+        found
+            .iter()
+            .all(|i| i.level == Level::Yellow && i.advice.is_some())
+    );
+    assert_eq!(found[0].text, "terabytes written went down, from 50 to 1");
+    assert!(
+        found[1]
+            .text
+            .starts_with("the reading is dated in the future")
+    );
+    assert_eq!(s.worst, Level::Yellow);
+
+    let rules = load(None).expect("defaults");
+    let mut wrong = fs("/data", 100, 50);
+    wrong.free_bytes = wrong.size_bytes * 2;
+    let s = status(&facts("large12", vec![], vec![wrong]), None, &rules, NOW);
+    let space = s
+        .indicators
+        .iter()
+        .find(|i| i.subject == "/data")
+        .expect("data");
+    assert_eq!(
+        (space.id.as_str(), space.level),
+        ("unexpected", Level::Yellow)
+    );
+}
+
+#[test]
+fn service_life_can_be_set_per_drive() {
+    let rules = rules(
+        "[service_life.hard_disk]\nyellow = 5\nred = 8\n[[drive]]\nserial = \"KEEP\"\nservice_life = { yellow = 15, red = 20 }\n",
+    );
+    assert_eq!(
+        rules
+            .drive("n", None, "/dev/sda", Some("hard-disk"))
+            .service_life
+            .red,
+        8.0
+    );
+    assert_eq!(
+        rules
+            .drive("n", None, "/dev/sda", Some("sata-ssd"))
+            .service_life
+            .red,
+        12.0
+    );
+    assert_eq!(
+        rules.drive("n", None, "/dev/sda", None).service_life.red,
+        10.0
+    );
+    assert_eq!(
+        rules
+            .drive("n", Some("KEEP"), "/dev/sda", Some("hard-disk"))
+            .service_life
+            .red,
+        20.0
+    );
 }

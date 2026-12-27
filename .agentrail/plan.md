@@ -619,8 +619,8 @@ Open for the user: the default thresholds are proposals; and
 whether the Macs' internal drives get stricter `[[drive]]`
 overrides.
 
-4. `fleet-status-drive-kinds` (requested while step 2 was being
-   built; recommended before step 3): drive age against service
+4. `fleet-status-drive-kinds` [DONE, step 054] (requested while
+   step 2 was being built): drive age against service
    life from a recorded manufacture date, red when past it even
    without errors (STA-26); the indicator set chosen by drive
    kind and by the metrics a drive reports (STA-27); unusual
@@ -682,6 +682,48 @@ its age can be judged. Step 012 keeps `forecast`, `status` and
 `prune`. Tested with a stub smartctl replaying the committed
 fixtures; not run against a real drive (none here). No timer is
 installed: step 013.
+
+#### Saga 9 drive kinds as built (step 054)
+
+- A drive's indicators follow what it is (`kind` in its stored
+  reading, from `wearctl snapshot`) and what it reports:
+
+  | Kind | Indicators |
+  | --- | --- |
+  | `nvme-ssd` | wear used, wear rate, time left, spare blocks, drive health (media errors), drive age, reading age |
+  | `sata-ssd` | wear used (gray: vendor attributes not read yet), drive health (verdict, error log), bad sectors, drive age, reading age |
+  | `hard-disk` | drive health (verdict, error log), bad sectors, power-on hours, drive age, reading age |
+  | no S.M.A.R.T. reading | drive health (gray, says so), drive age, reading age |
+
+  A drive behind a USB bridge that passes S.M.A.R.T. through is
+  judged as what it reports.
+- Drive age (STA-26): years since `devices[].manufactured` in
+  the fleet layout, against `[service_life]` by kind (hard disk
+  yellow from 7 years, red from 10; SSD 8 and 12; unknown kind 7
+  and 10). A year or month counts from its start. Without a
+  date the line is gray and says what to add. An error-free
+  drive past its service life is red.
+- Power-on hours of a hard disk (STA-29): yellow from 40,000,
+  red from 60,000. Bad sectors (reallocated + pending +
+  uncorrectable): yellow from 1, red from 50.
+- Unusual readings (STA-28) are yellow lines labeled
+  "Unexpected reading": wear or spare outside 0 to 100, a
+  temperature outside 0 to 90 C, wear, terabytes written or
+  power-on hours that went down since the reading before,
+  power-on hours that rose by more than the time between two
+  readings plus a day, wear that rose more than 10 points in
+  under two days, a reading dated over an hour in the future,
+  free space larger than its file system.
+- All of these limits can be set per node or drive in
+  `[[drive]]` (`service_life`, `power_on_hours`, `bad_sectors`).
+
+Checked on Linux: `wearctl snapshot` with a stand-in smartctl
+replaying the committed outputs of real drives (NVMe, HGST hard
+disk, SATA SSD) plus one unreadable drive with a date, then
+`fleetctl status` on that store. Not checked: real drives, SAS
+drives (ISSUE-3: not parsed, so they have no kind), macOS.
+Not built: SATA SSD wear from vendor attributes; a manufacture
+date for a drive that is in no fleet layout.
 
 ## Per-node work [OPEN, IN PARALLEL]
 
