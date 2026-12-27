@@ -149,3 +149,41 @@ Status values: open, fix queued (saga step named), fixed.
     failed: Permission denied`, exit 2) and sudo asks for a
     password, so an agent session cannot capture or install the
     service unattended.
+
+## ISSUE-7: fleetctl system on macOS (max) next to Disk Utility
+
+- Status: open (found in saga step max-macos-fixtures-and-tests,
+  2026-12-26). The numbers are right; the presentation misleads.
+- Affected: every Mac node (max, super).
+- Compared on max: `fleetctl system --config config/nodes/max.toml`
+  against `diskutil apfs list disk3`, `diskutil info /`, and
+  `system_profiler SPHardwareDataType SPSoftwareDataType` (the
+  sources behind Disk Utility and About This Mac).
+- Findings:
+  - Units differ: fleetctl prints binary GiB, Apple prints decimal
+    GB. Data volume used 857.4 GiB = 920.6 GB ("Capacity Consumed"
+    920606380032 B); free 47.7 GiB = 51.3 GB ("Container Free
+    Space" 51277119488 B). Same bytes; a reader comparing the two
+    will think they disagree. Say "GiB" in the column header or
+    offer decimal units.
+  - One APFS container is shown as six file systems, each with SIZE
+    926.4 GiB and the same FREE (/, Data, Preboot, Update, VM, and
+    the unmounted-in-Finder system volumes). Disk Utility shows one
+    container (994.7 GB, 94.8% used) with volumes inside it. Adding
+    up fleetctl's rows overcounts 6x. Group rows by APFS container
+    (device `diskNsM` shares container `diskN`).
+  - 7 of 9 rows are macOS internals users never see: Preboot,
+    Update, VM, Hardware, iSCPreboot, xarts, and a read-only
+    cryptex mount (`/private/var/run/com.apple.security.cryptexd/
+    mnt/com.apple.MobileAsset.MetalToolchain-...`, 96% full by
+    design). Only `/System/Volumes/Data` carries user data. All of
+    them are `nobrowse` in `mount`; hiding `nobrowse` mounts other
+    than the Data volume would match Finder.
+  - The Recovery volume (disk3s3, 2.5 GB) is not mounted, so it is
+    missing from fleetctl but counted in the container's use.
+  - Host line matches About This Mac (10 CPUs, 64 GB, uptime 2 d
+    23 h), but shows "kernel Darwin 25.5.0" where Apple says
+    "macOS 26.5 (25F71)", and omits the model (MacBookPro18,2).
+    `sw_vers -productVersion` and `sysctl -n hw.model` give both.
+- Not checked: the Disk Utility and About This Mac windows
+  themselves (compared through their command-line sources only).
