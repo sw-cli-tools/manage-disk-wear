@@ -489,3 +489,30 @@ configuration whose `[terminal] tmux_socket` is not a plain name
 (letters, digits, `.`, `_`, `-`) is refused when it loads, with
 the key named; and starting a model server now checks that its
 session exists afterwards and fails if it does not.
+
+## ISSUE-14: the systemd sandbox breaks terminals and the hub cache
+
+- Status: open (seen on beast48, 2026-12-27, in Chrome through a
+  temporary loopback hub). Affects any Arch node using the unit in
+  components/fleet-node/deploy/, so large12 too.
+- Terminals: the shell opens and `echo` works, and the session
+  survives leaving the page, but it runs inside the service's
+  sandbox:
+  - `ProtectSystem=strict` and `ProtectHome=read-only`: the shell
+    prints "pyenv: cannot rehash: /home/mike/.pyenv/shims isn't
+    writable"; /proc/PID/mountinfo shows `/`, `/data` and `/data2`
+    mounted `ro`. No editing, building or agent work is possible.
+  - `PrivateTmp=true`: the terminal has its own tmux server.
+    `tmux ls` in a normal shell lists only the user's own session,
+    and the console cannot see that one.
+  - The tmux server is in the unit's cgroup, so with the default
+    `KillMode=control-group` a service restart should end every
+    browser session (not tested), against docs/fleet-setup.md
+    ("tmux sessions ... keep running").
+- Hub cache: on large12 the journal repeats every minute
+  "cannot write hub cache state/hub/large12.toml: Read-only file
+  system (os error 30)". `fleetctl clean` over HTTP and its audit
+  log would fail the same way.
+- What to do: where terminals are wanted, drop those three
+  settings and set `KillMode=process`; a hub without terminals
+  needs only `ReadWritePaths=` for `state/`.

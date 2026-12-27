@@ -1,0 +1,24 @@
+# Component `fleet-launch`: a launcher that is built once and kept,
+# so a supervisor (launchd) always starts the same program while
+# the program it runs (fleetctl, behind a symlink) is rebuilt.
+# macOS keys Local Network permission to the program that started
+# the process chain; an ad-hoc signed cargo build is a new program
+# every time (docs/issues.md ISSUE-9).
+
+[workspace]
+resolver = "3"
+members = ["crates/fleet-launch"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Michael A Wright"]
+repository = "https://github.com/sw-cli-tools/manage-disk-wear"
+
+[workspace.dependencies]
+clap = { version = "4", features = ["derive"] }
+libc = "0.2"
+signal-hook = "0.3"
+chrono = "0.4"
+hostname = "0.4"

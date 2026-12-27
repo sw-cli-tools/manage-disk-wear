@@ -1,0 +1,37 @@
+NOTES:
+  fleet-launch exists for macOS Local Network permission. macOS
+  attributes that permission to the program a supervisor started,
+  for every process it starts in turn. A cargo build is ad-hoc
+  signed, so every rebuilt fleetctl is a new program to macOS and
+  loses the permission. Build fleet-launch once, install it where
+  it is never rebuilt in place, allow it once, and have launchd
+  run it with the fleetctl symlink:
+
+    ~/fleetctl/launcher/fleet-launch ~/fleetctl/current/fleetctl serve --config config/nodes/<host>.toml
+
+  A rebuild then only moves the symlink (docs/fleet-setup.md,
+  "Updating a machine"), and the permission stays.
+
+  The child is spawned, never exec'd, so fleet-launch stays the
+  process launchd started. Everything after PROGRAM is passed on
+  unchanged, including arguments that start with "-".
+
+  Exit status: the child's exit code; 128 plus the signal number
+  if a signal ended it; 127 if PROGRAM does not exist; 126 if it
+  could not be started; 2 for a usage error.
+
+EXAMPLES:
+  fleet-launch /Users/me/fleetctl/current/fleetctl serve --config config/nodes/max.toml
+  fleet-launch /bin/echo hello
+
+AI CODING AGENT INSTRUCTIONS:
+  1. Never rebuild the installed launcher in place: rebuilding it
+     makes it a new program to macOS, and the user must allow it
+     again in System Settings, Privacy & Security, Local Network.
+     Rebuild fleetctl instead and move its symlink.
+  2. The tests are the record: cargo test --workspace in
+     components/fleet-launch; add a failing test before new
+     behavior.
+  3. Before claiming a change is done: cargo fmt, cargo clippy
+     --all-targets --all-features -- -D warnings, cargo test, and
+     sw-checklist, all from the component directory.

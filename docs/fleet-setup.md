@@ -582,6 +582,38 @@ models file or the thresholds file also need only the restart,
 not a build. `wearctl snapshot` and `fleetctl status` are run
 fresh each time, so they pick up a new build by themselves.
 
+### On a Mac: keep the Local Network permission
+
+macOS asks before a program may reach other machines on the LAN
+(System Settings, Privacy & Security, Local Network), and a cargo
+build is ad-hoc signed, so every rebuilt `fleetctl` is a new
+program to macOS: after an update the hub reports "No route to
+host" for every other node until the new build is allowed
+(`docs/issues.md` ISSUE-9). To allow it only once, let launchd
+start `fleet-launch` instead, which is built once and never
+rebuilt in place, and which runs `fleetctl` as its child:
+
+```bash
+(cd components/fleet-launch && cargo build --release)
+```
+
+```bash
+mkdir -p ~/fleetctl/launcher && cp target/release/fleet-launch ~/fleetctl/launcher/
+```
+
+In the launchd agent, put `/Users/<you>/fleetctl/launcher/fleet-launch`
+first in `ProgramArguments`, before the `fleetctl` path, and keep
+`fleetctl` behind a symlink that each update moves
+(`docs/max/local.fleetctl.plist` is the example). Reload the agent
+with `launchctl bootout gui/$(id -u)/local.fleetctl`, then
+`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.fleetctl.plist`.
+Each update then puts the new `fleetctl` in a new versioned
+directory, moves the symlink, and restarts the agent with
+`launchctl kickstart -k gui/$(id -u)/local.fleetctl`. Allow
+`fleet-launch` once if macOS asks. Do not copy a newer
+`fleet-launch` over the installed one: that is a new program
+again.
+
 ## Running as a service
 
 `components/fleet-node/deploy/` has an example systemd unit and

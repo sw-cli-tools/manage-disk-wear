@@ -40,7 +40,10 @@ reports attribute 202 (Percent_Lifetime_Remain) normalized 99,
 raw 1, average block erase count 10, and 5,609,730,761 LBAs
 written (2.87 TB if an LBA is 512 bytes). Lifetime writes from the
 SAS error counter logs: sdb 9.9 TB, sdc 200.3 TB, sdd 314.3 TB,
-sde 4.7 TB.
+sde 4.7 TB. First wearctl snapshot collection at
+11:18:38 stored the NVMe and sda under snapshots/ (uncommitted),
+so fleetctl system now shows them; the SAS drives have no kind
+yet (ISSUE-3).
 
 ## 2026-12-20T16:46:00-08:00
 
