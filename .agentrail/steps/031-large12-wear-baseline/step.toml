@@ -1,9 +1,9 @@
 number = 31
 slug = "large12-wear-baseline"
-status = "pending"
+status = "completed"
 description = "On large12: this machine's part of step 009-fleet-wear-baseline. Add a fresh ..."
 role = "production"
 context_files = []
 created_at = "2026-12-26T23:32:34"
-commits = []
-reserved_for = "large12"
+completed_at = "2026-12-27T10:33:27"
+commits = ["81daafe2f822adda8a342e61c7ba54e3d2774a6c"]
