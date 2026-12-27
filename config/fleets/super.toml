@@ -1,0 +1,20 @@
+# Fleet layout of super (Mac Studio M1 Ultra), copied from
+# config/fleet-mac.toml. The host name must match [node] name in
+# config/nodes/super.toml: snapshots are filed under it, and
+# fleetctl status looks them up by it.
+#
+# No manufactured date: not known for certain (add it as "YYYY-MM"
+# from the purchase record).
+#
+# Not listed: the external SANDISK SSD (disk4, USB). macOS gives
+# smartctl no SMART pass-through for it (docs/super/wear-status.md).
+
+[host]
+name = "super"
+role = "mac"
+
+# The internal Apple NVMe SSD; Homebrew smartctl reads it without
+# sudo.
+[[devices]]
+path = "/dev/disk0"
+kind = "nvme"

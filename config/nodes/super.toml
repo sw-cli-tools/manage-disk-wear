@@ -15,12 +15,12 @@ roots = ["/Users/mike/github"]
 max_depth = 6                      # directory levels below a root
 skip = ["target", "node_modules"]  # names never entered
 
-# Drive wear: left out on purpose. wearctl on this branch has only
-# `capture` (no `snapshot`), so no snapshots exist on super and
-# `fleetctl system` reports "no stored wear snapshots". Enable once
-# wearctl stores snapshots here (step 012-wearctl-cli).
-# [wear]
-# snapshots = "snapshots"
+# Where wearctl stores this node's drive snapshots (relative to
+# where fleetctl runs: the launchd agent's WorkingDirectory, the
+# repository root). Filled by
+# `wearctl snapshot --config config/fleets/super.toml`.
+[wear]
+snapshots = "snapshots"
 
 # How `fleetctl serve` (the node manager) listens. Everything it
 # serves is read-only. A non-loopback bind needs the token file,
