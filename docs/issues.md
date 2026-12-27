@@ -139,10 +139,11 @@ Status values: open, fix queued (saga step named), fixed.
 - Findings:
   - The LAN addresses are DHCP leases (`ip -4 addr show enp0s25`:
     192.168.1.180/24 and a secondary 192.168.1.179/24, both
-    `dynamic`). `[serve] bind` names 192.168.1.180, because
-    `0.0.0.0` would also listen on the libvirt and docker bridges.
-    If the lease changes, the bind fails; reserve the address in
-    the router.
+    `dynamic`). `[serve] bind` first named 192.168.1.180, which
+    left the second address unserved; it is now `0.0.0.0:7600`, so
+    other nodes reach either address and a lease change does not
+    break the bind. It also listens on the libvirt and docker
+    bridges; every route needs the token.
   - The example systemd unit needs `User`, `WorkingDirectory`, and
     `--config` edited, and has no `RequiresMountsFor=` for a
     checkout on a separate mount (here `/data2`). The edited unit
