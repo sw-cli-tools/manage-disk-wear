@@ -1,0 +1,1 @@
+Wear entry 2026-12-27T11:11:57 for all six drives with raw units and power-on hours. wearctl snapshot run with sudo stored the NVMe and sda; fleetctl system and the service show both. Not stored: four SAS drives (no scsi kind, ISSUE-3). Collection is manual, not scheduled.

@@ -1,9 +1,9 @@
 number = 32
 slug = "beast48-wear-baseline"
-status = "pending"
+status = "completed"
 description = "On beast48: this machine's part of step 009-fleet-wear-baseline. Add a fresh ..."
 role = "production"
 context_files = []
 created_at = "2026-12-26T23:32:34"
-commits = []
-reserved_for = "beast48"
+completed_at = "2026-12-27T11:21:32"
+commits = ["d51a64e2e35878bd8f3563709dee53e817d7a798"]
