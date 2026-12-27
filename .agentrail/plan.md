@@ -665,6 +665,24 @@ build-output line (the node manager's answer has). The
 not built: build output is judged by its share alone. There is
 no per-indicator history yet (STA-10).
 
+#### `wearctl snapshot` (step 055)
+
+Found when starting the drive-kinds step, and reported by max as
+ISSUE-12: nothing wrote the snapshot store, so every wear
+indicator was unknown on a real machine. `wearctl snapshot
+--config <fleet layout> --store <dir>` now probes each
+configured drive and appends one reading to
+`<store>/<host>-<serial>.toml`. A reading carries the drive kind
+(`nvme-ssd`, `sata-ssd`, `hard-disk`, from protocol and rotation
+rate), power-on hours, and the `manufactured` date configured
+for the device in the fleet layout (validated; never guessed). A
+drive that cannot be read is skipped, unless it has a
+manufacture date: then it is stored without S.M.A.R.T. fields so
+its age can be judged. Step 012 keeps `forecast`, `status` and
+`prune`. Tested with a stub smartctl replaying the committed
+fixtures; not run against a real drive (none here). No timer is
+installed: step 013.
+
 ## Per-node work [OPEN, IN PARALLEL]
 
 Work that must run on a particular machine is a saga step

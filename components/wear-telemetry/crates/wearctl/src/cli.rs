@@ -54,14 +54,41 @@ pub enum Command {
         #[arg(long, default_value = "smartctl")]
         smartctl: PathBuf,
     },
+    /// Probe every configured drive once and append one reading
+    /// per drive to the snapshot store.
+    #[command(
+        long_about = "Probe every configured drive once and append one reading per \
+drive to the snapshot store (<store>/<host>-<serial>.toml). Wear rates and the fleet \
+console's status are worked out from this history: run it daily. A drive that cannot \
+be read is skipped and reported; one with a manufactured date in the fleet layout is \
+still stored, without S.M.A.R.T. fields, so its age can be judged.\n\n\
+Exit status: 0 every drive stored with its reading, 1 some were skipped or stored \
+without one, 2 the configuration did not load."
+    )]
+    Snapshot {
+        /// Fleet layout for this host (config/fleet-mac.toml on a Mac).
+        #[arg(long, default_value = "config/fleet.toml")]
+        config: PathBuf,
+        /// smartctl binary (looked up on PATH by default).
+        #[arg(long, default_value = "smartctl")]
+        smartctl: PathBuf,
+        /// The snapshot store directory.
+        #[arg(long, default_value = "snapshots")]
+        store: PathBuf,
+    },
 }
 
 /// Parse arguments and run. Returns the process exit code.
 pub fn run() -> i32 {
     match Cli::parse().command {
         Some(Command::Capture { config, smartctl }) => crate::capture::run(&config, &smartctl),
+        Some(Command::Snapshot {
+            config,
+            smartctl,
+            store,
+        }) => crate::snapshot::run(&config, &smartctl, &store),
         None => {
-            // `snapshot`, `forecast`, `status`, and `prune` arrive
+            // `forecast`, `status`, and `prune` arrive
             // with the wearctl-cli step (docs/plan.md).
             Cli::command().print_help().map_or(2, |()| 0)
         }

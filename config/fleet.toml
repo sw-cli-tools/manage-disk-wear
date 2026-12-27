@@ -11,6 +11,13 @@ role = "arch"                      # arch | mac | cloud
 [[devices]]
 path = "/dev/nvme0"
 kind = "nvme"                      # nvme | ata
+# When the drive was made (YYYY, YYYY-MM or YYYY-MM-DD), from its
+# label or purchase record. Drives do not report it and it is
+# never guessed; the fleet console judges a drive's age by it,
+# and a drive past its service life is flagged even when it
+# reports no errors. With it, a drive that cannot be read at all
+# (no S.M.A.R.T. behind its enclosure) is still recorded.
+# manufactured = "2023-05"
 
 [[devices]]
 path = "/dev/sda"

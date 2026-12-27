@@ -61,6 +61,12 @@ pub struct DeviceConfig {
     /// hints such as `-d sat`).
     #[serde(default)]
     pub extra_args: Vec<String>,
+    /// When the drive was made: `YYYY`, `YYYY-MM` or
+    /// `YYYY-MM-DD`, from its label or purchase record. Drives do
+    /// not report it, and it is never guessed; it is what a
+    /// drive's age is judged from.
+    #[serde(default)]
+    pub manufactured: Option<String>,
 }
 
 /// Alert and retention rules from `config/thresholds.toml`.
@@ -141,6 +147,33 @@ pub fn load_fleet(path: &Path) -> Result<FleetConfig, ConfigError> {
         return Err(ConfigError::Invalid {
             path: path.to_path_buf(),
             problem: "host.name is empty".to_owned(),
+        });
+    }
+    let dated = |text: &str| {
+        let parts: Vec<_> = text.split('-').map(str::parse::<u32>).collect();
+        let in_range = |i: usize, low, high| {
+            parts
+                .get(i)
+                .is_none_or(|p| p.as_ref().is_ok_and(|n| (low..=high).contains(n)))
+        };
+        (1..=3).contains(&parts.len())
+            && parts[0].is_ok()
+            && in_range(0, 1980, 2100)
+            && in_range(1, 1, 12)
+            && in_range(2, 1, 31)
+    };
+    let bad = fleet
+        .devices
+        .iter()
+        .find(|d| d.manufactured.as_deref().is_some_and(|m| !dated(m)));
+    if let Some(device) = bad {
+        return Err(ConfigError::Invalid {
+            path: path.to_path_buf(),
+            problem: format!(
+                "devices {}: manufactured = {:?} is not YYYY, YYYY-MM or YYYY-MM-DD",
+                device.path,
+                device.manufactured.as_deref().unwrap_or("")
+            ),
         });
     }
     Ok(fleet)
