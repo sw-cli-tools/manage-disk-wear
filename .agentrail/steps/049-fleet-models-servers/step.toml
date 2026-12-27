@@ -1,8 +1,9 @@
 number = 49
 slug = "fleet-models-servers"
-status = "pending"
+status = "completed"
 description = "Saga 8 step 2, test-first. Model servers (LLM-3..5): [[servers]] definitions ..."
 role = "production"
 context_files = []
 created_at = "2026-12-27T02:13:49"
-commits = []
+completed_at = "2026-12-27T02:19:12"
+commits = ["893bf64913f8bd41d6a3f4180bce7950302996cd"]
