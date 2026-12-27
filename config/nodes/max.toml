@@ -70,3 +70,5 @@ token_file = "/Users/mike/.config/fleetctl/large12.token"
 # are not encrypted on the wire until then.
 [terminal]
 enabled = true
+# launchd gives no Homebrew PATH, so name tmux here.
+tmux = "/opt/homebrew/bin/tmux"
