@@ -560,6 +560,26 @@ the agent exits; there is no command-line `fleetctl launch`.
 Next in Saga 8: Apple silicon GPU telemetry (GPU-2, open
 decision D-4) and the "open monitor" terminal (GPU-3).
 
+### Saga 9 status indicators [PLANNED]
+
+Requested: colored indicators (green, yellow, red, and gray for
+"not measured") for drive wear used, wear rate per month, and
+free space on every file system, with thresholds; an overview
+of the whole fleet on one page and a status tab per system.
+`docs/features.md` section 4.8 holds the requirements (STA-1 to
+STA-25), the proposed default thresholds, and further suggested
+indicators. Three steps, in order:
+
+1. `fleet-status-rules`: the thresholds file, the levels, wear
+   rate and time left from the snapshot history, file system
+   space, `GET /v1/status`, `fleetctl status` (STA-1..5, STA-8,
+   STA-11..13).
+2. `fleet-status-overview`: the fleet overview page (STA-6,
+   STA-9, STA-14).
+3. `fleet-status-system-tab`: the per-system status tab
+   (STA-7), then the P2 indicators that need no new collection
+   (STA-16, STA-18..21, STA-23).
+
 ## Per-node work [OPEN, IN PARALLEL]
 
 Work that must run on a particular machine is a saga step

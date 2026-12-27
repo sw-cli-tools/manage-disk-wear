@@ -1,0 +1,8 @@
+number = 52
+slug = "fleet-status-overview"
+status = "pending"
+description = "Saga 9 step 2 (STA-6, STA-9, STA-14). Hub: the fleet's status from every node..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T16:09:33"
+commits = []
