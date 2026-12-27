@@ -33,3 +33,11 @@ refresh_secs = 300                 # seconds between background scans
 # Downloaded models and GPU telemetry (docs/super/models.md).
 [models]
 config = "config/models/super.toml"
+
+# Browser terminals: a shell on this machine for anyone who holds
+# its token and can reach its port. Enabled 2026-12-27 at the
+# owner's word, over plain HTTP on the LAN until TLS is set up
+# (docs/fleet-setup.md, "Stage 5: TLS"): the token and keystrokes
+# are not encrypted on the wire until then.
+[terminal]
+enabled = true

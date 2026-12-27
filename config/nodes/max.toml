@@ -62,3 +62,11 @@ token_file = "/Users/mike/.config/fleetctl/beast48.token"
 name = "large12"
 url = "http://192.168.1.177:7600"
 token_file = "/Users/mike/.config/fleetctl/large12.token"
+
+# Browser terminals: a shell on this machine for anyone who holds
+# its token and can reach its port. Enabled 2026-12-27 at the
+# owner's word, over plain HTTP on the LAN until TLS is set up
+# (docs/fleet-setup.md, "Stage 5: TLS"): the token and keystrokes
+# are not encrypted on the wire until then.
+[terminal]
+enabled = true
