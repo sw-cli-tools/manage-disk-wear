@@ -13,6 +13,31 @@ it as `disk0` with device type "nvme" and needs no sudo.
 
 Entries (newest first):
 
+## 2026-12-26T16:24:26-08:00
+
+- /dev/disk0 (APPLE SSD AP1024R, SN 0ba01883a1a88233): wear 12%, spare 100%, 143.2 TB written, media errors 0, 35 C
+
+Baseline capture for step 009 (`wearctl capture --config
+config/fleet-mac.toml`, smartctl 7.5, exit 0). Raw counters from
+`smartctl -x -j /dev/disk0`: `data_units_written` 279701360,
+`power_on_hours` 6148, `data_units_read` 287011031 (146 TB),
+510 power cycles, 27 unsafe shutdowns, critical warning 0, error
+log entries 0. smartctl's own text agrees ("[143 TB]").
+
+First measured rate (two captures 6 days apart): since the
+2026-12-20 entry, 1,398,614 units = 0.72 TB written in 144 hours
+of wall time but only 30 power-on hours. That is 23.9 GB per
+power-on hour (lifetime average 23.3) and about 119 GB per
+calendar day, or about 43 TB a year. Power-on hours advance
+about 5 per day although the machine has been up 2 days 23 hours
+without a reboot, so Apple's counter appears to skip sleep;
+calendar-day rates are the ones to forecast with. This window
+includes this repository's own cargo builds and fleetctl scans.
+
+`wearctl snapshot` does not exist yet (only `capture`; step
+012-wearctl-cli), so no snapshot was stored and `fleetctl system`
+still prints "no stored wear snapshots for this node".
+
 ## 2026-12-20T16:22:34-08:00
 
 - /dev/disk0 (APPLE SSD AP1024R, SN 0ba01883a1a88233): wear 12%, spare 100%, 142.5 TB written, media errors 0, 32 C
