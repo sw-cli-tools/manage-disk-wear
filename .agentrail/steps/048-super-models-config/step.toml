@@ -1,9 +1,9 @@
 number = 48
 slug = "super-models-config"
-status = "pending"
+status = "completed"
 description = "On super (Mac), after super-fleet-node: write config/models/super.toml from c..."
 role = "production"
 context_files = []
 created_at = "2026-12-27T02:00:05"
-commits = []
-reserved_for = "super"
+completed_at = "2026-12-27T10:37:47"
+commits = ["329d2f3ada9016d095f903fb401b9af38f767288"]
