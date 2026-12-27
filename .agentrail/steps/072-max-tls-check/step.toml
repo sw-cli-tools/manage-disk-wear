@@ -1,0 +1,9 @@
+number = 72
+slug = "max-tls-check"
+status = "pending"
+description = "On max, after fleet-tls-cutover: pull, rebuild if needed, restart fleetctl se..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T19:15:00"
+commits = []
+reserved_for = "max"

@@ -1,0 +1,9 @@
+number = 64
+slug = "large12-tls-ca"
+status = "pending"
+description = "On large12 (docs/fleet-setup.md, Stage 5: TLS; docs/plan.md, TLS rollout). 1)..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T19:15:00"
+commits = []
+reserved_for = "large12"

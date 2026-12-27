@@ -814,10 +814,10 @@ is within a row, left to right, and the hub last.
 
 | Machine | Steps, in order |
 | --- | --- |
-| large12 (Arch, hub) | `large12-fleet-node`, `large12-wear-baseline`, `large12-fleet-hub` (after the other machines' `-fleet-node` steps), `large12-models-config`, `large12-browser-tests` |
-| beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline`, `beast48-fleet-hub`, `beast48-models-config`, `beast48-browser-tests` |
-| max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline`, `max-session-catalog-check`, `max-fleet-hub`, `max-models-config`, `max-browser-tests` |
-| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline`, `super-fleet-hub`, `super-models-config`, `super-browser-tests` |
+| large12 (Arch, hub) | `large12-fleet-node`, `large12-wear-baseline`, `large12-fleet-hub` (after the other machines' `-fleet-node` steps), `large12-models-config`, `large12-browser-tests`, `large12-tls-ca`, `large12-tls-files`, `large12-tls-check` |
+| beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline`, `beast48-fleet-hub`, `beast48-models-config`, `beast48-browser-tests`, `beast48-tls-files`, `beast48-tls-check` |
+| max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline`, `max-session-catalog-check`, `max-fleet-hub`, `max-models-config`, `max-browser-tests`, `max-tls-files`, `max-tls-check` |
+| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline`, `super-fleet-hub`, `super-models-config`, `super-browser-tests`, `super-tls-files`, `super-tls-check` |
 
 The `-fleet-hub` steps make every machine able to serve the
 console (`docs/fleet-setup.md`, "Every machine a hub"); each
@@ -831,6 +831,36 @@ script (read-only cases; results in
 `docs/<host>/browser-tests.md`, failures in `docs/issues.md`).
 They come after that machine's `-fleet-hub` step and can be run
 again after any update.
+
+#### TLS rollout (decided 2026-12-27)
+
+Terminals are enabled on all four machines over plain HTTP; TLS
+closes that. The fleet CA lives on large12 and its key never
+leaves that machine. In order:
+
+1. `large12-tls-ca`: create the CA, issue the four
+   certificates, commit only the public `config/fleet-ca.crt`,
+   write the copy commands in `docs/large12/tls.md`.
+2. The owner copies each machine's certificate and key to it
+   (`~/.config/fleetctl/<host>.crt`, `<host>.key`).
+3. `<host>-tls-files` on each machine: confirm the files, change
+   nothing.
+4. `fleet-tls-cutover` (coordinating session, after the owner
+   confirms all four): one commit that turns TLS on in every
+   node configuration and every hub.
+5. Each machine pulls and restarts; `<host>-tls-check`. A hub
+   shows a machine offline until both have restarted.
+6. The owner imports `config/fleet-ca.crt` into each browser.
+
+No second CA. If large12's CA key is lost, nothing stops
+working: the issued certificates stay valid until they expire
+(820 days). Recovery is a new CA, four new certificates, and
+importing the new CA in each browser. A second CA would have
+to be trusted by every hub and browser as well, which doubles
+what must be protected for no gain at this size. If a spare is
+wanted, it is a copy of large12's `~/.config/fleetctl/ca/`
+directory kept on super (mode 700, key mode 600), made by the
+owner; it is the same CA, not another one.
 
 The `-wear-baseline` steps are the per-machine half of step 009;
 when all four are closed, the coordinating session writes
