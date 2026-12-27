@@ -29,3 +29,8 @@ snapshots = "snapshots"
 bind = "192.168.1.96:7600"         # max on the home LAN (DHCP; see ISSUE-9)
 token_file = "/Users/mike/.config/fleetctl/token"
 refresh_secs = 3600                # a full scan takes about 5 min here
+
+# Model directories of this node (docs/fleet-setup.md, Models
+# and GPUs).
+[models]
+config = "config/models/max.toml"
