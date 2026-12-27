@@ -1,9 +1,9 @@
 number = 34
 slug = "super-wear-baseline"
-status = "pending"
+status = "completed"
 description = "On super: this machine's part of step 009-fleet-wear-baseline. Add a fresh en..."
 role = "production"
 context_files = []
 created_at = "2026-12-26T23:32:34"
-commits = []
-reserved_for = "super"
+completed_at = "2026-12-26T16:17:10"
+commits = ["09a9ccc231d761af86e1eb205b37a8c77acdf006"]

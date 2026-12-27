@@ -113,6 +113,13 @@ Status values: open, fix queued (saga step named), fixed.
   - The internal SSD is not replaceable, and max writes about
     23 GB per power-on hour (12% wear after 142.5 TB). That makes
     it the fleet's priority for moving churn off the drive.
+  - `power_on_hours` on Apple SSDs counts active time, not
+    wall-clock time (super, 2026-12-26): between the 2026-12-20
+    and 2026-12-26 entries it rose by 4 while the machine stayed
+    up (uptime 25 d) and wrote 133.4 GB. "GB per power-on hour"
+    therefore overstates a Mac's rate, and power-on hours cannot
+    date a Mac drive. wear-forecast should use snapshot
+    timestamps for Mac write rates.
 - Done: Apple NVMe fixture (apple-nvme.json from max) and a
   `role = "mac"` example in config/fleet-mac.toml, using
   `/dev/disk0`.
@@ -149,3 +156,147 @@ Status values: open, fix queued (saga step named), fixed.
     failed: Permission denied`, exit 2) and sudo asks for a
     password, so an agent session cannot capture or install the
     service unattended.
+
+## ISSUE-7: fleetctl system on macOS (max) next to Disk Utility
+
+- Status: open (found in saga step max-macos-fixtures-and-tests,
+  2026-12-26). The numbers are right; the presentation misleads.
+- Affected: every Mac node (max, super).
+- Compared on max: `fleetctl system --config config/nodes/max.toml`
+  against `diskutil apfs list disk3`, `diskutil info /`, and
+  `system_profiler SPHardwareDataType SPSoftwareDataType` (the
+  sources behind Disk Utility and About This Mac).
+- Findings:
+  - Units differ: fleetctl prints binary GiB, Apple prints decimal
+    GB. Data volume used 857.4 GiB = 920.6 GB ("Capacity Consumed"
+    920606380032 B); free 47.7 GiB = 51.3 GB ("Container Free
+    Space" 51277119488 B). Same bytes; a reader comparing the two
+    will think they disagree. Say "GiB" in the column header or
+    offer decimal units.
+  - One APFS container is shown as six file systems, each with SIZE
+    926.4 GiB and the same FREE (/, Data, Preboot, Update, VM, and
+    the unmounted-in-Finder system volumes). Disk Utility shows one
+    container (994.7 GB, 94.8% used) with volumes inside it. Adding
+    up fleetctl's rows overcounts 6x. Group rows by APFS container
+    (device `diskNsM` shares container `diskN`).
+  - 7 of 9 rows are macOS internals users never see: Preboot,
+    Update, VM, Hardware, iSCPreboot, xarts, and a read-only
+    cryptex mount (`/private/var/run/com.apple.security.cryptexd/
+    mnt/com.apple.MobileAsset.MetalToolchain-...`, 96% full by
+    design). Only `/System/Volumes/Data` carries user data. All of
+    them are `nobrowse` in `mount`; hiding `nobrowse` mounts other
+    than the Data volume would match Finder.
+  - The Recovery volume (disk3s3, 2.5 GB) is not mounted, so it is
+    missing from fleetctl but counted in the container's use.
+  - Host line matches About This Mac (10 CPUs, 64 GB, uptime 2 d
+    23 h), but shows "kernel Darwin 25.5.0" where Apple says
+    "macOS 26.5 (25F71)", and omits the model (MacBookPro18,2).
+    `sw_vers -productVersion` and `sysctl -n hw.model` give both.
+- Rechecked on super (macOS 27.2.1, saga step
+  super-macos-tests): `df -kP`, `mount` and `sysctl -n
+  kern.boottime` have the same format as max's 26.5 fixtures, so
+  no second fixture was added. Values match the raw commands:
+  `/System/Volumes/Data` used 365.4 GiB, free 535.5 GiB (from df's
+  KiB columns); uptime 25d 6h matches the boot
+  time (Tue Dec 1 09:48:43 2026). Differences from max: the
+  Recovery volume is mounted on super (`/Volumes/Recovery`,
+  disk3s5), so it is listed, and a real external APFS volume
+  (`/Volumes/SNDSK500SSD`, disk5s1, options `nodev, nosuid,
+  noowners`) is listed correctly. The same presentation problems
+  above apply: 10 rows for one internal container plus the
+  external volume.
+- Not checked: the Disk Utility and About This Mac windows
+  themselves (compared through their command-line sources only).
+
+## ISSUE-8: super node manager bring-up findings
+
+- Status: open (found in saga step super-fleet-node, 2026-12-26).
+- Affected: super; the launchd notes apply to any Mac node.
+- Findings:
+  - The first scan is slow. `time fleetctl projects --config
+    config/nodes/super.toml --sort build`: 76.4 s wall, 3.1 s user,
+    50.9 s system, for 35 checkouts and 193.0 GiB on disk. Under
+    `fleetctl serve` the first scan took about 70 s, with
+    `/v1/health` answering `"scan_ready":false` until then. Every
+    restart (including a launchd KeepAlive restart, checked by
+    killing the process: `runs = 2`) scans again from nothing, so
+    a hub would show super offline for about a minute each time.
+    The system time points at the size walk over build trees.
+  - 168.6 GiB of build output sits on super's internal SSD, which
+    cannot be replaced. Largest: X_eTaL-graphics 56 GiB,
+    X_eTaL-extensions 52 GiB, X_eTaL-RET 17 GiB, X_eTaL-demos
+    12 GiB, X_eTaL-manifolds 11 GiB (all under
+    /Users/mike/github/softwarewrighter). Agent worktrees add to
+    it: X_eTaL-demos's 12.6 GiB is 6.3 GiB in its own `target/`
+    plus three `.claude/worktrees/*/target` trees (checked with
+    `du -sk`; fleetctl counts hardlinked files once, correctly).
+    This is the churn
+    Sagas 4-5 are meant to move to RAM disks or Arch workers.
+  - The launchd example works after three edits: the program path
+    (`/Users/mike/fleetctl/current/fleetctl`, a symlink to the
+    versioned directory `0.1.0-e3be325`), `--config
+    config/nodes/super.toml`, and `WorkingDirectory`
+    (`/Users/mike/github/sw-cli-tools/manage-disk-wear`). The
+    README's `launchctl load` still works on macOS 27.2.1 (exit 0);
+    `launchctl bootstrap gui/<uid>` is its current replacement.
+  - The service reads its configuration from the live checkout
+    through a relative path. Switching that checkout to a branch
+    without `config/nodes/super.toml` would leave the service
+    restarting in a loop, logging only to `/tmp/fleetctl.err.log`.
+    A copy of the node file outside the checkout would avoid that.
+  - Stage 2 from another machine is not done. From super, `ssh
+    large12` and `ssh beast48` fail with "Host key verification
+    failed" and `ssh max` with "Connection refused" (port 22), so
+    no other node could run the curl checks. Checked on super's
+    own LAN address instead: `/v1/health` 200 with the token, 401
+    without; `/v1/projects` 200 (35 placements) and `/v1/system`
+    200 (10 file systems).
+  - `wearctl` has no `snapshot` subcommand (ISSUE-6), so
+    `config/nodes/super.toml` leaves `[wear]` commented out.
+  - Not checked: whether 192.168.1.21 is a DHCP lease (bind is
+    `0.0.0.0`, so a new address does not break the listener). The
+    macOS application firewall is off on super.
+
+## ISSUE-9: max node manager bring-up findings
+
+- Status: open (found in saga step max-fleet-node, 2026-12-26).
+- Affected: max; the launchd and bind notes apply to any Mac
+  laptop. Overlaps ISSUE-8 (super) on scan time and the launchd
+  edits; only what differs or adds is here.
+- Findings:
+  - The first scan is slower than on super: `time fleetctl
+    projects --config config/nodes/max.toml` took 4 min 50 s wall
+    (9.2 s user, 130.1 s system) for 151 checkouts and 474.8 GiB
+    on disk, 372.0 GiB of it build output. Under launchd the first
+    scan of `fleetctl serve` took about 390 s; until then
+    `/v1/health` says `"scan_ready":false` and data routes answer
+    503. With the default `refresh_secs = 300` max would spend
+    about half its time scanning, so `config/nodes/max.toml` sets
+    3600. The scan only reads (`git --no-optional-locks`), so it
+    adds no SSD writes.
+  - `[serve] bind = "192.168.1.96:7600"`, max's current DHCP lease
+    on en0, not `0.0.0.0`: max is a laptop, and a specific address
+    keeps it from listening on other networks. Off the home LAN
+    (or on a new lease) the bind fails and launchd's KeepAlive
+    restarts it every few seconds, logging to
+    `/tmp/fleetctl.err.log`. Reserve the address in the router,
+    or teach serve to wait for its address.
+  - Binding the LAN address leaves loopback unserved: `curl
+    http://127.0.0.1:7600/v1/health` gets no connection (000).
+    Tools on max itself must use 192.168.1.96.
+  - The launchd example needed the same three edits as on super
+    (program path through `/Users/mike/fleetctl/current`, a
+    symlink to `0.1.0-485784f`; `--config config/nodes/max.toml`;
+    `WorkingDirectory`). The edited agent is
+    `docs/max/local.fleetctl.plist`; `plutil -lint` OK. Installed
+    with `launchctl bootstrap gui/<uid>` (exit 0); `launchctl
+    print` shows state running. The macOS application firewall is
+    off on max, so no "accept incoming connections" prompt was seen.
+  - Stage 2 checks on max's LAN address, from max itself:
+    `/v1/health` 200 with the token, 401 without; after the first
+    scan `/v1/system` 200 and `/v1/projects` 200 (151 placements).
+    Cross-machine: from max, super's `/v1/health` answers 401
+    without a token (192.168.1.21:7600), so super is reachable over
+    the LAN. Not checked: max from another machine, or any tokened
+    call across machines (each token stays on its own node). super
+    reported port 22 refused on max (ISSUE-8); Remote Login is off.
