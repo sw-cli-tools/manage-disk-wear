@@ -192,6 +192,19 @@ Status values: open, fix queued (saga step named), fixed.
     23 h), but shows "kernel Darwin 25.5.0" where Apple says
     "macOS 26.5 (25F71)", and omits the model (MacBookPro18,2).
     `sw_vers -productVersion` and `sysctl -n hw.model` give both.
+- Rechecked on super (macOS 27.2.1, saga step
+  super-macos-tests): `df -kP`, `mount` and `sysctl -n
+  kern.boottime` have the same format as max's 26.5 fixtures, so
+  no second fixture was added. Values match the raw commands:
+  `/System/Volumes/Data` used 365.4 GiB, free 535.5 GiB (from df's
+  KiB columns); uptime 25d 6h matches the boot
+  time (Tue Dec 1 09:48:43 2026). Differences from max: the
+  Recovery volume is mounted on super (`/Volumes/Recovery`,
+  disk3s5), so it is listed, and a real external APFS volume
+  (`/Volumes/SNDSK500SSD`, disk5s1, options `nodev, nosuid,
+  noowners`) is listed correctly. The same presentation problems
+  above apply: 10 rows for one internal container plus the
+  external volume.
 - Not checked: the Disk Utility and About This Mac windows
   themselves (compared through their command-line sources only).
 
@@ -213,7 +226,11 @@ Status values: open, fix queued (saga step named), fixed.
     cannot be replaced. Largest: X_eTaL-graphics 56 GiB,
     X_eTaL-extensions 52 GiB, X_eTaL-RET 17 GiB, X_eTaL-demos
     12 GiB, X_eTaL-manifolds 11 GiB (all under
-    /Users/mike/github/softwarewrighter). This is the churn
+    /Users/mike/github/softwarewrighter). Agent worktrees add to
+    it: X_eTaL-demos's 12.6 GiB is 6.3 GiB in its own `target/`
+    plus three `.claude/worktrees/*/target` trees (checked with
+    `du -sk`; fleetctl counts hardlinked files once, correctly).
+    This is the churn
     Sagas 4-5 are meant to move to RAM disks or Arch workers.
   - The launchd example works after three edits: the program path
     (`/Users/mike/fleetctl/current/fleetctl`, a symlink to the
