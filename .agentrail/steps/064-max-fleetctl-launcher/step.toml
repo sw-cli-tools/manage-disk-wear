@@ -1,0 +1,9 @@
+number = 64
+slug = "max-fleetctl-launcher"
+status = "pending"
+description = "On max (macOS), test-first: a stable launcher so macOS Local Network permissi..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T11:45:24"
+commits = []
+reserved_for = "max"
