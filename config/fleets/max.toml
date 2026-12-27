@@ -1,0 +1,17 @@
+# Fleet layout of max (MacBook Pro M1 Max), copied from
+# config/fleet-mac.toml. The host name must match [node] name in
+# config/nodes/max.toml: snapshots are filed under it, and
+# fleetctl status looks them up by it.
+#
+# No manufactured date: not known for certain (add it as "YYYY-MM"
+# from the purchase record).
+
+[host]
+name = "max"
+role = "mac"
+
+# The internal Apple NVMe SSD; Homebrew smartctl reads it without
+# sudo.
+[[devices]]
+path = "/dev/disk0"
+kind = "nvme"

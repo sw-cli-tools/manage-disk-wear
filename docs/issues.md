@@ -400,6 +400,18 @@ unknown  Wear reading age  drives  no wear readings stored for this node: run we
   max until 012 lands.
 - `config/nodes/max.toml` has no `[status]` table, so the
   default thresholds were used.
+- Update at 0719e90, after `wearctl snapshot --config
+  config/fleets/max.toml` (one reading): wear 12% ok, health ok,
+  37 C ok, rate and time left unknown (one reading, as
+  expected). **False alarm:** "Spare blocks ATTENTION: 100%
+  spare, vendor alarm at 99%". The Apple SSD reports
+  `available_spare_threshold` 99, so any spare below 100% would
+  alarm; 100% spare is not a finding. A threshold that high
+  should be ignored, or the alarm judged only below it.
+- The snapshot is filed under the fleet layout's `[host] name`.
+  `config/fleet-mac.toml` says `example-mac`, so a snapshot
+  taken with it is not found by `fleetctl status` on max; max now
+  has `config/fleets/max.toml` with name `max`.
 
 **Answered 2026-12-27 (coordinating session):**
 
