@@ -9,6 +9,10 @@ what to run, on which machine, in what order. Ports checked today
 
 ## Where everything is
 
+Home directories differ: large12 and beast48 are Arch
+(`/home/mike`), max and super are macOS (`/Users/mike`). Every
+command below uses `~`, which is right on each machine.
+
 On large12 (do not copy large12's own pair anywhere; it is already
 in place at `~/.config/fleetctl/large12.crt` and `.key`):
 
