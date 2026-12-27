@@ -30,6 +30,7 @@ fn facts() -> NodeFacts {
             size_bytes: 2000 * 1024 * 1024 * 1024,
             used_bytes: 500 * 1024 * 1024 * 1024,
             free_bytes: 1500 * 1024 * 1024 * 1024,
+            free_history: Vec::new(),
         }],
         drives: vec![DriveWear {
             device: "/dev/nvme0".to_string(),

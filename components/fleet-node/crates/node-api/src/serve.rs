@@ -93,7 +93,7 @@ pub fn prepare(config: &Path) -> Result<(NodeConfig, AppState, SocketAddr), Stri
         },
     );
     let models = models_api::Models::new(models_config);
-    let thresholds = config.status.as_ref().map(|s| s.thresholds.as_path());
+    let thresholds = config.status.as_ref().and_then(|s| s.thresholds.as_deref());
     let rules = Arc::new(node_status::rules::load(thresholds)?);
     let state = AppState {
         rules,

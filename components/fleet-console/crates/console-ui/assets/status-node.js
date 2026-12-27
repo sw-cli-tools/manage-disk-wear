@@ -6,6 +6,63 @@
 import { el, ago } from "/assets/util.js";
 import { mark, actionFor, tally, WORDS } from "/assets/status.js";
 
+// The SVG namespace, from an empty element in index.html: no file
+// of this console names another host, even as a name.
+const SVG = document.getElementById("svg-ns").namespaceURI;
+const [W, H, PAD] = [132, 30, 5];
+
+function shape(tag, attrs) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  return node;
+}
+
+/** A number as a reader wants it: 3 significant digits at most. */
+function short(value) {
+  return Math.abs(value) >= 100 ? value.toFixed(0) : String(Number(value.toPrecision(3)));
+}
+
+/** A small trend line (STA-10): the stored history of one
+ *  indicator, scaled to its own range, with its first and last
+ *  values said in words. Pointing at it reads out the nearest
+ *  day. The line wears the text color; the level is the mark's
+ *  job, not the line's. */
+export function spark(trend) {
+  const points = trend?.points ?? [];
+  if (points.length < 2) return el("span", { class: "muted" }, "no history yet");
+  const times = points.map((p) => Date.parse(p.at));
+  const values = points.map((p) => p.value);
+  const [t0, t1] = [times[0], times.at(-1)];
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const x = (t) => PAD + ((t - t0) / Math.max(1, t1 - t0)) * (W - 2 * PAD);
+  // A flat history is drawn through the middle.
+  const y = (v) => (high === low ? H / 2 : H - PAD - ((v - low) / (high - low)) * (H - 2 * PAD));
+  const days = Math.max(1, Math.round((t1 - t0) / 86_400_000));
+  // "85% used", but "47 GiB free".
+  const unit = trend.unit.startsWith("%") ? trend.unit : ` ${trend.unit}`;
+  const summary = `${short(values[0])} to ${short(values.at(-1))}${unit} over ${days} ${days === 1 ? "day" : "days"}`;
+  const caption = el("span", { class: "spark-caption muted" }, summary);
+  const dot = shape("circle", { r: 4, cx: x(t1), cy: y(values.at(-1)), class: "spark-dot" });
+  const svg = shape("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "spark", role: "img", "aria-label": summary });
+  svg.append(shape("polyline", { points: points.map((p, i) => `${x(times[i]).toFixed(1)},${y(p.value).toFixed(1)}`).join(" "), class: "spark-line" }), dot);
+  const show = (i) => {
+    dot.setAttribute("cx", x(times[i]));
+    dot.setAttribute("cy", y(values[i]));
+  };
+  svg.addEventListener("pointermove", (event) => {
+    const box = svg.getBoundingClientRect();
+    const at = ((event.clientX - box.left) / box.width) * W;
+    const i = times.reduce((best, t, k) => (Math.abs(x(t) - at) < Math.abs(x(times[best]) - at) ? k : best), 0);
+    show(i);
+    caption.textContent = `${new Date(times[i]).toLocaleDateString(undefined, { day: "numeric", month: "short" })}: ${short(values[i])}${unit}`;
+  });
+  svg.addEventListener("pointerleave", () => {
+    show(points.length - 1);
+    caption.textContent = summary;
+  });
+  return el("span", { class: "spark-cell" }, svg, caption);
+}
+
 function line(node, indicator, live) {
   // A place to act is offered only where there is something to do.
   const action = live && ["red", "yellow"].includes(indicator.level) ? actionFor(node, indicator) : null;
@@ -16,6 +73,7 @@ function line(node, indicator, live) {
     el("td", {}, indicator.label),
     el("td", { class: "mono wrap" }, indicator.subject),
     el("td", { class: "wrap" }, indicator.text),
+    el("td", { class: "trend" }, indicator.trend ? spark(indicator.trend) : null),
     el("td", { class: "wrap muted" }, indicator.limits ?? "not judged by a limit"),
     el("td", { class: "muted", title: indicator.measured_at ?? null }, indicator.measured_at ? ago(indicator.measured_at) : "at the node's last scan"),
     el("td", { class: "wrap" }, indicator.advice ?? "", action ? [" ", el("a", { href: action.href }, action.text)] : null),
@@ -56,7 +114,7 @@ export function systemTab(node) {
       el(
         "table",
         { class: "status-table" },
-        el("thead", {}, el("tr", {}, ["Level", "Indicator", "Of", "Value", "Judged by", "Measured", "What to do"].map((h) => el("th", { scope: "col" }, h)))),
+        el("thead", {}, el("tr", {}, ["Level", "Indicator", "Of", "Value", "Trend", "Judged by", "Measured", "What to do"].map((h) => el("th", { scope: "col" }, h)))),
         el("tbody", {}, rows.map((i) => line(node.name, i, live))),
       ),
     ),

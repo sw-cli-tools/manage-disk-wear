@@ -60,6 +60,13 @@ pub fn gather(config: &NodeConfig, tools: &Tools) -> Snapshot {
     let mut facts = node_facts::collect(config, &tools.df);
     let stamp = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
     facts.generated_at = Some(stamp.clone());
+    // Keep free space over time for the trend lines, then show
+    // the history with this scan's reading in it.
+    let history = config.status.as_ref().and_then(|s| s.space_history.clone());
+    let history = history.unwrap_or_else(|| "state/space-history.toml".into());
+    let kept = node_facts::history::record(&history, &facts.filesystems, &stamp)
+        .and_then(|()| node_facts::history::attach(&history, &mut facts.filesystems));
+    facts.problems.extend(kept.err());
     Snapshot {
         report: NodeReport {
             node: config.node.name.clone(),

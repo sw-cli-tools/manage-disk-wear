@@ -56,6 +56,7 @@ pub fn measured(
         limits: None,
         measured_at: None,
         advice: None,
+        trend: None,
     }
 }
 
@@ -71,6 +72,7 @@ pub fn gray(id: &str, label: &str, subject: &str, why: &str) -> Indicator {
         limits: None,
         measured_at: None,
         advice: None,
+        trend: None,
     }
 }
 

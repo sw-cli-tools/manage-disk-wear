@@ -64,8 +64,26 @@ pub struct HostFacts {
     pub load: Option<[f64; 3]>,
 }
 
+/// One point of a trend line: a value at a time.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TrendPoint {
+    /// When it was measured (RFC 3339).
+    pub at: String,
+    pub value: f64,
+}
+
+/// The history behind an indicator (STA-10), oldest first, at
+/// most one point a day.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Trend {
+    /// What the values are, as a reader would say it (`GiB
+    /// free`, `% used`).
+    pub unit: String,
+    pub points: Vec<TrendPoint>,
+}
+
 /// One mounted file system.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FileSystem {
     /// Where it is mounted.
     pub mount_point: String,
@@ -80,6 +98,9 @@ pub struct FileSystem {
     pub used_bytes: u64,
     /// Bytes available to ordinary users.
     pub free_bytes: u64,
+    /// GiB free over the node's stored history, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub free_history: Vec<TrendPoint>,
 }
 
 /// The latest stored wear reading of one drive.
@@ -163,6 +184,12 @@ pub struct DriveWear {
     /// went down, a value outside its range.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unexpected: Vec<String>,
+    /// Wear used, percent, over the stored readings.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wear_history: Vec<TrendPoint>,
+    /// Terabytes written in total, over the stored readings.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub written_history: Vec<TrendPoint>,
 }
 
 /// How an indicator stands (`docs/features.md` STA-1..8). Ordered
@@ -212,6 +239,9 @@ pub struct Indicator {
     /// What to do about it, when it is yellow or red (STA-9).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advice: Option<String>,
+    /// The history behind the value, when there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trend: Option<Trend>,
 }
 
 /// The answer of `GET /v1/status` and `fleetctl status`.

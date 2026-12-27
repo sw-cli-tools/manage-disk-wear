@@ -23,4 +23,6 @@ pub use placement::{
     Usage,
 };
 pub use project::project_id;
-pub use system::{DriveWear, FileSystem, HostFacts, Indicator, Level, NodeFacts, NodeStatus};
+pub use system::{
+    DriveWear, FileSystem, HostFacts, Indicator, Level, NodeFacts, NodeStatus, Trend, TrendPoint,
+};

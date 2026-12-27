@@ -1079,6 +1079,9 @@ name = "node-facts"
 version = "0.1.0"
 dependencies = [
  "catalog-types",
+ "chrono",
+ "serde",
+ "toml",
  "wear-forecast",
  "wear-store",
 ]

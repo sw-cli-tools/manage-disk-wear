@@ -421,7 +421,7 @@ fn status(config: &std::path::Path, format: Format, df: &std::path::Path) -> i32
     let judged = catalog_types::config::load(config)
         .map_err(|e| e.to_string())
         .and_then(|node| {
-            let thresholds = node.status.as_ref().map(|s| s.thresholds.as_path());
+            let thresholds = node.status.as_ref().and_then(|s| s.thresholds.as_deref());
             let rules = node_status::rules::load(thresholds)?;
             let clock = chrono::Local::now();
             let now = clock.to_rfc3339_opts(chrono::SecondsFormat::Secs, false);

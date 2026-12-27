@@ -83,6 +83,10 @@ pub fn indicator(fs: &FileSystem, limits: &SpaceLimits) -> Option<Indicator> {
         ),
         None => pct,
     });
+    made.trend = (fs.free_history.len() >= 2).then(|| catalog_types::Trend {
+        unit: "GiB free".to_string(),
+        points: fs.free_history.clone(),
+    });
     Some(made)
 }
 

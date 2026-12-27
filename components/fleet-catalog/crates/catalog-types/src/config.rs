@@ -43,7 +43,12 @@ pub struct NodeConfig {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct StatusSection {
     /// The thresholds file.
-    pub thresholds: PathBuf,
+    #[serde(default)]
+    pub thresholds: Option<PathBuf>,
+    /// Where the node manager keeps its free-space history, for
+    /// trend lines (STA-10). Default `state/space-history.toml`.
+    #[serde(default)]
+    pub space_history: Option<PathBuf>,
 }
 
 /// Points at this node's models configuration

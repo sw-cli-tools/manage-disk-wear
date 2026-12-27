@@ -42,7 +42,11 @@ fn config(root: &Path) -> NodeConfig {
         hub: Default::default(),
         terminal: Default::default(),
         models: None,
-        status: None,
+        // The history of this test's own root, not of the crate.
+        status: Some(catalog_types::config::StatusSection {
+            thresholds: None,
+            space_history: Some(root.join("space-history.toml")),
+        }),
     }
 }
 

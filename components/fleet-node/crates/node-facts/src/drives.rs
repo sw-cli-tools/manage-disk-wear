@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use catalog_types::DriveWear;
+use catalog_types::{DriveWear, TrendPoint};
 use wear_store::series::{Series, load};
 
 /// The latest reading of every drive of `node` in the store at
@@ -55,7 +55,19 @@ pub fn latest(series: &Series, window_days: f64) -> Option<DriveWear> {
         wear_forecast::velocity::Basis::WearReadings => "wear-readings".to_string(),
     });
     let ata = sample.ata.as_ref();
+    let history = |of: fn(&wear_store::sample::NvmeSample) -> Option<f64>| {
+        let points = series.samples.iter().filter_map(|s| {
+            let value = of(s.nvme.as_ref()?)?;
+            Some(TrendPoint {
+                at: s.collected_at.clone(),
+                value,
+            })
+        });
+        crate::history::daily(points.collect())
+    };
     Some(DriveWear {
+        wear_history: history(|n| n.percentage_used),
+        written_history: history(|n| n.data_units_written_tb),
         // A reading from before kinds were stored: NVMe fields
         // mean an NVMe drive; anything else stays unknown.
         kind: sample

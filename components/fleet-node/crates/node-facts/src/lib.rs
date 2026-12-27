@@ -10,6 +10,7 @@
 pub mod drives;
 pub mod facts;
 pub mod filesystems;
+pub mod history;
 pub mod host;
 
 pub use facts::collect;

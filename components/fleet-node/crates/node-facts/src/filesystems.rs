@@ -55,6 +55,7 @@ pub fn parse_df(text: &str, types: &HashMap<String, String>) -> Vec<FileSystem> 
             continue;
         }
         found.push(FileSystem {
+            free_history: Vec::new(),
             mount_point,
             device: tokens[..cap - 3].join(" "),
             fs_type,

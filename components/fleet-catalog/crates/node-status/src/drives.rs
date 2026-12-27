@@ -135,6 +135,15 @@ fn wear(drive: &DriveWear, limits: &DriveLimits, subject: &str) -> Vec<Indicator
             "needs a wear percentage and a wear rate",
         ),
     };
+    let trend = |unit: &str, points: &[catalog_types::TrendPoint]| {
+        (points.len() >= 2).then(|| catalog_types::Trend {
+            unit: unit.to_string(),
+            points: points.to_vec(),
+        })
+    };
+    let (mut used, mut rate) = (used, rate);
+    used.trend = trend("% used", &drive.wear_history);
+    rate.trend = trend("TB written", &drive.written_history);
     let mut found = vec![used, rate, left];
     if let (Some(spare), Some(line)) = (drive.spare_pct, drive.spare_threshold_pct) {
         let text = format!("{spare:.0}% spare, vendor alarm at {line:.0}%");

@@ -1,0 +1,1 @@
+STA-10, test-first: a small trend line per indicator over stored history. Wear used and terabytes written per drive from the snapshot store; free space per file system from a new history the node manager keeps (TOML, one reading per file system per hour at most, pruned). Indicators carry the trend; the system status tab draws it.

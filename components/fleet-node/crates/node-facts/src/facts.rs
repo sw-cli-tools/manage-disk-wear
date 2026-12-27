@@ -9,9 +9,14 @@ use catalog_types::{NodeConfig, NodeFacts};
 /// Collect the facts of this node. `df` is the `df` binary.
 pub fn collect(config: &NodeConfig, df: &Path) -> NodeFacts {
     let mut problems = Vec::new();
-    let filesystems = crate::filesystems::collect(df)
+    let mut filesystems = crate::filesystems::collect(df)
         .map_err(|e| problems.push(e))
         .unwrap_or_default();
+    let history = config.status.as_ref().and_then(|s| s.space_history.clone());
+    let history = history.unwrap_or_else(|| "state/space-history.toml".into());
+    if let Err(why) = crate::history::attach(&history, &mut filesystems) {
+        problems.push(why);
+    }
     let drives = match &config.wear {
         Some(wear) => {
             let (drives, mut why) = crate::drives::drive_wear(

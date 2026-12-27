@@ -776,6 +776,33 @@ real model server, macOS (swap and load parsing are tested from
 sample text only), Safari, Firefox. Not built: STA-10, STA-15,
 STA-17, STA-22, STA-24, STA-25; memory available on macOS.
 
+#### Trend lines (step 059, STA-10)
+
+- The system status tab has a Trend column: a small line of
+  the stored history behind an indicator, scaled to its own
+  range, with its first and last values in words ("116 to 46.7
+  GiB free over 41 days"); pointing at it reads out the nearest
+  day. Wear used and terabytes written per drive come from the
+  snapshot store; free space per file system comes from a new
+  history.
+- Free-space history: the node manager appends a reading per
+  file system to one TOML file at each scan, at most once an
+  hour, and drops readings older than 90 days. The file is
+  `state/space-history.toml` under the directory `fleetctl
+  serve` runs in (`[status] space_history` moves it; `state/`
+  is gitignored). A damaged file is reported as a problem and
+  left alone. `[status] thresholds` is now optional.
+- A trend has one point a day (the last of each day) over the
+  90 days before its newest point, and needs two points.
+- Only `fleetctl serve` records; `fleetctl status` and
+  `fleetctl system` read.
+
+Checked on Linux with real programs and Chromium (desktop light
+and dark, phone width, pointer hover), with a hand-written
+40-day history file and a made-up snapshot store. Not checked:
+macOS, a history that grew by itself over days, Safari, Firefox.
+Not built: trends on the fleet cards, trends for memory or load.
+
 ## Per-node work [OPEN, IN PARALLEL]
 
 Work that must run on a particular machine is a saga step

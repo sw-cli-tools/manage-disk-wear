@@ -25,6 +25,7 @@ fn fs(mount: &str, size_gib: u64, free_gib: u64) -> FileSystem {
         size_bytes: size_gib * GIB,
         used_bytes: (size_gib - free_gib) * GIB,
         free_bytes: free_gib * GIB,
+        free_history: Vec::new(),
     }
 }
 
@@ -785,6 +786,7 @@ fn a_mac_container_is_one_space_judged_by_its_own_size() {
         size_bytes: 926 * GIB,
         used_bytes: used_gib * GIB,
         free_bytes: 46 * GIB,
+        free_history: Vec::new(),
     };
     let mut image = fs(
         "/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain",
@@ -871,4 +873,49 @@ fn a_drive_that_reports_its_temperature_is_judged_on_it() {
     assert_eq!(at(Some(60.0)).map(|l| l.0), Some(Level::Yellow));
     assert_eq!(at(Some(73.0)).map(|l| l.0), Some(Level::Red));
     assert_eq!(at(None), None, "no reading, no line");
+}
+
+#[test]
+fn indicators_carry_the_history_behind_them_when_there_is_one() {
+    let rules = load(None).expect("defaults");
+    let point = |day: u32, value: f64| catalog_types::TrendPoint {
+        at: format!("2026-12-{day:02}T08:00:00-08:00"),
+        value,
+    };
+    let mut d = drive(20.0, 0.2);
+    d.wear_history = vec![point(1, 19.0), point(27, 20.0)];
+    d.written_history = vec![point(1, 40.0), point(14, 41.5), point(27, 43.0)];
+    let mut root = fs("/", 500, 300);
+    root.free_history = vec![point(25, 320.0), point(26, 310.0), point(27, 300.0)];
+    let mut lone = fs("/data", 500, 300);
+    lone.free_history = vec![point(27, 300.0)];
+    let s = status(
+        &facts("large12", vec![d], vec![root, lone]),
+        None,
+        &rules,
+        NOW,
+    );
+    let trend = |id: &str, subject: &str| {
+        let found = s
+            .indicators
+            .iter()
+            .find(|i| i.id == id && i.subject.starts_with(subject));
+        found.expect("indicator").trend.clone()
+    };
+    let used = trend("wear-used", "/dev/nvme0").expect("wear trend");
+    assert_eq!((used.unit.as_str(), used.points.len()), ("% used", 2));
+    let written = trend("wear-rate", "/dev/nvme0").expect("written trend");
+    assert_eq!(
+        (written.unit.as_str(), written.points.len()),
+        ("TB written", 3)
+    );
+    let free = trend("free-space", "/").expect("free trend");
+    assert_eq!(free.unit, "GiB free");
+    assert_eq!(free.points.last().map(|p| p.value), Some(300.0));
+    assert_eq!(
+        trend("free-space", "/data"),
+        None,
+        "one point is not a trend"
+    );
+    assert_eq!(trend("time-left", "/dev/nvme0"), None);
 }

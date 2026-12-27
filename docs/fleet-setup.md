@@ -479,6 +479,13 @@ measured. Besides drives and space it lists memory, swap, load
 per CPU, each GPU's free memory and temperature, model servers
 that are failing, and the days left on the TLS certificate.
 
+The Trend column draws the stored history behind a line: wear
+and terabytes written from the wear snapshots, free space from
+a history the node manager keeps by itself in
+`state/space-history.toml` (one reading per file system per
+hour at most, 90 days). A free-space trend appears once two
+days have a reading, so the day after a machine is updated.
+
 Every machine needs the current build for its card to fill in:
 a node manager from before this step answers the hub but serves
 no status, and its card says so.
