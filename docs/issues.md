@@ -425,6 +425,31 @@ unknown  Wear reading age  drives  no wear readings stored for this node: run we
   (`wearctl snapshot --config config/fleet-mac.toml --store
   snapshots`). Not run on a Mac yet.
 
+**super, 2026-12-27 (saga step super-wear-snapshots), at
+0ccb635:** `wearctl snapshot --config config/fleets/super.toml`
+exit 0, one reading in `snapshots/super-0ba01e4403c51a13.toml`;
+`fleetctl status --config config/nodes/super.toml` exit 1
+("ATTENTION, 0 action needed, 2 attention, 8 ok, 4 unknown").
+
+- Confirmed fixed on super: APFS free space is one line for the
+  internal container, `/System/Volumes/Data` 58% free (535 GiB
+  of 926 GiB), matching `df -k`. No cryptex mount is judged.
+- Same false alarm as max: "Spare blocks ATTENTION 100% spare,
+  vendor alarm at 99%".
+- `fleetctl system` prints HEALTH `n/a` for the Apple NVMe while
+  `fleetctl status` says "Drive health ok (no media errors)";
+  smartctl reports `smart_status.passed` true. The snapshot does
+  not store the SMART health verdict, it seems.
+- Wear rate and time left stay unknown until a second reading a
+  day later. Nothing takes daily readings on a Mac yet (ISSUE-4:
+  no scheduled Mac collector), so they stay unknown until someone
+  runs `wearctl snapshot` by hand again.
+- "Swap in use ATTENTION 51% (1.0 of 2.0 GiB)" and "Memory
+  available unknown (not read on macOS yet)" are as designed;
+  the swap figure matches `sysctl vm.swapusage`.
+- Served the same way: after a restart, `/v1/system` lists the
+  drive with `samples: 1` and `/v1/status` the same levels.
+
 ## ISSUE-13: a tmux socket given as a path starts nothing
 
 2026-12-27, coordinating session, Linux test run. With
