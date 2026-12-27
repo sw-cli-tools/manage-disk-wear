@@ -1,8 +1,9 @@
 number = 57
 slug = "tmux-socket-name-check"
-status = "pending"
+status = "completed"
 description = "ISSUE-13, test-first: [terminal] tmux_socket is a socket name (tmux -L), not ..."
 role = "production"
 context_files = []
 created_at = "2026-12-27T18:27:32"
-commits = []
+completed_at = "2026-12-27T18:29:42"
+commits = ["bb14fe19c196b659f397c7d01ab0a19670955277"]
