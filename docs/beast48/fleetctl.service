@@ -12,7 +12,7 @@ RequiresMountsFor=/data2
 Type=simple
 User=mike
 WorkingDirectory=/data2/github/sw-cli-tools/manage-disk-wear
-ExecStart=/opt/fleetctl/current/fleetctl serve --config config/nodes/beast48.toml
+ExecStart=/home/mike/.local/fleetctl/current/fleetctl serve --config config/nodes/beast48.toml
 Restart=on-failure
 RestartSec=10
 # Read-only service: it scans and serves, it never writes.
