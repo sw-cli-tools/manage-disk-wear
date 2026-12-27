@@ -58,8 +58,6 @@ name = "beast48"
 url = "http://192.168.1.180:7600"
 token_file = "/Users/mike/.config/fleetctl/beast48.token"
 
-# large12 binds 127.0.0.1 for now, so this shows offline until it
-# serves the LAN.
 [[hub.nodes]]
 name = "large12"
 url = "http://192.168.1.177:7600"
