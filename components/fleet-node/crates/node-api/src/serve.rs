@@ -74,9 +74,28 @@ pub fn prepare(config: &Path) -> Result<(NodeConfig, AppState, SocketAddr), Stri
         None => None,
     };
     crate::auth::bind_allowed(&addr, token.is_some())?;
-    let models = models_api::load(config.models.as_ref().map(|m| m.config.as_path()))?;
+    let models_config = config
+        .models
+        .as_ref()
+        .map(|m| model_inventory::config::load(&m.config))
+        .transpose()?;
+    // Model servers run on the tmux server the terminals use, so
+    // each server's console is an ordinary terminal session.
+    let servers = model_serve::Servers::of(
+        models_config.as_ref(),
+        model_serve::Tmux {
+            program: config
+                .terminal
+                .tmux
+                .clone()
+                .unwrap_or_else(|| "tmux".into()),
+            socket: config.terminal.tmux_socket.clone(),
+        },
+    );
+    let models = models_api::Models::new(models_config);
     let state = AppState {
         models,
+        servers,
         node: Arc::from(config.node.name.as_str()),
         token: token.map(Arc::from),
         snapshot: Arc::default(),

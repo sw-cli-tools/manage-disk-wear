@@ -44,3 +44,38 @@ kind = "speech-to-text"
 # without it (a Mac, for now) reports "no GPU telemetry".
 [gpu]
 nvidia_smi = "nvidia-smi"
+
+# Model servers this node can run (docs/features.md LLM-3..5).
+# Each is a program and an argument array, one argument per
+# element; no shell reads them, so quotes, spaces and $ are plain
+# text. `fleetctl server start <name>` (or Start in the console)
+# runs it in its own tmux session, model-<name>, on the tmux
+# server this node's terminals use: it keeps running when the
+# node manager stops, and its output is that session's console.
+#
+# name:                letters, digits, - and _
+# cwd, [servers.env]:  optional start directory and environment
+# model:               the model it serves (shown, not passed on)
+# port:                the local port it listens on
+# health_url:          plain http:// URL answering 2xx when ready;
+#                      without it the port is tried; without
+#                      either the state is only "running"
+# expected_memory_mib: shown beside the memory it holds
+# start_secs:          how long a failing check means "starting"
+#                      and not "failing" (default 120)
+
+# [[servers]]
+# name = "qwen4"
+# program = "/usr/bin/llama-server"
+# args = ["-m", "/disk2/models/llm/qwen4-coder-q5.gguf", "--port", "8081", "-ngl", "99"]
+# model = "/disk2/models/llm/qwen4-coder-q5.gguf"
+# port = 8081
+# health_url = "http://127.0.0.1:8081/health"
+# expected_memory_mib = 22000
+# [servers.env]
+# CUDA_VISIBLE_DEVICES = "0"
+
+# Starting and stopping from the console is off unless this is
+# set; without it only `fleetctl server` on this node does.
+# [control]
+# remote = true

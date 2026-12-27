@@ -640,3 +640,71 @@ async fn model_and_gpu_requests_are_passed_to_the_node() {
     assert_eq!(get_from("/api/models/nope").await.0, StatusCode::NOT_FOUND);
     assert_eq!(get_from("/api/gpu/nope").await.0, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn model_server_requests_are_passed_to_the_node() {
+    use axum::routing::{get, post};
+    let node_router = axum::Router::new()
+        .route("/v1/servers", get(|| async { axum::Json(serde_json::json!({ "servers": [] })) }))
+        .route(
+            "/v1/servers/{name}/{action}",
+            post(|axum::extract::Path((name, action)): axum::extract::Path<(String, String)>| async move {
+                match name.as_str() {
+                    "qwen4" => axum::Json(serde_json::json!({ "did": action })).into_response(),
+                    _ => (StatusCode::FORBIDDEN, axum::Json(serde_json::json!({ "error": "off on this node" }))).into_response(),
+                }
+            }),
+        );
+    let addr = serve(node_router).await;
+    let nodes = vec![node("beast48", &format!("http://{addr}"), None)];
+    let ask = |method: &'static str, path: &'static str| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .body(Body::empty())
+            .expect("request");
+        let router = api_router(hub(nodes.clone()));
+        async move {
+            let response = router.oneshot(request).await.expect("answers");
+            let status = response.status();
+            let bytes = response
+                .into_body()
+                .collect()
+                .await
+                .expect("body")
+                .to_bytes();
+            (status, String::from_utf8_lossy(&bytes).into_owned())
+        }
+    };
+    let (status, body) = ask("GET", "/api/servers/beast48").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("servers"));
+    let (status, body) = ask("POST", "/api/servers/beast48/qwen4/start").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("\"did\":\"start\""), "{body}");
+    assert!(
+        ask("POST", "/api/servers/beast48/qwen4/stop")
+            .await
+            .1
+            .contains("stop")
+    );
+    // The node's refusal and its reason reach the browser.
+    let (status, body) = ask("POST", "/api/servers/beast48/other/start").await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(
+        body.contains("HTTP 403") && body.contains("off on this node"),
+        "{body}"
+    );
+    // Nothing but start and stop of a plainly named server is passed on.
+    for path in [
+        "/api/servers/beast48/qwen4/restart",
+        "/api/servers/beast48/a%2Fb/start",
+        "/api/servers/nope/qwen4/start",
+    ] {
+        assert_eq!(ask("POST", path).await.0, StatusCode::NOT_FOUND, "{path}");
+    }
+    assert_eq!(
+        ask("GET", "/api/servers/nope").await.0,
+        StatusCode::NOT_FOUND
+    );
+}

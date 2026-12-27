@@ -465,8 +465,56 @@ blob store is not recognized; a bare `.bin` is not counted as a
 model; a model split over several GGUF files is one entry per
 file.
 
-Next in Saga 8: model server definitions with start, stop and
-status (LLM-3..5), Apple silicon GPU telemetry (GPU-2, open
+### Saga 8 model servers (step 049)
+
+`[[servers]]` in the models configuration defines what a node
+can run: name, program, argument array, optional start
+directory and environment, the model it serves, port, health
+URL, expected memory (LLM-3). A fourth crate in `fleet-models`,
+`model-serve`:
+
+- Each server runs in its own tmux session, `model-<name>`, on
+  the tmux server the node's terminals use. tmux is given the
+  program and arguments as an array (no shell), and the pane is
+  kept when the program ends, so a failed start can be read in
+  its console. The server outlives the node manager, and "is it
+  running" is asked of tmux; there is no pid file (LLM-4).
+- State (LLM-5): `stopped` (no session); `failing` (its program
+  ended, or its check still fails after `start_secs`);
+  `starting` (check fails within `start_secs`); `healthy` (its
+  `health_url` answers 2xx, or, without one, its port accepts a
+  connection); `running` (alive with nothing to check it by:
+  not called healthy). Also pid, uptime, resident memory from
+  `ps`, and GPU memory when `nvidia-smi` lists the pid.
+- `GET /v1/servers` is always served. `POST
+  /v1/servers/{name}/start|stop` needs `[control] remote = true`
+  in the models configuration (off by default) and is listed in
+  `GET /v1/` when on. `fleetctl servers` and `fleetctl server
+  start|stop <name>` do the same on the node.
+- Hub: `GET /api/servers/{node}`, `POST
+  /api/servers/{node}/{server}/start|stop`. Console: a "Model
+  servers" table in the Models view with state, port, pid,
+  uptime, memory, a Console link to the server's tmux session,
+  Start / Stop / Restart where the node allows it, and "Used
+  by": the catalog sessions whose model is the server's name
+  (and that do not name another node as where it runs).
+
+Checked with real binaries, real tmux and a browser on Linux,
+with a small HTTP server standing in for a model server: start,
+healthy, stop, a program that does not exist (failing, readable
+in its console, cleared), refusal on a node without `remote`,
+"Used by" from a declared session. Not checked: a real model
+server (llama-server, mlx_lm.server, others), GPU memory per
+server (no GPU here), macOS, tmux older than 3.4 (`new-session
+-e` needs 3.2).
+
+Limits: memory is the server's own process, not its children;
+"Used by" matches on the declared model name only; stopping
+ends the tmux session, which sends the program a hangup, with
+no grace period of its own; no guard against starting more than
+GPU memory allows (LLM-6).
+
+Next in Saga 8: Apple silicon GPU telemetry (GPU-2, open
 decision D-4), the "open monitor" terminal (GPU-3), and
 launching a session with a declared CLI and model (PTY-5,
 CAT-6).

@@ -50,11 +50,13 @@ NOTES:
   by Ctrl-C; 1: failed while running; 2: configuration, token, or
   bind address refused. The node manager changes nothing on the
   node unless its configuration allows it: [terminal] enabled
-  (terminals, declaring a session's agent) and [clean] remote
-  (the console may delete build output, with the same levels,
+  (terminals, declaring a session's agent); [clean] remote (the
+  console may delete build output, with the same levels,
   confirmation, locks and deletion log as fleetctl clean; POST
-  /v1/clean/plan, the dry run, is always served). GET /v1/ says
-  which of these are on.
+  /v1/clean/plan, the dry run, is always served); and [control]
+  remote in the models configuration (the console may start and
+  stop model servers; GET /v1/servers is always served). GET
+  /v1/ says which of these are on.
 
   fleetctl models lists the models downloaded under the roots of
   this node's models configuration ([models] config in the node
@@ -69,6 +71,19 @@ NOTES:
   query mode. A value the driver does not report is "n/a". Exit
   0: printed; 1: this node has no GPU telemetry (no nvidia-smi;
   Apple silicon is not built yet) or some output was unreadable.
+
+  fleetctl servers lists the model servers defined by [[servers]]
+  in the models configuration with the state of each: stopped,
+  starting, healthy, failing, or running (alive, with nothing
+  configured to check it by), and pid, uptime, memory and GPU
+  memory while it runs. fleetctl server start <name> runs a
+  server in its own tmux session, model-<name>, on the tmux
+  server this node's terminals use; fleetctl server stop <name>
+  ends that session. The program and its arguments are passed as
+  an array, never through a shell. Exit codes of servers: 0
+  listed; 1 a server is failing or a definition is unusable; of
+  server start|stop: 0 done; 1 refused (already running, not
+  running) or tmux failed; 2 no such server.
 
   fleetctl sessions lists this node's tmux sessions with the agent
   CLI and model each one works with. A value is "declared" (set

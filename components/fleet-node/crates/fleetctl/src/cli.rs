@@ -152,11 +152,47 @@ pub enum Command {
         #[arg(long, value_enum, default_value = "human")]
         format: Format,
     },
+    /// List this node's model servers and the state of each.
+    Servers {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "human")]
+        format: Format,
+    },
+    /// Start or stop one of this node's model servers.
+    Server {
+        /// What to do.
+        #[command(subcommand)]
+        action: ServerAction,
+    },
     /// Create the fleet's private CA and per-node certificates.
     Tls {
         /// What to create.
         #[command(subcommand)]
         action: TlsAction,
+    },
+}
+
+/// `fleetctl server` subcommands.
+#[derive(Subcommand)]
+pub enum ServerAction {
+    /// Start a server in its own tmux session, model-<name>.
+    Start {
+        /// The server's name in the models configuration.
+        name: String,
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+    },
+    /// Stop a server: end its tmux session.
+    Stop {
+        /// The server's name in the models configuration.
+        name: String,
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
     },
 }
 
@@ -314,6 +350,26 @@ pub fn run() -> i32 {
                 }
             }
         }
+        Some(Command::Servers { config, format }) => match servers(&config) {
+            Ok(servers) => model_serve::command::run_list(&servers, format_name(format)),
+            Err(why) => {
+                eprintln!("fleetctl: {why}");
+                2
+            }
+        },
+        Some(Command::Server { action }) => {
+            let (name, config, start) = match action {
+                ServerAction::Start { name, config } => (name, config, true),
+                ServerAction::Stop { name, config } => (name, config, false),
+            };
+            match servers(&config) {
+                Ok(servers) => model_serve::command::run_act(&servers, &name, start),
+                Err(why) => {
+                    eprintln!("fleetctl: {why}");
+                    2
+                }
+            }
+        }
         None => Cli::command().print_help().map_or(2, |()| 0),
     }
 }
@@ -332,4 +388,20 @@ fn format_name(format: Format) -> &'static str {
         Format::Toml => "toml",
         Format::Json => "json",
     }
+}
+
+/// This node's model servers and the tmux server they run on,
+/// from the node configuration and the models configuration it
+/// names.
+fn servers(config: &std::path::Path) -> Result<model_serve::Servers, String> {
+    let node = catalog_types::config::load(config).map_err(|e| e.to_string())?;
+    let models = node
+        .models
+        .map(|models| model_inventory::config::load(&models.config))
+        .transpose()?;
+    let tmux = model_serve::Tmux {
+        program: node.terminal.tmux.unwrap_or_else(|| "tmux".into()),
+        socket: node.terminal.tmux_socket,
+    };
+    Ok(model_serve::Servers::of(models.as_ref(), tmux))
 }

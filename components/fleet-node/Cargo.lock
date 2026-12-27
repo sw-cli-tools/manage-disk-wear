@@ -497,6 +497,7 @@ dependencies = [
  "gpu-facts",
  "hostname",
  "model-inventory",
+ "model-serve",
  "node-api",
  "node-facts",
  "project-scan",
@@ -996,6 +997,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "model-serve"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "gpu-facts",
+ "model-inventory",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+ "ureq",
+]
+
+[[package]]
 name = "models-api"
 version = "0.1.0"
 dependencies = [
@@ -1030,6 +1045,8 @@ dependencies = [
  "http-body-util",
  "hub-api",
  "hub-store",
+ "model-inventory",
+ "model-serve",
  "models-api",
  "node-facts",
  "project-scan",

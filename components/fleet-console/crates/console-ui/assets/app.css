@@ -183,6 +183,10 @@ dialog h2 { margin-top: 0; font-size: 16px; }
 dialog input { width: 100%; margin: 4px 0 8px; }
 dialog .actions { text-align: right; }
 
+.servers { margin-bottom: 16px; }
+.servers .table-wrap td { vertical-align: top; }
+.server-message { margin: 0 0 6px; min-height: 0; }
+.server-message:empty { display: none; }
 h2.section { font-size: 15px; margin: 0 0 8px; }
 .gpus { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .gpus .node { margin: 0; }

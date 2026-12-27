@@ -33,6 +33,7 @@ pub fn router_with_hub(state: AppState, hub: Option<hub_api::Hub>) -> Router {
         .route("/v1/system", get(system))
         .with_state(state.clone())
         .merge(models_api::router(state.models.clone()))
+        .merge(model_serve::http::router(state.servers.clone()))
         .merge(pty_serve::router(terminal))
         .merge(build_clean::http::router(cleaner));
     let token_check = axum::middleware::from_fn_with_state(state, crate::auth::require_token);

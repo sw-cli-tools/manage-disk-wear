@@ -66,6 +66,13 @@ fn state(token: Option<&str>) -> AppState {
         audit_log: Arc::new(std::env::temp_dir().join("node-api-test-unused-audit.toml")),
         remote_clean: false,
         models: models_api::Models::default(),
+        servers: model_serve::Servers::of(
+            None,
+            model_serve::Tmux {
+                program: "tmux".into(),
+                socket: None,
+            },
+        ),
         rescan: Arc::default(),
     }
 }
@@ -123,7 +130,8 @@ async fn index_lists_every_endpoint() {
             "/v1/system",
             "/v1/sessions",
             "/v1/models",
-            "/v1/gpu"
+            "/v1/gpu",
+            "/v1/servers"
         ]
     );
     // A node that allows changes says which.
@@ -584,4 +592,34 @@ async fn models_and_gpu_sit_behind_the_token_and_follow_the_models_configuration
         (StatusCode::OK, &serde_json::json!(false))
     );
     assert!(models_api::load(Some(&dir.join("absent.toml"))).is_err());
+}
+
+#[tokio::test]
+async fn model_servers_are_listed_behind_the_token_and_changed_only_when_allowed() {
+    let (status, _) = get(state(Some(TOKEN)), "/v1/servers", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, body) = get(state(None), "/v1/servers", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["configured"], false);
+    assert_eq!(body["servers"].as_array().map(Vec::len), Some(0));
+    // A models configuration with [control] remote = true shows
+    // up as a write route; without it the node stays read-only.
+    let config = |remote| model_inventory::ModelsConfig {
+        control: model_inventory::config::ControlSection { remote },
+        ..Default::default()
+    };
+    let with = |remote| AppState {
+        servers: model_serve::Servers::of(Some(&config(remote)), state(None).servers.tmux),
+        ..state(None)
+    };
+    let (_, closed) = get(with(false), "/v1/", None).await;
+    assert_eq!(closed["read_only"], true);
+    let (_, open) = get(with(true), "/v1/", None).await;
+    assert_eq!(open["read_only"], false);
+    assert!(
+        open["writes"][0]["route"]
+            .as_str()
+            .is_some_and(|r| r.contains("/v1/servers/{name}/start")),
+        "{open}"
+    );
 }

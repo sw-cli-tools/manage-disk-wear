@@ -342,6 +342,58 @@ Not recognized yet: Ollama's blob store, and bare `.bin` files.
 If a model you expect is missing, note its path and layout in
 `docs/<host>/`.
 
+## Model servers
+
+Define the servers a machine can run in its models
+configuration, as a program and an argument array (see the
+commented example at the end of `config/models.toml`):
+
+```toml
+[[servers]]
+name = "qwen4"
+program = "/usr/bin/llama-server"
+args = ["-m", "/disk2/models/llm/qwen4-coder-q5.gguf", "--port", "8081"]
+port = 8081
+health_url = "http://127.0.0.1:8081/health"
+```
+
+On the machine:
+
+```bash
+target/release/fleetctl servers --config config/nodes/<host>.toml
+```
+
+```bash
+target/release/fleetctl server start qwen4 --config config/nodes/<host>.toml
+```
+
+```bash
+target/release/fleetctl server stop qwen4 --config config/nodes/<host>.toml
+```
+
+A started server runs in the tmux session `model-qwen4` and
+keeps running when the node manager stops. If it shows
+`failing`, its console has the program's output: in the console
+use the Console link, on the machine `tmux attach -t
+model-qwen4` (add `-L <socket>` if `[terminal] tmux_socket` is
+set).
+
+The Models view lists every node's servers. To start and stop
+them from the console, the node must allow it in its models
+configuration, then be restarted:
+
+```toml
+[control]
+remote = true
+```
+
+A session shows under a server's "Used by" when its declared
+model is the server's name, for example
+
+```bash
+target/release/fleetctl declare --config config/nodes/<host>.toml --agent opencode --model qwen4 --runs-on <host>
+```
+
 ## Who works where: agents and models
 
 The Projects view has an "Agent / model" column: for every

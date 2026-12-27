@@ -19,6 +19,60 @@ pub struct ModelsConfig {
     pub rules: Vec<Rule>,
     /// GPU telemetry settings.
     pub gpu: GpuSection,
+    /// Model servers this node can run.
+    pub servers: Vec<Server>,
+    /// Who may start and stop them.
+    pub control: ControlSection,
+}
+
+/// One model server this node can run (`docs/features.md`
+/// LLM-3). It is started as `program` with `args`, one argument
+/// per element, never through a shell.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Server {
+    /// Short name: letters, digits, `-` and `_`. The tmux session
+    /// it runs in is `model-<name>`.
+    pub name: String,
+    /// The program to run.
+    pub program: PathBuf,
+    /// Its arguments, one per element.
+    #[serde(default)]
+    pub args: Vec<String>,
+    /// Directory to start it in; default: the home directory.
+    #[serde(default)]
+    pub cwd: Option<PathBuf>,
+    /// Environment variables added for it.
+    #[serde(default)]
+    pub env: std::collections::BTreeMap<String, String>,
+    /// The model it serves, as the inventory lists it; shown, not
+    /// passed to the program.
+    #[serde(default)]
+    pub model: Option<PathBuf>,
+    /// The local port it listens on.
+    #[serde(default)]
+    pub port: Option<u16>,
+    /// A plain `http://` URL that answers 2xx once it is ready.
+    #[serde(default)]
+    pub health_url: Option<String>,
+    /// Memory it is expected to hold, in MiB; shown beside what
+    /// it holds.
+    #[serde(default)]
+    pub expected_memory_mib: Option<u64>,
+    /// Seconds after a start during which a failing health check
+    /// means "starting", not "failing".
+    #[serde(default = "default_start_secs")]
+    pub start_secs: u64,
+}
+
+/// The `[control]` section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ControlSection {
+    /// Whether the node manager may start and stop servers on a
+    /// request over HTTP (the console). Off unless set: without
+    /// it only `fleetctl server` on the node does.
+    pub remote: bool,
 }
 
 /// One directory tree of models.
@@ -60,6 +114,11 @@ impl Default for GpuSection {
             nvidia_smi: PathBuf::from("nvidia-smi"),
         }
     }
+}
+
+/// Default grace period of a starting server.
+fn default_start_secs() -> u64 {
+    120
 }
 
 /// Default search depth below a root.

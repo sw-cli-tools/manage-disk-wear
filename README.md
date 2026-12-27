@@ -38,6 +38,12 @@ GPUs; the console's Models view shows both for the whole fleet.
 Model directories are named per node in a models configuration
 (`config/models.toml` is the example).
 
+`fleetctl servers` and `fleetctl server start|stop <name>` run the
+model servers a node defines (`[[servers]]` in its models
+configuration: a program and an argument array), each in its own
+tmux session; the Models view shows their state and can start and
+stop them on nodes that set `[control] remote = true`.
+
 `fleetctl sessions` lists this node's tmux sessions with the agent
 CLI and model of each (detected from the running process, or
 declared with `fleetctl declare`); the console shows the same per

@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::state::{AppState, current};
 
 /// Endpoints, as `GET /v1/` lists them.
-const ENDPOINTS: [(&str, &str); 7] = [
+const ENDPOINTS: [(&str, &str); 8] = [
     ("/v1/", "this list"),
     (
         "/v1/health",
@@ -29,11 +29,15 @@ const ENDPOINTS: [(&str, &str); 7] = [
         "/v1/gpu",
         "GpuFacts: per-GPU load, memory, temperature, power, processes",
     ),
+    (
+        "/v1/servers",
+        "ServerList: the configured model servers and the state of each",
+    ),
 ];
 
 /// What this node lets a client change, by its configuration.
 /// A node with none of these enabled is read-only.
-const WRITES: [(&str, &str); 3] = [
+const WRITES: [(&str, &str); 4] = [
     ("GET /v1/terminal", "a terminal in a checkout (WebSocket)"),
     (
         "POST /v1/sessions/{name}/agent",
@@ -42,6 +46,10 @@ const WRITES: [(&str, &str); 3] = [
     (
         "POST /v1/clean",
         "delete rebuildable build output of a checkout (POST /v1/clean/plan is the dry run)",
+    ),
+    (
+        "POST /v1/servers/{name}/start, POST /v1/servers/{name}/stop",
+        "start or stop a configured model server in its tmux session",
     ),
 ];
 
@@ -55,6 +63,7 @@ pub async fn index(State(state): State<AppState>) -> Response {
         state.terminal.enabled,
         state.terminal.enabled,
         state.remote_clean,
+        state.servers.remote,
     ];
     let writes: Vec<_> = WRITES
         .iter()

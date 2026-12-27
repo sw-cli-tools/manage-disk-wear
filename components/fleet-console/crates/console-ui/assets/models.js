@@ -1,9 +1,11 @@
 // Models view: the models downloaded on every node in one table
-// (LLM-1, LLM-2), and each node's GPUs (GPU-1). Inventories are
+// (LLM-1, LLM-2), each node's GPUs (GPU-1), and its model
+// servers (servers.js). Inventories are
 // asked once per node and kept until "Rescan"; GPU numbers are
 // asked again every few seconds while this view is shown.
 
 import { el, bytes, day, api, readState, writeState } from "/assets/util.js";
+import { pollServers, drawServers } from "/assets/servers.js";
 
 const GPU_POLL_MS = 5_000;
 const COLUMNS = [
@@ -23,6 +25,7 @@ let nodes = [];
 let timer = null;
 let drawTable = () => {};
 let drawGpus = () => {};
+let drawServerBox = () => {};
 
 async function loadInventory(name, refresh = false) {
   inventories.set(name, { ...(inventories.get(name) ?? {}), loading: true });
@@ -51,6 +54,12 @@ async function pollGpus() {
     }),
   );
   drawGpus();
+}
+
+/** GPU numbers and server states, asked together. */
+async function poll() {
+  if (document.hidden) return;
+  await Promise.all([pollGpus(), pollServers(nodes).then(() => drawServerBox())]);
 }
 
 /** One table row per model on every node that answered. */
@@ -149,6 +158,8 @@ export function render(root, fleet) {
   const summary = el("p", { class: "summary", role: "status" });
   const notes = el("ul", { class: "notes" });
   const gpuBox = el("div", { class: "gpus" });
+  const serverBox = el("div", { class: "servers" });
+  drawServerBox = () => drawServers(serverBox, fleet);
   const kinds = el("select", { "aria-label": "Kind" });
 
   drawGpus = () => gpuBox.replaceChildren(...nodes.map(gpuCard));
@@ -204,6 +215,8 @@ export function render(root, fleet) {
   root.replaceChildren(
     el("h2", { class: "section" }, "GPUs"),
     gpuBox,
+    el("h2", { class: "section" }, "Model servers"),
+    serverBox,
     el("h2", { class: "section" }, "Downloaded models"),
     el("div", { class: "controls" }, search, el("fieldset", {}, el("legend", {}, "Nodes"), nodeBoxes), kinds, rescan),
     summary,
@@ -211,10 +224,11 @@ export function render(root, fleet) {
     el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), body)),
   );
   drawGpus();
+  drawServerBox();
   drawTable();
   for (const node of nodes) if (node.online && !inventories.has(node.name)) loadInventory(node.name);
   if (!timer) {
-    timer = setInterval(pollGpus, GPU_POLL_MS);
-    pollGpus();
+    timer = setInterval(poll, GPU_POLL_MS);
+    poll();
   }
 }

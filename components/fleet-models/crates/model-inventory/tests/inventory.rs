@@ -267,3 +267,38 @@ fn the_table_is_largest_first_with_a_total() {
     );
     assert_eq!(command::human_bytes(512), "512 B");
 }
+
+#[test]
+fn server_definitions_are_argument_arrays() {
+    let dir = tmp("servers");
+    let file = dir.join("models.toml");
+    let text = "[[servers]]\nname = \"qwen4\"\nprogram = \"/usr/bin/llama-server\"\nargs = [\"-m\", \"/disk2/models/qwen4 coder.gguf\", \"--port\", \"8081\"]\nmodel = \"/disk2/models/qwen4 coder.gguf\"\nport = 8081\nhealth_url = \"http://127.0.0.1:8081/health\"\nexpected_memory_mib = 22000\n[servers.env]\nCUDA_VISIBLE_DEVICES = \"0\"\n\n[[servers]]\nname = \"dora2\"\nprogram = \"mlx_lm.server\"\n\n[control]\nremote = true\n";
+    std::fs::write(&file, text).expect("written");
+    let config = load(&file).expect("loads");
+    let first = &config.servers[0];
+    assert_eq!(
+        first.args,
+        ["-m", "/disk2/models/qwen4 coder.gguf", "--port", "8081"]
+    );
+    assert_eq!(
+        (first.port, first.expected_memory_mib, first.start_secs),
+        (Some(8081), Some(22000), 120)
+    );
+    assert_eq!(
+        first.env.get("CUDA_VISIBLE_DEVICES").map(String::as_str),
+        Some("0")
+    );
+    let second = &config.servers[1];
+    assert!(second.args.is_empty() && second.port.is_none() && second.health_url.is_none());
+    assert!(config.control.remote);
+    assert!(!ModelsConfig::default().control.remote, "off unless set");
+    // A shell string is not an argument array.
+    for bad in [
+        "[[servers]]\nname = \"x\"\nprogram = \"p\"\nargs = \"-m model\"\n",
+        "[[servers]]\nname = \"x\"\ncommand = \"p -m model\"\n",
+        "[[servers]]\nprogram = \"p\"\n",
+    ] {
+        std::fs::write(&file, bad).expect("written");
+        assert!(load(&file).is_err(), "{bad}");
+    }
+}

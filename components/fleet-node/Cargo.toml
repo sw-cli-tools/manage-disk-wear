@@ -36,6 +36,7 @@ node-facts = { path = "crates/node-facts" }
 model-inventory = { path = "../fleet-models/crates/model-inventory" }
 gpu-facts = { path = "../fleet-models/crates/gpu-facts" }
 models-api = { path = "../fleet-models/crates/models-api" }
+model-serve = { path = "../fleet-models/crates/model-serve" }
 session-catalog = { path = "../fleet-catalog/crates/session-catalog" }
 fleet-tls = { path = "../fleet-console/crates/fleet-tls" }
 hub-api = { path = "../fleet-console/crates/hub-api" }
