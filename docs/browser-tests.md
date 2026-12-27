@@ -27,6 +27,50 @@ branch gains a view or an indicator.
    from the file when the page asks; type it only into the page's
    "Access token" dialog.
 
+## What each machine's configuration allows today
+
+Read from `config/nodes/*.toml` on 2026-12-27. A use case needs
+its setting on the node it acts on; the browser cases cannot
+pass until the "no" cells that matter to them are fixed.
+
+| Machine | Serves a console (hub) | Hub lists | Terminals | Remote cleanup | Models file | TLS |
+| --- | --- | --- | --- | --- | --- | --- |
+| large12 | yes | itself only | no | no | no | no |
+| beast48 | no | - | no | no | no | no |
+| max | yes | all four | no | no | yes | no |
+| super | no | - | no | no | yes | no |
+
+What to add in `config/nodes/<host>.toml`, then restart
+`fleetctl serve`:
+
+- **A console on this machine** (all UC cases): `[hub] enabled
+  = true` and one `[[hub.nodes]]` table per machine with its
+  `name`, `url` and `token_file` (max's file is the pattern;
+  each machine needs the other machines' token files in place
+  first). Step `<host>-fleet-hub`.
+- **Terminals** (UC-50, UC-51, and launching agents):
+
+  ```toml
+  [terminal]
+  enabled = true
+  ```
+
+  This gives a shell on the machine to anyone who has its
+  token and can reach its port. Without TLS the token and the
+  keystrokes cross the LAN in clear text, and `fleetctl serve`
+  says so at start. Whether to enable it before TLS is the
+  owner's decision, per machine.
+- **Cleanup from the console** (UC-60 shows the dry run without
+  it; deleting needs it): `[clean] remote = true`.
+- **Models, GPUs, model servers** (UC-40): `[models] config =
+  "config/models/<host>.toml"`. Steps `beast48-models-config`
+  and `large12-models-config`.
+- **TLS** (UC-02): `[serve] tls_cert` and `tls_key`, and `[hub]
+  ca_file` (`docs/fleet-setup.md`, "Stage 5: TLS").
+
+A case that cannot run because of a "no" here is recorded as
+"blocked: <setting> not set", not as a failure.
+
 ## Rules
 
 - **Read-only unless a case says otherwise.** Never press
