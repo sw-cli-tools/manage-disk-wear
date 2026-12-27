@@ -68,6 +68,25 @@ pub struct SpaceRules {
     pub yellow_gib: Option<f64>,
     #[serde(default)]
     pub red_gib: Option<f64>,
+    #[serde(default)]
+    pub yellow_build_pct: Option<f64>,
+    #[serde(default)]
+    pub red_build_pct: Option<f64>,
+}
+
+/// The `[reachability]` table: how long a node may be silent.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reach {
+    /// Minutes offline at which yellow starts.
+    #[serde(default)]
+    pub yellow_minutes: Option<f64>,
+    /// Minutes offline at which red starts.
+    #[serde(default)]
+    pub red_minutes: Option<f64>,
+    /// Nodes whose being offline is ordinary.
+    #[serde(default)]
+    pub expected_offline: Vec<String>,
 }
 
 /// The `[space]` table.
@@ -99,6 +118,8 @@ pub struct RulesFile {
     pub snapshot_age: Option<Limits>,
     #[serde(default)]
     pub space: Space,
+    #[serde(default)]
+    pub reachability: Reach,
     /// Overrides per drive; a later one wins.
     #[serde(default)]
     pub drive: Vec<DriveRules>,
@@ -126,6 +147,8 @@ pub struct SpaceLimits {
     pub pct: Limits,
     /// Free GiB: yellow and red (lower is worse).
     pub gib: Limits,
+    /// Build output as percent of used space (higher is worse).
+    pub build: Limits,
 }
 
 /// The thresholds in force: a node's file over the defaults.
@@ -229,6 +252,25 @@ impl Rules {
                 yellow: pick(|r| r.yellow_gib),
                 red: pick(|r| r.red_gib),
             },
+            build: Limits {
+                yellow: pick(|r| r.yellow_build_pct),
+                red: pick(|r| r.red_build_pct),
+            },
         }
+    }
+
+    /// How long `node` may be silent, in minutes, and whether its
+    /// being offline is ordinary.
+    pub fn reach(&self, node: &str) -> (Limits, bool) {
+        let (own, builtin) = (&self.own.reachability, &self.builtin.reachability);
+        let limits = Limits {
+            yellow: own
+                .yellow_minutes
+                .or(builtin.yellow_minutes)
+                .unwrap_or(f64::NAN),
+            red: own.red_minutes.or(builtin.red_minutes).unwrap_or(f64::NAN),
+        };
+        let expected = own.expected_offline.iter().any(|name| name == node);
+        (limits, expected)
     }
 }

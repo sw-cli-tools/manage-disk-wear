@@ -428,6 +428,29 @@ examples are at the end of the file. The node manager serves the
 same judgment at `GET /v1/status` and refuses to start on a
 thresholds file with a mistake, naming the line.
 
+### The Status page
+
+A hub's console opens a Status view (first in the navigation):
+the whole fleet on one page, one card per machine, the worst
+first. It shows what `fleetctl status` shows for each machine,
+plus build output per file system and whether the hub reaches
+the machine. Lines that need action or attention say what to do
+and link to where to do it.
+
+A machine that is off shows as "offline, last seen ..." (yellow
+after 10 minutes, red after a day) with its last known levels
+below, set apart. For a laptop that is often away, name it in
+the hub's thresholds file so it is shown as unknown instead:
+
+```toml
+[reachability]
+expected_offline = ["max"]
+```
+
+Every machine needs the current build for its card to fill in:
+a node manager from before this step answers the hub but serves
+no status, and its card says so.
+
 ## Launching an agent session
 
 Name the agent CLIs a machine has, and the models they can use,

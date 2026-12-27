@@ -1,17 +1,23 @@
 //! One pull of one node manager: `GET /v1/projects`,
-//! `GET /v1/system` and `GET /v1/sessions`, with that node's bearer token, over HTTP or
+//! `GET /v1/system`, `GET /v1/sessions` and `GET /v1/status`, with that node's bearer token, over HTTP or
 //! (for `https://` nodes) TLS that trusts the node's CA file.
 //! Every failure is a reason string.
 
 use std::time::Duration;
 
-use catalog_types::{HubNode, NodeFacts, NodeReport, SessionList};
+use catalog_types::{HubNode, NodeFacts, NodeReport, NodeStatus, SessionList};
 use serde::de::DeserializeOwned;
 
 /// What one pull of a node brings back: its project report, its
-/// system facts, and its sessions (`None` from a node manager
-/// too old to serve them, or whose answer does not parse).
-pub type Pulled = (NodeReport, NodeFacts, Option<SessionList>);
+/// system facts, and its sessions and status indicators (each
+/// `None` from a node manager too old to serve them, or whose
+/// answer does not parse).
+pub type Pulled = (
+    NodeReport,
+    NodeFacts,
+    Option<SessionList>,
+    Option<NodeStatus>,
+);
 
 /// Pull a node's project report, system facts and sessions.
 pub fn pull(node: &HubNode, timeout: Duration) -> Result<Pulled, String> {
@@ -21,7 +27,15 @@ pub fn pull(node: &HubNode, timeout: Duration) -> Result<Pulled, String> {
     let sessions = parse("/v1/sessions")
         .ok()
         .and_then(|body| serde_json::from_str(&body).ok());
-    Ok((shaped(node, &report)?, shaped(node, &facts)?, sessions))
+    let status = parse("/v1/status")
+        .ok()
+        .and_then(|body| serde_json::from_str(&body).ok());
+    Ok((
+        shaped(node, &report)?,
+        shaped(node, &facts)?,
+        sessions,
+        status,
+    ))
 }
 
 /// Parse a node's JSON answer into the expected shape.

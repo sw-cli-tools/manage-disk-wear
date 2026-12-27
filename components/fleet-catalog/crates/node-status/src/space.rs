@@ -3,6 +3,8 @@
 //! at 4% with 150 GiB free being a real limit, nor a small one
 //! green at 20% with 2 GiB.
 
+use std::path::Path;
+
 use catalog_types::{FileSystem, Indicator};
 
 use crate::judge::{judge, measured};
@@ -58,6 +60,42 @@ pub fn indicator(fs: &FileSystem, limits: &SpaceLimits) -> Option<Indicator> {
         ),
         None => pct,
     });
+    Some(made)
+}
+
+/// The mount point of the file system that holds `path`: the
+/// longest mount point that is a prefix of it.
+pub fn mount_of<'a>(path: &Path, filesystems: &'a [FileSystem]) -> Option<&'a str> {
+    let holding = filesystems
+        .iter()
+        .filter(|fs| path.starts_with(&fs.mount_point));
+    holding
+        .map(|fs| fs.mount_point.as_str())
+        .max_by_key(|mount| mount.len())
+}
+
+/// Build output on `fs` as a share of its used space (STA-14):
+/// `build_bytes` of the scanned checkouts sit on it.
+pub fn build_output(fs: &FileSystem, build_bytes: u64, limits: &SpaceLimits) -> Option<Indicator> {
+    if limits.ignore || fs.used_bytes == 0 {
+        return None;
+    }
+    let share = (build_bytes as f64 * 100.0 / fs.used_bytes as f64).min(100.0);
+    let text = format!(
+        "{share:.0}% of used space is build output ({} of {})",
+        gib_text(build_bytes as f64 / GIB),
+        gib_text(fs.used_bytes as f64 / GIB)
+    );
+    let level = judge(share, limits.build);
+    let mut made = measured(
+        "build-output",
+        "Build output",
+        &fs.mount_point,
+        level,
+        share,
+        text,
+    );
+    made.limits = Some(crate::judge::limits_text(limits.build, "% of used space"));
     Some(made)
 }
 

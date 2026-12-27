@@ -26,6 +26,8 @@ pub struct Hub {
     pub fleet: Fleet,
     /// The node managers this hub reaches.
     pub nodes: Arc<[HubNode]>,
+    /// The thresholds this hub judges reachability by.
+    pub rules: Arc<node_status::Rules>,
     /// The hub's own token rule, for the terminal's first message.
     pub token_ok: TokenCheck,
 }
@@ -35,6 +37,15 @@ pub struct Hub {
 pub fn api_router(hub: Hub) -> Router {
     Router::new()
         .route("/api/fleet", get(fleet_view))
+        // `GET /api/status`: the status indicators of every node.
+        .route(
+            "/api/status",
+            get(|State(hub): State<Hub>| async move {
+                let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+                let view = hub.fleet.view(&now);
+                Json(hub_store::status::fleet_status(&view, &hub.rules, &now))
+            }),
+        )
         .route("/api/sessions/{node}", get(crate::sessions::node_sessions))
         .route("/api/agents/{node}", get(crate::sessions::choices))
         .route(

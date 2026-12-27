@@ -373,6 +373,10 @@ without new privileges:
 | STA-23 | P2 | Certificate expiry of the node's TLS certificate | under 30 days / under 7 days |
 | STA-24 | P3 | Time since boot with a pending kernel or OS update, where the node can tell | informational only (gray or yellow) |
 | STA-25 | P3 | Model library size on a not-replaceable drive | over 100 GiB / over 300 GiB |
+| STA-26 | P1 | Drive age against its estimated service life, from the manufacture date recorded for the drive in `config/fleet.toml` (S.M.A.R.T. does not report one, and a date is never guessed: without it the indicator is gray and says what to add). A drive past its service life is red even when it reports no errors: an error-free 10-year-old hard disk is still due for replacement | proposal: hard disk yellow from 7 years, red from 10; SSD yellow from 8, red from 12 |
+| STA-27 | P1 | Indicators chosen by drive kind and by what the drive reports. NVMe SSD: wear used, wear rate, time left, spare, media errors. SATA SSD: vendor wear attribute where present, reallocated sectors, health verdict. Hard disk: reallocated, pending and uncorrectable sectors, error log count, health verdict, power-on hours, age. Behind a USB bridge or without S.M.A.R.T.: age and free space only. An indicator a kind cannot have is not shown as gray noise; one it should have but does not report is gray with the reason | per indicator |
+| STA-28 | P1 | Unusual readings are yellow, marked "unexpected", rather than trusted or dropped: a counter that went down (bytes written, power-on hours, wear), wear over 100%, spare outside 0 to 100, a temperature outside 0 to 90 C, free space larger than the file system, a reading dated in the future, a jump no drive could make between two readings | yellow, with the two values shown |
+| STA-29 | P2 | Power-on hours as a second measure of age where the drive reports it | hard disk yellow from 40,000 hours, red from 60,000 |
 
 ## 5. Design rationale
 
@@ -497,7 +501,7 @@ Considered, not scheduled. Roughly in order of expected value.
 | 6    | fleet-node    | Read-only node manager: placements, saga/step, file systems, wear from snapshots, usage scan, JSON API, `fleetctl` | ARC-1, ARC-4, CAT-1, CAT-2, SYS-1..4, PRJ-5, CLN-1 |
 | 7    | fleet-console | Hub and web UI: Systems and Projects views, terminals over tmux, session catalog, cleanup with dry run | ARC-2, ARC-3, PTY-1..4, PTY-6, CAT-3..5, PRJ-1..4, CLN-2..4 |
 | 8    | fleet-models  | Model inventory, model servers, GPU telemetry, session launch with declared model | LLM-1..5, GPU-1..3, PTY-5, CAT-6 |
-| 9    | fleet-status  | Status indicators with thresholds, wear rate and time left, fleet overview page, per-system status tab, `fleetctl status` | STA-1..9, STA-11..14; then STA-15..23 |
+| 9    | fleet-status  | Status indicators with thresholds, wear rate and time left, fleet overview page, per-system status tab, `fleetctl status`, drive age and indicators by drive kind | STA-1..9, STA-11..14, STA-26..28; then STA-15..23, STA-29 |
 
 Saga 6 is useful alone: `curl` and `fleetctl` already answer
 "what is where and how big" before any UI exists, and every later

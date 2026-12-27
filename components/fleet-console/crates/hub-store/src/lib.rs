@@ -7,11 +7,13 @@
 //!
 //! Modules: `pull` (one HTTP pull of one node), `store` (the
 //! in-memory fleet), `cache` (per-node TOML files), `poll` (the
-//! pull-everything pass and its loop).
+//! pull-everything pass and its loop), `status` (the fleet's
+//! status indicators, with each node's reachability).
 
 pub mod cache;
 pub mod poll;
 pub mod pull;
+pub mod status;
 pub mod store;
 
 pub use store::Fleet;

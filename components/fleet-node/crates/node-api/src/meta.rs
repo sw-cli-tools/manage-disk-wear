@@ -103,7 +103,14 @@ pub async fn status(State(state): State<AppState>) -> Response {
         return (axum::http::StatusCode::SERVICE_UNAVAILABLE, Json(wait)).into_response();
     };
     let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    Json(node_status::status(&snapshot.facts, &state.rules, &now)).into_response()
+    let report = Some(&snapshot.report);
+    Json(node_status::status(
+        &snapshot.facts,
+        report,
+        &state.rules,
+        &now,
+    ))
+    .into_response()
 }
 
 /// `GET /v1/health`: alive, and when the served scan was made.

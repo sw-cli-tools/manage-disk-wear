@@ -35,3 +35,4 @@ pty-serve = { path = "../fleet-node/crates/pty-serve" }
 hub-store = { path = "crates/hub-store" }
 console-ui = { path = "crates/console-ui" }
 catalog-types = { path = "../fleet-catalog/crates/catalog-types" }
+node-status = { path = "../fleet-catalog/crates/node-status" }

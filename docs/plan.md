@@ -575,8 +575,8 @@ indicators. Three steps, in order:
    history, file system space, `GET /v1/status`, `fleetctl
    status` (STA-1..5, STA-8, STA-12, STA-13). Node reachability
    (STA-11) moved to step 2: only a hub can judge it.
-2. `fleet-status-overview`: the fleet overview page (STA-6,
-   STA-9, STA-11, STA-14).
+2. `fleet-status-overview` [DONE, step 052]: the fleet overview
+   page (STA-6, STA-9, STA-11, STA-14).
 3. `fleet-status-system-tab`: the per-system status tab
    (STA-7), then the P2 indicators that need no new collection
    (STA-16, STA-18..21, STA-23).
@@ -618,6 +618,52 @@ left for when `wearctl status` is built.
 Open for the user: the default thresholds are proposals; and
 whether the Macs' internal drives get stricter `[[drive]]`
 overrides.
+
+4. `fleet-status-drive-kinds` (requested while step 2 was being
+   built; recommended before step 3): drive age against service
+   life from a recorded manufacture date, red when past it even
+   without errors (STA-26); the indicator set chosen by drive
+   kind and by the metrics a drive reports (STA-27); unusual
+   readings shown yellow as "unexpected" (STA-28).
+
+#### Saga 9 step 2 as built (step 052)
+
+- Node: `GET /v1/status` now also judges build output per file
+  system (`build-output`: the share of a file system's used
+  space that is build output of the scanned checkouts; limits
+  `yellow_build_pct`, `red_build_pct` in `[space.root]` and
+  `[space.other]`), and every yellow or red indicator carries
+  `advice`: what to do about it.
+- Hub: pulls `/v1/status` with the rest and caches it.
+  `GET /api/status` gives the fleet: each node's indicators,
+  whether the hub reaches it (`[reachability]` in the hub's
+  thresholds: yellow from 10 minutes offline, red from a day;
+  nodes in `expected_offline` are gray while away; a node never
+  seen is yellow), nodes worst first, and counts. An offline
+  node keeps its last indicators for showing; only its
+  reachability is counted.
+- Console: the Status view, first in the navigation. A fleet
+  line with the counts; a card per node, worst first; groups
+  Action needed, Attention, Unknown, OK (the first two open);
+  each yellow or red line with its advice and a link to where
+  to act (Projects filtered to that node and sorted by build
+  output, or the Systems view). Level is a shape and a word as
+  well as a color; values stay in the text color.
+
+Checked with real binaries and headless Chromium on Linux: a hub
+with four configured nodes (one with worn made-up drives and a
+real cargo build tree, one healthy, one stopped after its first
+pull, one never started), at desktop width in light and dark and
+at phone width: order, counts, advice and links, groups staying
+open across refreshes, the offline node's last levels set apart,
+no sideways overflow, no page errors.
+Not checked: macOS, Safari or Firefox, a real fleet.
+
+Limits: `fleetctl status` does not scan projects, so it has no
+build-output line (the node manager's answer has). The
+"or enough to turn the space indicator green" part of STA-14 is
+not built: build output is judged by its share alone. There is
+no per-indicator history yet (STA-10).
 
 ## Per-node work [OPEN, IN PARALLEL]
 

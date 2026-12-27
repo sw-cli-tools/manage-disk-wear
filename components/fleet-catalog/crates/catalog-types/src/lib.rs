@@ -17,7 +17,7 @@ pub mod project;
 pub mod system;
 
 pub use config::{ConfigError, NodeConfig, ScanConfig, ServeSection};
-pub use hub::{FleetView, HubNode, HubSection, NodeView};
+pub use hub::{FleetStatus, FleetView, HubNode, HubSection, NodeStatusView, NodeView};
 pub use placement::{
     BuildDir, GitState, NodeReport, Placement, SagaStatus, Session, SessionAgent, SessionList,
     Usage,
