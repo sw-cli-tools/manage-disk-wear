@@ -68,11 +68,16 @@ fn tmp(name: &str) -> PathBuf {
 /// A node manager's terminal routes (a plain shell, no tmux)
 /// behind a check that the caller sent the node's token.
 async fn node_manager(home: PathBuf) -> String {
+    node_manager_with(home, "/nonexistent/tmux", None).await
+}
+
+/// A node manager behind `NODE_TOKEN` using the given tmux.
+async fn node_manager_with(home: PathBuf, tmux: &str, socket: Option<String>) -> String {
     let terminal = pty_serve::Terminal {
         settings: Arc::new(pty_serve::Settings {
             enabled: true,
-            tmux: "/nonexistent/tmux".into(),
-            tmux_socket: None,
+            tmux: tmux.into(),
+            tmux_socket: socket,
             shell: "/bin/sh".into(),
         }),
         checkout: Arc::new(|_| None),
@@ -316,8 +321,7 @@ async fn sessions_of_a_node_are_asked_live() {
     let router = || api_router(hub(nodes.clone()));
     let (status, _, body) = get(router(), "/api/sessions/max").await;
     assert_eq!(status, StatusCode::OK);
-    let list: pty_serve::sessions::SessionList =
-        serde_json::from_slice(&body).expect("SessionList");
+    let list: catalog_types::SessionList = serde_json::from_slice(&body).expect("SessionList");
     assert!(!list.tmux && list.sessions.is_empty());
     let (status, _, body) = get(router(), "/api/sessions/down").await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
@@ -397,4 +401,113 @@ async fn terminals_and_sessions_reach_a_node_over_tls() {
     say(&mut client, &auth).await;
     let said = read_until(&mut client, "error").await;
     assert!(said.contains("nocafile"), "{said}");
+}
+
+#[tokio::test]
+async fn a_declaration_goes_through_the_hub_to_the_nodes_tmux_session() {
+    let dir = tmp("declare");
+    std::fs::write(dir.join("node.token"), format!("{NODE_TOKEN}\n")).expect("token file");
+    let post = |router: axum::Router, path: &'static str, body: &'static str| async move {
+        let request = Request::builder()
+            .method("POST")
+            .uri(path)
+            .header("content-type", "application/json")
+            .body(Body::from(body))
+            .expect("request");
+        let response = router.oneshot(request).await.expect("answers");
+        let status = response.status();
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
+        (status, String::from_utf8_lossy(&bytes).into_owned())
+    };
+    let declared = r#"{"cli":"codex","model":"gpt-x","provider":"ChatGPT"}"#;
+
+    // A node without tmux: its reason comes back through the hub.
+    let no_tmux = node_manager(dir.clone()).await;
+    let nodes = vec![node(
+        "max",
+        &format!("http://{no_tmux}"),
+        Some(dir.join("node.token")),
+    )];
+    let (status, said) = post(
+        api_router(hub(nodes.clone())),
+        "/api/sessions/max/work/agent",
+        declared,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{said}");
+    assert!(said.contains("HTTP 404") && said.contains("tmux"), "{said}");
+    let (status, _) = post(
+        api_router(hub(nodes)),
+        "/api/sessions/nope/work/agent",
+        declared,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let socket = format!("hub-api-test-{}", std::process::id());
+    let tmux = |args: &[&str]| {
+        std::process::Command::new("tmux")
+            .args(["-L", &socket])
+            .args(args)
+            .output()
+    };
+    if !tmux(&[
+        "new-session",
+        "-d",
+        "-s",
+        "my work",
+        "-c",
+        "/",
+        "sleep",
+        "60",
+    ])
+    .is_ok_and(|o| o.status.success())
+    {
+        eprintln!("skipped: no tmux");
+        return;
+    }
+    let with_tmux = node_manager_with(dir.clone(), "tmux", Some(socket.clone())).await;
+    let nodes = vec![node(
+        "max",
+        &format!("http://{with_tmux}"),
+        Some(dir.join("node.token")),
+    )];
+    // The session name has a space: it is escaped on the way.
+    let stored = post(
+        api_router(hub(nodes.clone())),
+        "/api/sessions/max/my%20work/agent",
+        declared,
+    )
+    .await;
+    let bad = post(
+        api_router(hub(nodes.clone())),
+        "/api/sessions/max/my%20work/agent",
+        r#"{"model":7}"#,
+    )
+    .await;
+    let (_, _, listed) = get(api_router(hub(nodes)), "/api/sessions/max").await;
+    let _ = tmux(&["kill-server"]);
+
+    assert_eq!(stored.0, StatusCode::OK, "{}", stored.1);
+    assert_eq!(bad.0, StatusCode::BAD_GATEWAY, "{}", bad.1);
+    assert!(bad.1.contains("HTTP 400"), "{}", bad.1);
+    let list: catalog_types::SessionList = serde_json::from_slice(&listed).expect("SessionList");
+    let agent = list.sessions[0].agent.clone().expect("agent");
+    assert_eq!(
+        (list.sessions[0].name.as_str(), agent.declared),
+        ("my work", true)
+    );
+    assert_eq!(
+        (
+            agent.cli.as_deref(),
+            agent.model.as_deref(),
+            agent.provider.as_deref()
+        ),
+        (Some("codex"), Some("gpt-x"), Some("ChatGPT"))
+    );
 }

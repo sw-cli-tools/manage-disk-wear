@@ -37,7 +37,8 @@ pub struct NodeConfig {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct TerminalSection {
-    /// Whether `/v1/terminal` and `/v1/sessions` are served.
+    /// Whether `/v1/terminal` is served and sessions may be
+    /// declared over HTTP.
     pub enabled: bool,
     /// The `tmux` program; `None` means `tmux` on the PATH.
     pub tmux: Option<PathBuf>,

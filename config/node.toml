@@ -66,6 +66,9 @@ cache_write_secs = 900
 # a terminal is a shell as the user running `fleetctl serve`, for
 # anyone who holds this node's token. Sessions live in tmux, so
 # they outlive the browser tab, the hub, and the node manager.
+# The session list (GET /v1/sessions: which agent and model work in
+# which tmux session) is served either way; declaring a session's
+# agent over HTTP needs terminals enabled.
 [terminal]
 enabled = false
 # tmux = "/usr/bin/tmux"     # default: tmux on the PATH

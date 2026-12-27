@@ -189,6 +189,106 @@ Certificates, Authorities; Chrome on Linux: Settings, Manage
 certificates, Authorities). Certificates last 820 days; issue a
 new one with a new `--out` directory before then.
 
+## Every machine a hub
+
+Any node manager can also be a hub, so the console can be opened
+on whichever machine is up. A hub only reads the others; hubs do
+not talk to each other and keep no shared state, so several at
+once is safe. The procedure, on each of the four machines:
+
+1. Finish stage 2 on all four first: each has a token file, binds
+   its LAN address, and answers the stage 2 `curl` check from
+   another machine.
+2. Give this machine the other three tokens, one file each,
+   readable only by you, outside the repository. From the
+   machine that owns the token:
+
+   ```bash
+   scp ~/.config/fleetctl/token <this-machine>:.config/fleetctl/<owner>.token
+   ```
+
+   Twelve copies in all (four machines, three tokens each).
+3. In this machine's `config/nodes/<name>.toml`, enable the hub
+   and list all four nodes, itself by loopback or LAN address:
+
+   ```toml
+   [hub]
+   enabled = true
+
+   [[hub.nodes]]
+   name = "large12"
+   url = "http://large12:7600"
+   token_file = "/home/<you>/.config/fleetctl/large12.token"
+
+   [[hub.nodes]]
+   name = "beast48"
+   url = "http://beast48:7600"
+   token_file = "/home/<you>/.config/fleetctl/beast48.token"
+
+   [[hub.nodes]]
+   name = "max"
+   url = "http://max.local:7600"
+   token_file = "/home/<you>/.config/fleetctl/max.token"
+
+   [[hub.nodes]]
+   name = "super"
+   url = "http://super.local:7600"
+   token_file = "/home/<you>/.config/fleetctl/super.token"
+   ```
+
+   For its own entry a machine names its own token file. Use the
+   host names or addresses that resolve on your LAN.
+4. Restart `fleetctl serve` on this machine. Its start line now
+   ends "and the fleet console at http://...".
+5. Check from the command line, with this machine's own token:
+
+   ```bash
+   curl -s -H "Authorization: Bearer $(cat ~/.config/fleetctl/token)" http://127.0.0.1:7600/api/fleet
+   ```
+
+   Every node should have `"online":true`; a node that does not
+   carries an `"error"` saying why (wrong token: HTTP 401; not
+   running or firewalled: connection refused or timed out).
+6. Check in a browser on another machine:
+   `http://<this-machine>:7600/`, token of this machine. Systems
+   shows four cards, all online; Projects lists checkouts from
+   all four (filter by node to see each).
+7. Stop the node manager on one other machine: within a minute
+   its card here says offline and keeps its data. Start it again.
+
+With TLS (stage 5), step 2 also copies `fleet-ca.crt` to every
+machine, each `[hub]` names it as `ca_file`, and the URLs become
+`https://`. The browser then needs a certificate for whichever
+hub it opens, which every node already has.
+
+## Who works where: agents and models
+
+The Projects view has an "Agent / model" column: for every
+checkout, the tmux sessions working in it and the agent CLI and
+model of each. A value is either declared or detected:
+
+- **Detected**: the agent CLI running in the foreground of the
+  session's active pane (`claude`, `codex`, `antigravity`,
+  `opencode`, `gemini`, `aider`) and the `--model` or `-m` on its
+  command line. A model chosen inside the CLI or in its own
+  configuration is not seen and shows as "unknown model".
+- **Declared**: set by hand, in the Terminal view ("Declare
+  agent") or on the node:
+
+  ```bash
+  target/release/fleetctl declare --config config/nodes/<name>.toml --agent claude --model <model> --provider Claude --runs-on cloud
+  target/release/fleetctl sessions --config config/nodes/<name>.toml
+  ```
+
+  Run inside a tmux session, `declare` applies to that session;
+  elsewhere, add `--session NAME`. A declaration replaces the
+  previous one whole and ends with the tmux session.
+
+Declared values win over detected ones. Only tmux sessions are
+cataloged: an agent started outside tmux is not seen. The hub
+picks sessions up with its regular pull, so the column can lag
+by `[hub] poll_secs`.
+
 ## Running as a service
 
 `components/fleet-node/deploy/` has an example systemd unit and

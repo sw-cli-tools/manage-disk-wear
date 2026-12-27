@@ -60,6 +60,10 @@ fn node_manager(
                      \"filesystems\":[],\"drives\":[]}}"
                 );
                 ("200 OK", body)
+            } else if request.starts_with("GET /v1/sessions ") && name != "old" {
+                let body = "{\"tmux\":true,\"terminals\":true,\"sessions\":[{\"name\":\"r\",\"attached\":0,\"windows\":1,\
+                     \"cwd\":\"/src/r\",\"agent\":{\"cli\":\"claude\",\"model\":\"fable-5\",\"declared\":true}}]}";
+                ("200 OK", body.to_string())
             } else {
                 ("404 Not Found", "{}".to_string())
             };
@@ -303,6 +307,38 @@ fn node_names_cannot_escape_the_cache_directory() {
         error: None,
         report: None,
         facts: None,
+        sessions: None,
     };
     assert!(save(&dir, &view).is_err());
+}
+
+#[test]
+fn sessions_come_with_the_pull_and_an_older_node_just_has_none() {
+    let dir = tmp("sessions");
+    let nodes = vec![
+        node(
+            "max",
+            &node_manager("max", None, Arc::new(AtomicBool::new(false))),
+        ),
+        node(
+            "old",
+            &node_manager("old", None, Arc::new(AtomicBool::new(false))),
+        ),
+    ];
+    let config = hub(&dir, nodes);
+    let (fleet, _) = open("large12", &config);
+    poll_once(&config, &fleet, &mut Written::new());
+    let view = fleet.view("now");
+    let max = find(&view.nodes, "max");
+    let agent = max.sessions.as_ref().expect("sessions").sessions[0]
+        .agent
+        .clone()
+        .expect("agent");
+    assert_eq!(
+        (agent.cli.as_deref(), agent.model.as_deref(), agent.declared),
+        (Some("claude"), Some("fable-5"), true)
+    );
+    // A node manager without /v1/sessions is still online.
+    let old = find(&view.nodes, "old");
+    assert!(old.online && old.sessions.is_none() && old.report.is_some());
 }

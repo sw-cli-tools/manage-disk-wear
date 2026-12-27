@@ -70,10 +70,13 @@ export function token() {
   return sessionStorage.getItem(TOKEN_KEY) ?? "";
 }
 
-/** GET a hub API path as JSON. Resolves to { ok, status, data }. */
-export async function api(path) {
+/** GET a hub API path as JSON, or POST `body` to it as JSON.
+ *  Resolves to { ok, status, data }. */
+export async function api(path, body) {
   const held = token();
-  const response = await fetch(path, { headers: held ? { Authorization: `Bearer ${held}` } : {} });
+  const headers = held ? { Authorization: `Bearer ${held}` } : {};
+  const options = body === undefined ? { headers } : { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const response = await fetch(path, options);
   let data = null;
   try {
     data = await response.json();
@@ -81,4 +84,12 @@ export async function api(path) {
     data = null;
   }
   return { ok: response.ok, status: response.status, data };
+}
+
+/** "claude / fable-5" for a session's agent; what is not known
+ *  is shown as "unknown", and no agent at all as "". */
+export function agentText(agent) {
+  if (!agent) return "";
+  const text = `${agent.cli ?? "unknown agent"} / ${agent.model ?? "unknown model"}`;
+  return agent.runs_on ? `${text} @ ${agent.runs_on}` : text;
 }

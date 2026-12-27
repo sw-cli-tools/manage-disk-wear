@@ -339,8 +339,53 @@ bearer token.
 
 `docs/fleet-setup.md` is the step-by-step setup and manual test.
 
-Not yet done in Saga 7: the declared agent and model per
-checkout (CAT-2, CAT-3) and the cleanup UI.
+### Saga 7 session catalog (step 038)
+
+Which agent CLI and model work in which tmux session (CAT-3,
+CAT-4, CAT-7). New crate `session-catalog` in
+`components/fleet-catalog` (list, detect, declare, command); the
+session types moved to `catalog-types`, and `pty-serve` lost its
+`sessions` module and gained `annotate`.
+
+- Detected: the agent CLI in the foreground process group of the
+  session's active pane and its `--model`/`--model=`/`-m` flag,
+  from one `ps -A -o tty=,stat=,args=` call. Nothing else is
+  read: a model set inside a CLI or in its configuration file is
+  "unknown", not guessed (the per-CLI configuration adapters of
+  CAT-4 are not built).
+- Declared: five tmux session options (`@fleet_cli`,
+  `@fleet_model`, `@fleet_provider`, `@fleet_runs_on`,
+  `@fleet_note`), so a declaration lives and ends with its
+  session and the node manager still keeps no state. Set with
+  `fleetctl declare` (the current tmux session by default) or
+  from the Terminal view. Declared wins field by field; a
+  detected model is dropped when the declared CLI is a different
+  one.
+- `GET /v1/sessions` is now served whether or not terminals are
+  enabled (it is read-only) and says which in `terminals`.
+  `POST /v1/sessions/{name}/agent` is the node manager's first
+  write route; it needs `[terminal] enabled = true`, so a node
+  without terminals stays read-only. The hub proxies it at
+  `POST /api/sessions/{node}/{session}/agent`.
+- The hub pulls sessions with projects and system facts
+  (`NodeView.sessions`); a node manager too old to serve them is
+  still online. The Projects view shows them in an
+  "Agent / model" column, searchable and filterable.
+
+Checked with real binaries and a browser on Linux: detection of
+a stand-in agent process, `fleetctl declare` from inside tmux,
+the column across two nodes, the declare dialog and its refusal
+text. Not checked: real agent CLIs (their process names and
+flags are from their documentation, not observed here), macOS
+`ps` output (the fixture is hand-written), tmux older than 3.4.
+
+Known gaps: sessions outside tmux are not cataloged; provider
+and where the model runs are only ever declared (the model
+endpoint list, CAT-6, is Saga 8); a session is matched to a
+checkout by its active pane's directory only; no history
+(CAT-9).
+
+Not yet done in Saga 7: the cleanup UI.
 
 ## Per-node work [OPEN, IN PARALLEL]
 
@@ -354,9 +399,14 @@ is within a row, left to right, and the hub last.
 | Machine | Steps, in order |
 | --- | --- |
 | large12 (Arch, hub) | `large12-fleet-node`, `large12-wear-baseline`, `large12-fleet-hub` (after the other machines' `-fleet-node` steps) |
-| beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline` |
-| max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline` |
-| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline` |
+| beast48 (Arch) | `beast48-fleet-node`, `beast48-wear-baseline`, `beast48-fleet-hub` |
+| max (Mac) | `max-macos-fixtures-and-tests`, `max-fleet-node`, `max-wear-baseline`, `max-session-catalog-check`, `max-fleet-hub` |
+| super (Mac) | `super-macos-tests`, `super-fleet-node`, `super-wear-baseline`, `super-fleet-hub` |
+
+The `-fleet-hub` steps make every machine able to serve the
+console (`docs/fleet-setup.md`, "Every machine a hub"); each
+needs the other three node managers answering first. large12's
+also covers terminals and TLS.
 
 The `-wear-baseline` steps are the per-machine half of step 009;
 when all four are closed, the coordinating session writes

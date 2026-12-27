@@ -2,11 +2,12 @@
 // search, sort, and filters. The view state lives in the URL hash
 // so a filtered view can be bookmarked (PRJ-1..4).
 
-import { el, bytes, day, readState, writeState } from "/assets/util.js";
+import { el, bytes, day, readState, writeState, agentText } from "/assets/util.js";
 
 const COLUMNS = [
   { key: "project", label: "Project", get: (r) => r.project, cell: (r) => el("td", {}, r.project) },
   { key: "node", label: "Node", get: (r) => r.node, cell: (r) => el("td", {}, r.node, r.online ? null : [" ", el("span", { class: "tag warn" }, "offline")]) },
+  { key: "agent", label: "Agent / model", get: (r) => r.agentText, cell: agentCell },
   { key: "total", label: "Total", get: (r) => r.total, num: true, cell: (r) => el("td", { class: "num" }, bytes(r.total)) },
   { key: "build", label: "Build", get: (r) => r.build, num: true, cell: (r) => el("td", { class: "num" }, bytes(r.build)) },
   { key: "git", label: "Git", get: (r) => r.gitText, cell: (r) => el("td", {}, el("span", { class: `tag ${r.dirty ? "warn" : r.dirty === false ? "ok" : ""}` }, r.gitText)) },
@@ -15,6 +16,24 @@ const COLUMNS = [
   { key: "commit", label: "Last commit", get: (r) => r.commit, cell: (r) => el("td", { class: r.commit ? null : "muted" }, day(r.commit)) },
   { key: "path", label: "Path", get: (r) => r.path, cell: (r) => el("td", { class: "path" }, r.path) },
 ];
+
+/** The sessions working in a checkout: each links to its
+ *  terminal and shows its agent and model (CAT-3). "declared"
+ *  and "detected" say where the values come from. */
+function agentCell(r) {
+  if (!r.sessions.length) return el("td", { class: "muted" }, r.sessionsKnown ? "none" : "unknown");
+  return el(
+    "td",
+    {},
+    r.sessions.map((s) => {
+      const target = new URLSearchParams({ node: r.node, session: s.name });
+      const text = agentText(s.agent) || `no agent (${s.command ?? "unknown command"})`;
+      const source = s.agent ? el("span", { class: "muted" }, s.agent.declared ? " declared" : " detected") : null;
+      const note = s.agent?.note ? el("span", { class: "muted" }, ` - ${s.agent.note}`) : null;
+      return el("div", { class: s.agent ? null : "muted" }, r.online && r.terminals ? el("a", { href: `#/terminal?${target}`, title: `tmux session ${s.name}` }, text) : el("span", { title: `tmux session ${s.name}` }, text), source, note);
+    }),
+  );
+}
 
 /** The cell that opens a terminal in a checkout on its node. */
 function terminalCell(r) {
@@ -26,7 +45,16 @@ function terminalCell(r) {
 export function rows(fleet) {
   const out = [];
   for (const node of fleet.nodes) {
-    for (const p of node.report?.placements ?? []) {
+    const placements = node.report?.placements ?? [];
+    // A session belongs to the deepest checkout that holds its
+    // working directory.
+    const owner = (cwd) =>
+      placements
+        .filter((p) => cwd === p.path || cwd.startsWith(`${p.path}/`))
+        .sort((a, b) => b.path.length - a.path.length)[0]?.path;
+    const sessions = (node.sessions?.sessions ?? []).filter((s) => s.cwd).map((s) => ({ ...s, owner: owner(s.cwd) }));
+    for (const p of placements) {
+      const here = sessions.filter((s) => s.owner === p.path);
       const git = p.git;
       const ahead = git && (git.ahead || git.behind) ? ` +${git.ahead ?? 0} -${git.behind ?? 0}` : "";
       const saga = p.saga;
@@ -44,6 +72,10 @@ export function rows(fleet) {
           : "",
         total: p.usage ? p.usage.total_bytes : null,
         build: p.usage ? p.usage.build_bytes : null,
+        sessions: here,
+        sessionsKnown: Boolean(node.sessions),
+        terminals: node.sessions?.terminals !== false,
+        agentText: here.map((s) => `${agentText(s.agent)} ${s.agent?.provider ?? ""} ${s.agent?.note ?? ""}`.trim()).filter(Boolean).join("; "),
         commit: git?.last_commit ?? "",
         errors: p.errors ?? [],
       });
@@ -61,7 +93,8 @@ export function filter(all, state) {
     if (state.get("dirty") && r.dirty !== true) return false;
     if (state.get("build") && !(r.build > 0)) return false;
     if (state.get("saga") && !r.saga) return false;
-    const text = `${r.project} ${r.node} ${r.path} ${r.branch} ${r.sagaText}`.toLowerCase();
+    if (state.get("agent") && !r.agentText) return false;
+    const text = `${r.project} ${r.node} ${r.path} ${r.branch} ${r.sagaText} ${r.agentText}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }
@@ -129,7 +162,7 @@ export function render(root, fleet) {
       `${bytes(sum("total"))} on disk, ${bytes(sum("build"))} build output`;
   };
 
-  const search = el("input", { type: "search", placeholder: "Search project, node, path, branch, saga", "aria-label": "Search checkouts", value: state.get("q") ?? "" });
+  const search = el("input", { type: "search", placeholder: "Search project, node, path, branch, saga, agent, model", "aria-label": "Search checkouts", value: state.get("q") ?? "" });
   search.addEventListener("input", () => {
     search.value ? state.set("q", search.value) : state.delete("q");
     draw();
@@ -152,7 +185,7 @@ export function render(root, fleet) {
       { class: "controls" },
       search,
       el("fieldset", {}, el("legend", {}, "Nodes"), nodeBoxes),
-      el("fieldset", {}, el("legend", {}, "Only"), control(state, draw, "dirty", "uncommitted changes"), control(state, draw, "build", "has build output"), control(state, draw, "saga", "has a saga")),
+      el("fieldset", {}, el("legend", {}, "Only"), control(state, draw, "dirty", "uncommitted changes"), control(state, draw, "build", "has build output"), control(state, draw, "saga", "has a saga"), control(state, draw, "agent", "has an agent")),
     ),
     summary,
     el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), body)),

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{NodeFacts, NodeReport};
+use crate::{NodeFacts, NodeReport, SessionList};
 
 /// The `[hub]` section of `config/node.toml`.
 #[derive(Debug, Clone, Deserialize)]
@@ -91,6 +91,10 @@ pub struct NodeView {
     /// The node's last system facts, possibly from the cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facts: Option<NodeFacts>,
+    /// The node's tmux sessions at the last pull; `None` from a
+    /// node manager that does not serve them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sessions: Option<SessionList>,
 }
 
 /// The whole fleet as one hub sees it: the answer of `/api/fleet`.

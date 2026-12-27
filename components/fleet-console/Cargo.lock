@@ -971,9 +971,11 @@ name = "pty-serve"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "catalog-types",
  "portable-pty",
  "serde",
  "serde_json",
+ "session-catalog",
  "tokio",
 ]
 
@@ -1197,6 +1199,16 @@ dependencies = [
  "cfg-if",
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "session-catalog"
+version = "0.1.0"
+dependencies = [
+ "catalog-types",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]

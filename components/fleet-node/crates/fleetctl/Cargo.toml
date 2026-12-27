@@ -17,6 +17,7 @@ node-facts.workspace = true
 project-scan.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+session-catalog.workspace = true
 toml.workspace = true
 
 [dev-dependencies]

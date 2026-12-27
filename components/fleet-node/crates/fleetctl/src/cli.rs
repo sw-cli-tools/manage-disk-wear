@@ -101,6 +101,39 @@ pub enum Command {
         #[arg(long, default_value = "df")]
         df: PathBuf,
     },
+    /// List this node's tmux sessions and the agent of each.
+    Sessions {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value = "human")]
+        format: Format,
+    },
+    /// Declare the agent CLI and model a tmux session works with.
+    Declare {
+        /// Path to the node configuration.
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// The tmux session; default: the one this command runs in.
+        #[arg(long)]
+        session: Option<String>,
+        /// Agent CLI: claude, codex, antigravity, opencode, ...
+        #[arg(long)]
+        agent: Option<String>,
+        /// Model name.
+        #[arg(long)]
+        model: Option<String>,
+        /// Who serves the model (a cloud provider, a local server).
+        #[arg(long)]
+        provider: Option<String>,
+        /// Where the model runs: cloud, or a fleet node name.
+        #[arg(long)]
+        runs_on: Option<String>,
+        /// Free text.
+        #[arg(long)]
+        note: Option<String>,
+    },
     /// Create the fleet's private CA and per-node certificates.
     Tls {
         /// What to create.
@@ -212,6 +245,28 @@ pub fn run() -> i32 {
                     out,
                 },
         }) => fleet_tls::issue::run_cert(&ca, &name, &hosts, &out),
+        Some(Command::Sessions { config, format }) => {
+            let name = format.to_possible_value().map(|v| v.get_name().to_string());
+            session_catalog::command::run_sessions(&config, name.as_deref().unwrap_or("human"))
+        }
+        Some(Command::Declare {
+            config,
+            session,
+            agent,
+            model,
+            provider,
+            runs_on,
+            note,
+        }) => {
+            let declaration = session_catalog::Declaration {
+                cli: agent,
+                model,
+                provider,
+                runs_on,
+                note,
+            };
+            session_catalog::command::run_declare(&config, session.as_deref(), &declaration)
+        }
         None => Cli::command().print_help().map_or(2, |()| 0),
     }
 }

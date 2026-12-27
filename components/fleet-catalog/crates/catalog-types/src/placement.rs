@@ -1,7 +1,8 @@
 //! One placement (a checkout of a project on a node) and the
 //! facts the catalog records about it. Fields a scanner could not
 //! establish are `None`, never guessed; the reason goes into
-//! `Placement::errors`.
+//! `Placement::errors`. Also the terminal sessions that run in
+//! placements, and the agent and model each one works with.
 
 use std::path::PathBuf;
 
@@ -118,4 +119,62 @@ pub struct SagaStatus {
     /// Status of the current step, when its record was found.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step_status: Option<String>,
+}
+
+/// The coding agent a session runs and the model behind it
+/// (CAT-3). Every field is optional: what nobody declared and
+/// the node could not detect stays `None`, never guessed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionAgent {
+    /// Agent CLI: `claude`, `codex`, `antigravity`, `opencode`, ...
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cli: Option<String>,
+    /// Model name as the CLI or its provider calls it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// Who serves the model: a cloud provider or a local server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    /// Where the model runs: `cloud`, or the fleet node name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runs_on: Option<String>,
+    /// Free text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// True when any field was declared by a person or an agent;
+    /// false when everything here was detected (CAT-4).
+    #[serde(default)]
+    pub declared: bool,
+}
+
+/// One tmux session of a node.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Session {
+    /// Session name.
+    pub name: String,
+    /// How many clients are attached now.
+    pub attached: u32,
+    /// How many windows it has.
+    pub windows: u32,
+    /// Working directory of its active pane, if tmux knows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+    /// Foreground command of its active pane, if tmux knows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    /// Its agent and model; `None` when nothing is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<SessionAgent>,
+}
+
+/// The answer of `GET /v1/sessions`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionList {
+    /// Whether tmux can be run on this node at all.
+    pub tmux: bool,
+    /// Whether this node serves browser terminals.
+    #[serde(default)]
+    pub terminals: bool,
+    /// Its sessions, by name; empty when no tmux server runs.
+    pub sessions: Vec<Session>,
 }

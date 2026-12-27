@@ -41,7 +41,7 @@ NOTES:
   Same exit codes as projects.
 
   fleetctl serve runs the node manager: the same two reports as
-  JSON over HTTP, read-only, at GET /v1/projects and /v1/system
+  JSON over HTTP at GET /v1/projects, /v1/system and /v1/sessions
   (GET /v1/ lists every endpoint). Scans run in the background
   every [serve] refresh_secs and requests are answered from the
   last finished scan. With [serve] token_file set, every request
@@ -49,6 +49,19 @@ NOTES:
   refuses any bind address that is not loopback. Exit 0: stopped
   by Ctrl-C; 1: failed while running; 2: configuration, token, or
   bind address refused.
+
+  fleetctl sessions lists this node's tmux sessions with the agent
+  CLI and model each one works with. A value is "declared" (set
+  with fleetctl declare or in the console) or "detected" (the
+  agent CLI in the foreground of the session's active pane and
+  the --model on its command line); declared wins field by field,
+  and what is neither is printed as "unknown", never guessed.
+  fleetctl declare --agent claude --model NAME [--provider P]
+  [--runs-on cloud|NODE] [--note TEXT] records what the current
+  tmux session runs (or --session NAME); it replaces the previous
+  declaration whole, so no flags at all clears it. Declarations
+  are tmux session options: they end with the session. Exit 0:
+  printed or stored; 2: refused.
 
   With [serve] tls_cert and tls_key set, fleetctl serve speaks
   HTTPS (and WSS for terminals). fleetctl tls ca --out DIR creates

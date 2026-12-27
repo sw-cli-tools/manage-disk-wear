@@ -1,0 +1,9 @@
+agent~|~1~|~2~|~0~|~1~|~/home/u/other~|~bash~|~/dev/pts/9~|~~|~~|~~|~~|~
+agent~|~1~|~2~|~1~|~0~|~/home/u/side~|~less~|~/dev/pts/8~|~~|~~|~~|~~|~
+agent~|~1~|~2~|~1~|~1~|~/home/u/proj~|~claude~|~/dev/pts/3~|~~|~~|~~|~~|~
+codex~|~0~|~1~|~1~|~1~|~/home/u/api~|~node~|~/dev/pts/4~|~~|~gpt-x~|~ChatGPT~|~cloud~|~spike on auth
+local~|~0~|~1~|~1~|~1~|~/home/u/sim~|~opencode~|~/dev/pts/5~|~opencode~|~qwen4~|~llama-server~|~beast48~|~
+odd~|~0~|~1~|~1~|~1~|~/home/u/a~|~b~|~vim~|~/dev/pts/6~|~~|~~|~~|~~|~
+plain~|~0~|~1~|~1~|~1~|~~|~~|~~|~~|~~|~~|~~|~
+garbage line
+bad~|~x~|~1~|~1~|~1~|~/p~|~sh~|~/dev/pts/7~|~~|~~|~~|~~|~

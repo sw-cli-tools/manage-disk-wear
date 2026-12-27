@@ -1,0 +1,9 @@
+number = 41
+slug = "super-fleet-hub"
+status = "pending"
+description = "On super, after this machine's super-fleet-node step and once the other three..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T00:26:07"
+commits = []
+reserved_for = "super"

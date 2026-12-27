@@ -1,0 +1,4 @@
+??       Ss   /sbin/launchd
+ttys003  Ss   -zsh
+ttys003  S+   claude --model fable-5
+ttys004  S+   /opt/homebrew/bin/codex

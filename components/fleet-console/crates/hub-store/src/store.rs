@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 
-use catalog_types::{FleetView, HubNode, NodeFacts, NodeReport, NodeView};
+use catalog_types::{FleetView, HubNode, NodeView};
 
 /// Shared, cloneable handle on the hub's view of the fleet.
 #[derive(Debug, Clone)]
@@ -32,6 +32,7 @@ impl Fleet {
                     error: None,
                     report: None,
                     facts: None,
+                    sessions: None,
                 });
                 view.url = node.url.clone();
                 view.online = false;
@@ -50,18 +51,19 @@ impl Fleet {
     pub fn record(
         &self,
         name: &str,
-        pulled: Result<(NodeReport, NodeFacts), String>,
+        pulled: Result<crate::pull::Pulled, String>,
         now: &str,
     ) -> Option<NodeView> {
         let mut nodes = self.nodes.write().unwrap_or_else(|e| e.into_inner());
         let view = nodes.get_mut(name)?;
         match pulled {
-            Ok((report, facts)) => {
+            Ok((report, facts, sessions)) => {
                 view.online = true;
                 view.last_seen = Some(now.to_string());
                 view.error = None;
                 view.report = Some(report);
                 view.facts = Some(facts);
+                view.sessions = sessions;
             }
             Err(why) => {
                 view.online = false;

@@ -62,6 +62,14 @@ pub fn tmux_base(settings: &Settings) -> Vec<String> {
     }
 }
 
+/// This node's tmux as the session catalog addresses it.
+pub fn tmux_of(settings: &Settings) -> session_catalog::Tmux {
+    session_catalog::Tmux {
+        program: settings.tmux.clone(),
+        socket: settings.tmux_socket.clone(),
+    }
+}
+
 /// Whether the configured tmux can be run.
 pub fn tmux_available(settings: &Settings) -> bool {
     Command::new(&settings.tmux)

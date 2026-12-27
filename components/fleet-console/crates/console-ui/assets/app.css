@@ -201,6 +201,9 @@ body.fills main { flex: 1; min-height: 0; display: flex; padding: 8px 16px 12px;
 .terminal-bar .state { color: var(--muted); }
 .terminal-bar .state.warn { color: var(--warn); }
 .terminal-bar .state.error { color: var(--bad); }
+.terminal-bar .agent { font-weight: 600; }
+dialog.declare { width: min(460px, 92vw); }
+dialog.declare label { display: block; }
 .terminal-bar kbd {
   font-family: var(--mono);
   font-size: 12px;

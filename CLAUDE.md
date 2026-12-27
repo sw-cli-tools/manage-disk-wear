@@ -516,6 +516,15 @@ session protocol above for your reserved steps:
 7. Never commit a token, a private key, a CA key, or collected
    snapshots. `config/nodes/<host>.toml` holds paths, not secrets.
 
+8. If you run inside tmux, say what you are, so the fleet console
+   shows it (`docs/fleet-setup.md`, "Who works where"):
+
+   ```bash
+   target/release/fleetctl declare --config config/nodes/<host>.toml --agent <cli> --model <model> --runs-on cloud
+   ```
+
+   Declare only what you know for certain; leave the rest out.
+
 A reserved step is that machine's alone: do not close or edit a
 step reserved for another host. Steps that are not reserved
 (the cursor step 009 and the ones after it) belong to the

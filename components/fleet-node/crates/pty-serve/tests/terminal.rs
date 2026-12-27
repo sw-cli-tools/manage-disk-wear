@@ -8,9 +8,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::{HeaderMap, HeaderValue};
+use catalog_types::SessionList;
 use futures_util::{SinkExt, StreamExt};
 use pty_serve::command::{Settings, plan, session_name, tmux_available};
-use pty_serve::sessions::{SessionList, parse};
 use pty_serve::socket::resize_request;
 use pty_serve::{Terminal, router, same_origin};
 use tokio_tungstenite::tungstenite::Message;
@@ -200,40 +200,6 @@ fn resize_messages_are_parsed_and_anything_else_is_ignored() {
     }
 }
 
-#[test]
-fn sessions_come_from_the_active_pane_of_each_session() {
-    let sessions = parse(include_str!("fixtures-list-panes.txt"));
-    let names: Vec<_> = sessions.iter().map(|s| s.name.as_str()).collect();
-    assert_eq!(
-        names,
-        ["agentrail-rs", "llm-qwen", "odd path", "scratch"],
-        "bad lines skipped, sorted"
-    );
-    let agent = &sessions[0];
-    assert_eq!((agent.attached, agent.windows), (1, 2));
-    assert_eq!(
-        agent.command.as_deref(),
-        Some("claude"),
-        "active pane of the active window"
-    );
-    assert_eq!(
-        agent.cwd.as_deref(),
-        Some("/home/example/github/agentrail-rs")
-    );
-    assert_eq!(
-        (sessions[3].cwd.clone(), sessions[3].command.clone()),
-        (None, None),
-        "unknown stays unknown"
-    );
-    assert_eq!(
-        sessions[2].cwd.as_deref(),
-        Some("/srv/a~|~b"),
-        "a path may hold the separator"
-    );
-    assert_eq!(sessions[2].command.as_deref(), Some("vim"));
-    assert!(parse("").is_empty());
-}
-
 #[tokio::test]
 async fn a_shell_runs_behind_the_socket_and_follows_resize() {
     let dir = tmp("shell");
@@ -289,6 +255,13 @@ async fn terminals_are_refused_when_disabled_cross_origin_or_outside_a_checkout(
     let addr = serve(settings(None, "/nonexistent/tmux"), dir.clone()).await;
     let url = format!("ws://{addr}/v1/terminal");
     assert_eq!(refused(&url, Some("http://evil.example")).await, 403);
+    // A node without terminals still lists its sessions (read-only)
+    // and says that it serves no terminals; declaring is refused.
+    let list: SessionList =
+        serde_json::from_str(&http_get(&disabled, "/v1/sessions").await).expect("SessionList");
+    assert!(!list.terminals);
+    let answer = http(&disabled, "POST", "/v1/sessions/x/agent", "{}").await;
+    assert!(answer.contains("enabled = true"), "{answer}");
     assert_eq!(refused(&format!("{url}?path=/etc"), None).await, 404);
     assert_eq!(
         refused(&format!("{url}?path={}/..", dir.display()), None).await,
@@ -358,6 +331,49 @@ async fn a_tmux_session_outlives_the_socket_and_is_listed() {
         dir.file_name()
     );
 
+    assert!(list.terminals);
+    assert_eq!(keep.agent, None, "nothing declared, nothing detected");
+
+    // Declare what the session runs; the list then says so (CAT-7).
+    let declared = r#"{"cli":"claude","model":"fable-5","runs_on":"cloud"}"#;
+    let answer = http(&addr, "POST", "/v1/sessions/keep/agent", declared).await;
+    assert!(answer.contains(r#""ok":true"#), "{answer}");
+    let list: SessionList =
+        serde_json::from_str(&http_get(&addr, "/v1/sessions").await).expect("SessionList");
+    let agent = list
+        .sessions
+        .iter()
+        .find(|s| s.name == "keep")
+        .and_then(|s| s.agent.clone())
+        .expect("agent");
+    assert_eq!(
+        (agent.cli.as_deref(), agent.model.as_deref(), agent.declared),
+        (Some("claude"), Some("fable-5"), true)
+    );
+    assert_eq!(
+        (agent.runs_on.as_deref(), agent.provider),
+        (Some("cloud"), None)
+    );
+    for (path, body, why) in [
+        ("/v1/sessions/nosuch/agent", declared, "no tmux session"),
+        (
+            "/v1/sessions/keep/agent",
+            r#"{"modle":"x"}"#,
+            "unknown field",
+        ),
+        (
+            "/v1/sessions/keep/agent",
+            "{\"model\":\"a\\nb\"}",
+            "one line",
+        ),
+    ] {
+        let answer = http(&addr, "POST", path, body).await;
+        assert!(
+            answer.contains("error") && answer.contains(why),
+            "{path} {body}: {answer}"
+        );
+    }
+
     // Attaching again shows what was typed before.
     let (mut client, _) = tokio_tungstenite::connect_async(url.as_str())
         .await
@@ -372,11 +388,20 @@ async fn a_tmux_session_outlives_the_socket_and_is_listed() {
 
 /// A plain HTTP GET over a raw socket; returns the body.
 async fn http_get(addr: &str, path: &str) -> String {
+    http(addr, "GET", path, "").await
+}
+
+/// A plain HTTP request with a JSON body over a raw socket;
+/// returns the answer's body.
+async fn http(addr: &str, method: &str, path: &str, body: &str) -> String {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut stream = tokio::net::TcpStream::connect(addr)
         .await
         .expect("connects");
-    let request = format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n");
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
     stream.write_all(request.as_bytes()).await.expect("written");
     let mut answer = String::new();
     stream.read_to_string(&mut answer).await.expect("read");

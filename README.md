@@ -28,6 +28,11 @@ node; the session keeps running when the tab closes. A terminal
 is a shell as the user running `fleetctl serve`, and traffic is
 not encrypted unless TLS is set up (`fleetctl tls`).
 
+`fleetctl sessions` lists this node's tmux sessions with the agent
+CLI and model of each (detected from the running process, or
+declared with `fleetctl declare`); the console shows the same per
+checkout across the fleet.
+
 `docs/fleet-setup.md` walks through starting the node managers,
 the hub, terminals, and TLS, with a check after each stage.
 

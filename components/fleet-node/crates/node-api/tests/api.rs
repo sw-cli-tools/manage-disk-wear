@@ -364,25 +364,57 @@ async fn hub_mode_adds_the_fleet_api_behind_the_token_and_the_ui_without_it() {
 
 #[tokio::test]
 async fn terminal_routes_sit_behind_the_token_and_are_off_by_default() {
-    let ask = |token: Option<&'static str>, auth: Option<String>| async move {
-        let mut request = Request::builder().uri("/v1/sessions");
+    // Declaring a session's agent is the one write a node takes.
+    let ask = |method: &'static str,
+               path: &'static str,
+               token: Option<&'static str>,
+               auth: Option<String>| async move {
+        let mut request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("content-type", "application/json");
         if let Some(value) = auth {
             request = request.header("authorization", value);
         }
         let response = router(state(token))
-            .oneshot(request.body(Body::empty()).expect("request"))
+            .oneshot(request.body(Body::from("{}")).expect("request"))
             .await
             .expect("answers");
         response.status()
     };
-    assert_eq!(ask(Some(TOKEN), None).await, StatusCode::UNAUTHORIZED);
-    let good = Some(format!("Bearer {TOKEN}"));
+    let declare = "/v1/sessions/work/agent";
+    let good = || Some(format!("Bearer {TOKEN}"));
+    for (method, path) in [
+        ("POST", declare),
+        ("GET", "/v1/sessions"),
+        ("GET", "/v1/terminal"),
+    ] {
+        assert_eq!(
+            ask(method, path, Some(TOKEN), None).await,
+            StatusCode::UNAUTHORIZED,
+            "{path}"
+        );
+    }
     assert_eq!(
-        ask(Some(TOKEN), good).await,
+        ask("POST", declare, Some(TOKEN), good()).await,
         StatusCode::FORBIDDEN,
         "disabled"
     );
-    assert_eq!(ask(None, None).await, StatusCode::FORBIDDEN, "disabled");
+    assert_eq!(
+        ask("POST", declare, None, None).await,
+        StatusCode::FORBIDDEN,
+        "disabled"
+    );
+    assert_eq!(
+        ask("GET", "/v1/terminal", Some(TOKEN), good()).await,
+        StatusCode::FORBIDDEN,
+        "disabled"
+    );
+    // The session list is read-only and always served.
+    assert_eq!(
+        ask("GET", "/v1/sessions", Some(TOKEN), good()).await,
+        StatusCode::OK
+    );
 }
 
 #[tokio::test]
