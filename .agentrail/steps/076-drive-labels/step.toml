@@ -1,8 +1,9 @@
 number = 76
 slug = "drive-labels"
-status = "pending"
+status = "completed"
 description = "Show the name the owner gave a drive or file system wherever drives and file ..."
 role = "production"
 context_files = []
 created_at = "2026-12-28T17:01:15"
-commits = []
+completed_at = "2026-12-28T17:09:59"
+commits = ["23b1b2698e64efa5a85e28a067f95a1be8bbc920"]
