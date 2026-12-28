@@ -330,6 +330,20 @@ Status values: open, fix queued (saga step named), fixed.
     prompt), then restart the agent. Expect this on every Mac after
     every rebuild until the binary is signed with a stable identity.
 
+    Fixed 2026-12-28 with `fleet-launch` (components/fleet-launch,
+    step max-fleetctl-launcher): launchd starts the launcher, built
+    once (CDHash b255d0a8...), and it runs fleetctl as a child.
+    Check: fleetctl rebuilt twice under it (111d352, CDHash
+    d204e51c...; 9ce7558, CDHash 4268d279...); after the 9ce7558
+    restart the hub's connections to all three other nodes were
+    accepted (they failed only on TLS, those nodes still speaking
+    HTTP) and no new Local Network entry or prompt was needed.
+    Right after the switch, the 111d352 build still got "No route
+    to host": the launcher had not been allowed yet. Whether it
+    was allowed in System Settings before the 9ce7558 check was
+    not recorded here; the owner can confirm `fleet-launch` is on
+    in the Local Network list.
+
 ## ISSUE-10: session catalog on a Mac (max)
 
 Step max-session-catalog-check, 2026-12-27, max (macOS 26.5,
