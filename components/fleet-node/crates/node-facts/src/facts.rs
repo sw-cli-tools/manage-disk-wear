@@ -17,7 +17,16 @@ pub fn collect(config: &NodeConfig, df: &Path) -> NodeFacts {
     if let Err(why) = crate::history::attach(&history, &mut filesystems) {
         problems.push(why);
     }
-    let drives = match &config.wear {
+    // The names the owner gave them: read, never made up.
+    let labels = drive_labels::read(drive_labels::Source::default());
+    for fs in &mut filesystems {
+        fs.label = labels.filesystem(&fs.device, &fs.mount_point);
+    }
+    let mounted: Vec<(String, String)> = filesystems
+        .iter()
+        .filter_map(|fs| Some((fs.device.clone(), fs.label.clone()?)))
+        .collect();
+    let mut drives = match &config.wear {
         Some(wear) => {
             let (drives, mut why) = crate::drives::drive_wear(
                 &wear.snapshots,
@@ -29,6 +38,9 @@ pub fn collect(config: &NodeConfig, df: &Path) -> NodeFacts {
         }
         None => Vec::new(),
     };
+    for drive in &mut drives {
+        drive.labels = labels.drive(&drive.device, &mounted);
+    }
     NodeFacts {
         node: config.node.name.clone(),
         role: config.node.role.clone(),

@@ -97,8 +97,9 @@ manage-disk-wear/
 |   |-- fleet.toml              # hosts, roles (mac/arch/cloud), SSH targets
 |   `-- thresholds.toml         # wear alerts, retire %, RAM disk caps, prune rules
 |-- components/
-|   |-- wear-telemetry/         # Saga 1 (4 crates): SMART ingestion, TOML
-|   |                          #   history, wear forecasting, wearctl CLI
+|   |-- wear-telemetry/         # Saga 1 (5 crates): SMART ingestion, TOML
+|   |                          #   history, wear forecasting, wearctl CLI,
+|   |                          #   drive labels
 |   |-- arch-workers/           # Saga 2 (4 crates): scoped build/test/log
 |   |                          #   worker (REST + MCP) for Arch nodes
 |   |-- wear-dashboard/         # Saga 3 (4 crates): fleet dashboard,
@@ -775,6 +776,29 @@ light and dark and at phone width. Not checked: a real GPU, a
 real model server, macOS (swap and load parsing are tested from
 sample text only), Safari, Firefox. Not built: STA-10, STA-15,
 STA-17, STA-22, STA-24, STA-25; memory available on macOS.
+
+#### Drive and file system names (step 076, SYS-9)
+
+New crate `wear-telemetry/crates/drive-labels` (the fifth and
+last that component may hold): `linux` reads udev's
+`/dev/disk/by-label` and finds what belongs to a drive in
+`/sys/class/block` (partitions, then holders, so LUKS and LVM
+are followed); `macos` reads "Volume Name" from `diskutil info
+<mount point>`; `lookup` answers by file system or by drive.
+No JSON and no shell: two directories are read and one program
+is run with an argument array.
+
+`FileSystem.label`, `DriveWear.labels` and `Indicator.name`
+carry it. The data keeps "none" as absent or empty; only what
+is shown says `*no-label*`. A name is never made up from a
+model or a mount point.
+
+Known limits: a Mac's internal drive has no name on its drive
+rows (its APFS volumes sit on a synthesized disk that the
+mounted-slice rule does not connect to the physical one); a
+Linux file system that is not mounted still names its drive,
+a Mac volume that is not mounted does not; the macOS path is
+tested only on written `diskutil` text, not on a Mac.
 
 #### Trend lines (step 059, STA-10)
 

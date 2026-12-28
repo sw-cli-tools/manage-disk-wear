@@ -49,6 +49,7 @@ pub fn measured(
     Indicator {
         id: id.to_string(),
         subject: subject.to_string(),
+        name: None,
         label: label.to_string(),
         level,
         value: Some(value),
@@ -65,6 +66,7 @@ pub fn gray(id: &str, label: &str, subject: &str, why: &str) -> Indicator {
     Indicator {
         id: id.to_string(),
         subject: subject.to_string(),
+        name: None,
         label: label.to_string(),
         level: Level::Gray,
         value: None,

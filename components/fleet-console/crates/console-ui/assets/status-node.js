@@ -72,6 +72,7 @@ function line(node, indicator, live) {
     el("td", {}, mark(indicator.level), " ", WORDS[indicator.level]),
     el("td", {}, indicator.label),
     el("td", { class: "mono wrap" }, indicator.subject),
+    el("td", { class: "wrap" }, indicator.name ?? ""),
     el("td", { class: "wrap" }, indicator.text),
     el("td", { class: "trend" }, indicator.trend ? spark(indicator.trend) : null),
     el("td", { class: "wrap muted" }, indicator.limits ?? "not judged by a limit"),
@@ -114,7 +115,7 @@ export function systemTab(node) {
       el(
         "table",
         { class: "status-table" },
-        el("thead", {}, el("tr", {}, ["Level", "Indicator", "Of", "Value", "Trend", "Judged by", "Measured", "What to do"].map((h) => el("th", { scope: "col" }, h)))),
+        el("thead", {}, el("tr", {}, ["Level", "Indicator", "Of", "Name", "Value", "Trend", "Judged by", "Measured", "What to do"].map((h) => el("th", { scope: "col" }, h)))),
         el("tbody", {}, rows.map((i) => line(node.name, i, live))),
       ),
     ),

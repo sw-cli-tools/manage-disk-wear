@@ -137,7 +137,7 @@ is readable without color.
 
 **UC-11 This node's tab matches the command.** Click this
 node's tab (or its name on the card). Expect a table with the
-columns Level, Indicator, Of, Value, Trend, Judged by, Measured,
+columns Level, Indicator, Of, Name, Value, Trend, Judged by, Measured,
 What to do. Run:
 
 ```bash
@@ -163,6 +163,12 @@ against the machine itself:
   for the others.
 - "Reading age" is under 2 days if `wearctl snapshot` runs
   daily here; if it is older, say when it last ran.
+- Name: every drive and file system row shows the name you
+  know it by, or `*no-label*`. Compare with `lsblk -o
+  NAME,LABEL,MOUNTPOINT` on Linux, `diskutil info <mount>`
+  ("Volume Name") on a Mac. A wrong name, or `*no-label*` on
+  something that has a label, is a finding; `*no-label*` on a
+  Mac's internal drive rows is expected.
 - Free space: compare one row with `df -k` for that mount. On a
   Mac: one row per APFS container (on `/System/Volumes/Data`),
   no row for mounts under `/private/var/run/`, and the percent

@@ -479,6 +479,19 @@ measured. Besides drives and space it lists memory, swap, load
 per CPU, each GPU's free memory and temperature, model servers
 that are failing, and the days left on the TLS certificate.
 
+The Name column, and the Label column of the Systems view and
+of `fleetctl system`, show what you named a drive or file
+system; `*no-label*` means it has no name. On Linux the name
+is the file system label (`e2label /dev/sdb1 backup-2019`,
+`mkfs.ext4 -L`, `btrfs filesystem label`), and a drive shows
+the labels of the file systems on it, including ones inside
+LUKS or LVM. On a Mac it is the volume name (`diskutil info
+<mount point>`); a drive shows the names of its mounted
+volumes, which works for USB drives. The internal APFS drive
+of a Mac shows `*no-label*` on its drive rows, because macOS
+presents its volumes as a separate synthesized disk; its file
+system rows are named.
+
 The Trend column draws the stored history behind a line: wear
 and terabytes written from the wear snapshots, free space from
 a history the node manager keeps by itself in

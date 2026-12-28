@@ -4,6 +4,9 @@
 
 import { el, bytes, ago } from "/assets/util.js";
 
+// Shown where a drive or file system has no name of its own.
+const NO_LABEL = "*no-label*";
+
 function meter(used, free) {
   const percent = used + free > 0 ? Math.round((used * 100) / (used + free)) : 0;
   const level = percent >= 93 ? "bad" : percent >= 85 ? "warn" : "";
@@ -51,18 +54,19 @@ function card(node) {
     el("h3", {}, "File systems"),
     facts?.filesystems?.length
       ? table(
-          ["Mount", "Type", "Size", "Used", "Free", "Use"],
-          [2, 3, 4],
-          facts.filesystems.map((f) => [f.mount_point, f.fs_type ?? "unknown", bytes(f.size_bytes), bytes(f.used_bytes), bytes(f.free_bytes), meter(f.used_bytes, f.free_bytes)]),
+          ["Mount", "Label", "Type", "Size", "Used", "Free", "Use"],
+          [3, 4, 5],
+          facts.filesystems.map((f) => [f.mount_point, f.label ?? NO_LABEL, f.fs_type ?? "unknown", bytes(f.size_bytes), bytes(f.used_bytes), bytes(f.free_bytes), meter(f.used_bytes, f.free_bytes)]),
         )
       : el("p", { class: "muted" }, "None reported."),
     el("h3", {}, "Drive wear"),
     facts?.drives?.length
       ? table(
-          ["Device", "Model", "Wear", "Spare", "TB written", "Temp", "Health", "As of"],
-          [2, 3, 4, 5],
+          ["Device", "Label", "Model", "Wear", "Spare", "TB written", "Temp", "Health", "As of"],
+          [3, 4, 5, 6],
           facts.drives.map((d) => [
             d.device,
+            d.labels?.length ? d.labels.join(", ") : NO_LABEL,
             na(d.model),
             na(d.wear_pct, (w) => `${w}%`),
             na(d.spare_pct, (s) => `${s}%${d.spare_threshold_pct === undefined ? "" : ` (min ${d.spare_threshold_pct}%)`}`),

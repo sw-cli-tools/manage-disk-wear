@@ -24,5 +24,6 @@ pub use placement::{
 };
 pub use project::project_id;
 pub use system::{
-    DriveWear, FileSystem, HostFacts, Indicator, Level, NodeFacts, NodeStatus, Trend, TrendPoint,
+    DriveWear, FileSystem, HostFacts, Indicator, Level, NO_LABEL, NodeFacts, NodeStatus, Trend,
+    TrendPoint, label_text,
 };

@@ -101,6 +101,22 @@ pub struct FileSystem {
     /// GiB free over the node's stored history, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub free_history: Vec<TrendPoint>,
+    /// The name its owner gave it (a Linux file system label, a
+    /// macOS volume name); absent when it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+/// Shown where a drive or file system has no label.
+pub const NO_LABEL: &str = "*no-label*";
+
+/// Labels as shown: joined by commas, or `*no-label*`. A name is
+/// never made up for a drive that has none.
+pub fn label_text(labels: &[String]) -> String {
+    match labels.is_empty() {
+        true => NO_LABEL.to_string(),
+        false => labels.join(", "),
+    }
 }
 
 /// The latest stored wear reading of one drive.
@@ -108,6 +124,10 @@ pub struct FileSystem {
 pub struct DriveWear {
     /// Device path as configured for the wear probe.
     pub device: String,
+    /// The labels of the file systems on this drive, as their
+    /// owner named them; empty when none is known.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
     /// Drive model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
@@ -221,6 +241,10 @@ pub struct Indicator {
     pub id: String,
     /// What it is about: a drive or a mount point.
     pub subject: String,
+    /// The label of that drive or file system, `*no-label*` when
+    /// it has none; absent for indicators not about storage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// The indicator's name for a person.
     pub label: String,
     /// How it stands.

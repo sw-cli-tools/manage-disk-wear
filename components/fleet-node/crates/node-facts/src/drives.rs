@@ -66,6 +66,7 @@ pub fn latest(series: &Series, window_days: f64) -> Option<DriveWear> {
         crate::history::daily(points.collect())
     };
     Some(DriveWear {
+        labels: Vec::new(),
         wear_history: history(|n| n.percentage_used),
         written_history: history(|n| n.data_units_written_tb),
         // A reading from before kinds were stored: NVMe fields

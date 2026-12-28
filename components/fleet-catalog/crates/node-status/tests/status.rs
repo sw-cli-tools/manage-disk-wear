@@ -26,6 +26,7 @@ fn fs(mount: &str, size_gib: u64, free_gib: u64) -> FileSystem {
         used_bytes: (size_gib - free_gib) * GIB,
         free_bytes: free_gib * GIB,
         free_history: Vec::new(),
+        label: None,
     }
 }
 
@@ -787,6 +788,7 @@ fn a_mac_container_is_one_space_judged_by_its_own_size() {
         used_bytes: used_gib * GIB,
         free_bytes: 46 * GIB,
         free_history: Vec::new(),
+        label: None,
     };
     let mut image = fs(
         "/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain",
@@ -918,4 +920,49 @@ fn indicators_carry_the_history_behind_them_when_there_is_one() {
         "one point is not a trend"
     );
     assert_eq!(trend("time-left", "/dev/nvme0"), None);
+}
+
+#[test]
+fn storage_lines_carry_the_owners_name_or_say_there_is_none() {
+    let rules = load(None).expect("defaults");
+    let mut labeled = drive(10.0, 0.1);
+    labeled.labels = vec!["scratch".to_string(), "vault".to_string()];
+    labeled.device = "/dev/nvme1n1".to_string();
+    let mut home = fs("/home", 500, 300);
+    home.label = Some("home-2024".to_string());
+    let systems = vec![fs("/", 100, 60), home];
+    let s = status(
+        &facts("large12", vec![drive(10.0, 0.1), labeled], systems),
+        None,
+        &rules,
+        NOW,
+    );
+    let name = |id: &str, subject: &str| {
+        let found = s
+            .indicators
+            .iter()
+            .find(|i| i.id == id && i.subject.starts_with(subject));
+        found.and_then(|i| i.name.clone())
+    };
+    assert_eq!(
+        name("wear-used", "/dev/nvme1n1").as_deref(),
+        Some("scratch, vault")
+    );
+    assert_eq!(name("free-space", "/home").as_deref(), Some("home-2024"));
+    // No label is said, never left blank or made up.
+    let unnamed = s
+        .indicators
+        .iter()
+        .filter(|i| i.name.as_deref() == Some("*no-label*"));
+    assert!(unnamed.clone().any(|i| i.id == "wear-used"));
+    assert!(
+        unnamed
+            .clone()
+            .any(|i| i.id == "free-space" && i.subject == "/")
+    );
+    // Every storage line has a name; the text form prints it.
+    assert!(s.indicators.iter().all(|i| i.name.is_some()));
+    let text = node_status::report::table(&s);
+    assert!(text.contains("home-2024"), "{text}");
+    assert!(text.contains("*no-label*"), "{text}");
 }

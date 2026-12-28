@@ -23,6 +23,7 @@ fn fs(mount: &str, free_gib: u64) -> FileSystem {
         used_bytes: (500 - free_gib) * GIB,
         free_bytes: free_gib * GIB,
         free_history: Vec::new(),
+        label: None,
     }
 }
 

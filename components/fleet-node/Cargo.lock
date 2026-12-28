@@ -434,6 +434,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 
 [[package]]
+name = "drive-labels"
+version = "0.1.0"
+
+[[package]]
 name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1080,6 +1084,7 @@ version = "0.1.0"
 dependencies = [
  "catalog-types",
  "chrono",
+ "drive-labels",
  "serde",
  "toml",
  "wear-forecast",

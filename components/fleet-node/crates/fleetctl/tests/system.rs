@@ -31,6 +31,7 @@ fn facts() -> NodeFacts {
             used_bytes: 500 * 1024 * 1024 * 1024,
             free_bytes: 1500 * 1024 * 1024 * 1024,
             free_history: Vec::new(),
+            label: Some("home-2024".to_string()),
         }],
         drives: vec![DriveWear {
             device: "/dev/nvme0".to_string(),
@@ -52,7 +53,8 @@ fn human_form_shows_header_file_systems_and_drives() {
     for want in [
         "large12 (arch): linux x86_64, kernel Linux 6.12.1-arch1-1, 24 CPUs, 256.0 GiB RAM, up 3d 2h",
         "FILE SYSTEMS",
-        "/home  /dev/nvme0n1p2  unknown",
+        "/home  home-2024  /dev/nvme0n1p2  unknown",
+        "/dev/nvme0  *no-label*  NX-2TB",
         "25%",
         "DRIVE WEAR",
         "2%",

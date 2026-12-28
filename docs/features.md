@@ -229,6 +229,7 @@ One page per node, plus a fleet summary.
 | SYS-5 | P2 | Wear forecast: velocity and projected threshold dates once `wear-forecast` (Saga 1) exists |
 | SYS-6 | P2 | What runs here: sessions, model servers, and running builds on this node |
 | SYS-7 | P2 | Fleet summary: every drive ranked by risk (wear velocity x replacement cost), the `docs/fleet-wear.md` table kept live |
+| SYS-9 | P1 | The name the owner gave a drive or file system (a Linux file system label, a macOS volume name) beside its device wherever drives and file systems are listed; `*no-label*` where there is none, never a made-up name |
 | SYS-8 | P3 | Write-rate attribution: which processes or projects are writing the most to each drive (Linux `/proc/<pid>/io`; macOS support to be investigated) |
 
 ### 4.5 Local models view (LLM, GPU)

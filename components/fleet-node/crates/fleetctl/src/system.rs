@@ -4,8 +4,8 @@
 
 use std::path::Path;
 
-use catalog_types::NodeFacts;
 use catalog_types::config::{ConfigError, load};
+use catalog_types::{NO_LABEL, NodeFacts, label_text};
 
 use crate::cli::Format;
 use crate::format::{align, human_bytes, render};
@@ -54,22 +54,25 @@ pub fn human(facts: &NodeFacts) -> String {
         ),
     );
     out.push_str("\nFILE SYSTEMS\n");
-    out.push_str(&align(&filesystem_rows(facts), &[3, 4, 5, 6]));
+    out.push_str(&align(&filesystem_rows(facts), &[4, 5, 6, 7]));
     out.push_str("\nDRIVE WEAR\n");
     match facts.drives.is_empty() {
         true => out.push_str("no stored wear snapshots for this node\n"),
-        false => out.push_str(&align(&drive_rows(facts), &[3, 4, 5, 6])),
+        false => out.push_str(&align(&drive_rows(facts), &[4, 5, 6, 7])),
     }
     out
 }
 
 /// Heading and one row per file system.
 fn filesystem_rows(facts: &NodeFacts) -> Vec<Vec<String>> {
-    let headings = ["MOUNT", "DEVICE", "TYPE", "SIZE", "USED", "FREE", "USE%"];
+    let headings = [
+        "MOUNT", "LABEL", "DEVICE", "TYPE", "SIZE", "USED", "FREE", "USE%",
+    ];
     let mut rows = vec![headings.map(str::to_string).to_vec()];
     rows.extend(facts.filesystems.iter().map(|f| {
         vec![
             f.mount_point.clone(),
+            f.label.clone().unwrap_or_else(|| NO_LABEL.to_string()),
             f.device.clone(),
             f.fs_type.clone().unwrap_or_else(|| "unknown".to_string()),
             human_bytes(f.size_bytes),
@@ -90,6 +93,7 @@ fn filesystem_rows(facts: &NodeFacts) -> Vec<Vec<String>> {
 fn drive_rows(facts: &NodeFacts) -> Vec<Vec<String>> {
     let headings = [
         "DEVICE",
+        "LABEL",
         "MODEL",
         "SERIAL",
         "WEAR",
@@ -108,6 +112,7 @@ fn drive_rows(facts: &NodeFacts) -> Vec<Vec<String>> {
         });
         vec![
             d.device.clone(),
+            label_text(&d.labels),
             d.model.clone().unwrap_or_else(na),
             d.serial.clone().unwrap_or_else(na),
             d.wear_pct.map_or_else(na, |w| format!("{w}%")),

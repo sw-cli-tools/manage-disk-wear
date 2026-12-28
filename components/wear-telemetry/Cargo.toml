@@ -7,6 +7,7 @@ members = [
     "crates/wear-store",
     "crates/wear-forecast",
     "crates/wearctl",
+    "crates/drive-labels",
 ]
 
 [workspace.package]

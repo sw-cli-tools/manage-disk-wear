@@ -7,7 +7,7 @@
 //! out; one it should have but does not report is gray, with the
 //! reason.
 
-use catalog_types::{DriveWear, Indicator, Level};
+use catalog_types::{DriveWear, Indicator, Level, label_text};
 use chrono::{DateTime, NaiveDate};
 
 use crate::judge::{gray, judge, limits_text, measured};
@@ -36,6 +36,7 @@ pub fn indicators(drive: &DriveWear, limits: &DriveLimits, now: &str) -> Vec<Ind
     found.extend(freshness(drive, limits, &subject, now));
     for indicator in &mut found {
         indicator.measured_at = Some(drive.collected_at.clone());
+        indicator.name = Some(label_text(&drive.labels));
     }
     found
 }

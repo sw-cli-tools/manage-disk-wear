@@ -1,5 +1,5 @@
 //! Facts about this node as a machine (`docs/features.md`
-//! SYS-1..3). Read-only: runs `df`, `uname`, and on macOS `mount`
+//! SYS-1..3, SYS-9). Read-only: runs `df`, `uname`, and on macOS `mount`
 //! and `sysctl` with explicit argument arrays, and reads the
 //! wear snapshot store that `wearctl` writes.
 //!

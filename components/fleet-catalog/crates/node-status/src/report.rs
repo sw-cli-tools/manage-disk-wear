@@ -69,9 +69,15 @@ pub fn status(
         }
         let root = crate::space::is_root(&fs.mount_point);
         let limits = rules.space(node, &fs.mount_point, root);
-        indicators.extend(crate::space::indicator(fs, &limits));
+        let named = |mut made: Indicator| {
+            let label = fs.label.as_deref().unwrap_or(catalog_types::NO_LABEL);
+            made.name = Some(label.to_string());
+            made
+        };
+        indicators.extend(crate::space::indicator(fs, &limits).map(named));
         let built = build.get(fs.mount_point.as_str());
-        indicators.extend(built.and_then(|b| crate::space::build_output(fs, *b, &limits)));
+        let built = built.and_then(|b| crate::space::build_output(fs, *b, &limits));
+        indicators.extend(built.map(named));
     }
     if facts.filesystems.is_empty() {
         indicators.push(gray(
@@ -190,12 +196,16 @@ pub fn table(status: &NodeStatus) -> String {
     );
     let wide = |of: fn(&Indicator) -> usize| status.indicators.iter().map(of).max().unwrap_or(0);
     let (labels, subjects) = (wide(|i| i.label.len()), wide(|i| i.subject.len()));
+    // The drive's or file system's own name, where it has one to
+    // show; blank for lines that are not about storage.
+    let names = wide(|i| i.name.as_ref().map_or(0, String::len));
     for i in &status.indicators {
         let line = format!(
-            "{:<9}  {:<labels$}  {:<subjects$}  {}",
+            "{:<9}  {:<labels$}  {:<subjects$}  {:<names$}  {}",
             word(i.level),
             i.label,
             i.subject,
+            i.name.as_deref().unwrap_or(""),
             i.text
         );
         out.push_str(line.trim_end());
