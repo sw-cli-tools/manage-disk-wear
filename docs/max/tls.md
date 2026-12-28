@@ -36,7 +36,13 @@ fleetctl: node max serving https://0.0.0.0:7600/v1/ and the fleet console at htt
 | `fleetctl status` | `ok  TLS certificate  node manager  expires in 819 days` |
 | Hub, other nodes | large12, beast48 and super had not restarted yet: each fails with "tls connection init failed: received corrupt message of type InvalidContentType" (they still answer plain HTTP). Recheck once they restart. |
 
-Not done yet: importing `config/fleet-ca.crt` into the browser on
-max (the owner's step, `docs/fleet-setup.md` Stage 5) and case
-UC-02 of `docs/browser-tests.md`; the hub showing the other three
-online over https after they restart.
+Browser trust, 2026-12-28: the owner ran `security
+add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db
+config/fleet-ca.crt`. Chrome on max (driven through the Claude in
+Chrome extension) then opened `https://192.168.1.96:7600/` with no
+certificate warning and showed the "Access token" dialog: UC-02 of
+`docs/browser-tests.md` passes. The token was not entered in this
+step.
+
+Not done yet: the hub showing the other three online over https,
+once they restart on the cutover (their own tls-check steps).
