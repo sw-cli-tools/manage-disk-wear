@@ -1,9 +1,9 @@
 number = 67
 slug = "max-tls-files"
-status = "pending"
+status = "completed"
 description = "On max, after large12-tls-ca and after the user has copied this machine's fil..."
 role = "production"
 context_files = []
 created_at = "2026-12-27T19:15:00"
-commits = []
-reserved_for = "max"
+completed_at = "2026-12-28T10:25:11"
+commits = ["311e23c4f5fc2479825bb7fad8fce86340f6079d"]
