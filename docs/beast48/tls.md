@@ -13,3 +13,16 @@ In `/home/mike/.config/fleetctl/`, copied by the owner:
 - Valid 2026-12-26 to 2029-03-26.
 
 The cutover commit landed before this check was recorded.
+
+## Serving https (step beast48-tls-check, 2026-12-28, not finished)
+
+- `fleetctl serve` (9ce7558) starts with "serving https://".
+- With `--cacert config/fleet-ca.crt` and the token: 200 on
+  127.0.0.1, both LAN addresses and the name beast48, and from
+  large12. Without a token: 401. Without the CA: curl error 60.
+  Plain http: no answer.
+- `fleetctl status`: TLS certificate, expires in 819 days.
+- Hub: beast48 online. max answers over TLS (first scan still
+  running). large12 and super still served plain http.
+- Open: the CA is not imported in this machine's Chrome (deferred
+  by the owner), so UC-02 has not run.

@@ -506,7 +506,8 @@ session exists afterwards and fails if it does not.
 
 ## ISSUE-14: the systemd sandbox breaks terminals and the hub cache
 
-- Status: open (seen on beast48, 2026-12-27, in Chrome through a
+- Status: fixed on beast48 2026-12-28 (update below); open for
+  other Arch nodes (seen on beast48, 2026-12-27, in Chrome through a
   temporary loopback hub). Affects any Arch node using the unit in
   components/fleet-node/deploy/, so large12 too.
 - Terminals: the shell opens and `echo` works, and the session
@@ -530,3 +531,13 @@ session exists afterwards and fails if it does not.
 - What to do: where terminals are wanted, drop those three
   settings and set `KillMode=process`; a hub without terminals
   needs only `ReadWritePaths=` for `state/`.
+- Update 2026-12-28, beast48: installed docs/beast48/fleetctl.service
+  without those settings and with `KillMode=process`. The browser
+  terminal has the same mounts as a normal shell (read-write), the
+  console lists the user's own tmux session, and state/hub is
+  written. Not tested: a session surviving a service restart.
+- `NoNewPrivileges=true` does not limit these terminals when the
+  user's tmux server is already running: the shell is that
+  server's child (`NoNewPrivs: 0` in /proc/PID/status), so sudo
+  can be used there with the user's password. It applies only when
+  the service itself starts the tmux server.
