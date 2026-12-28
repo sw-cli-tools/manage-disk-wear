@@ -15,11 +15,14 @@ WorkingDirectory=/data2/github/sw-cli-tools/manage-disk-wear
 ExecStart=/home/mike/.local/fleetctl/current/fleetctl serve --config config/nodes/beast48.toml
 Restart=on-failure
 RestartSec=10
-# Read-only service: it scans and serves, it never writes.
-ProtectSystem=strict
-ProtectHome=read-only
+# No ProtectSystem, ProtectHome or PrivateTmp: browser terminals
+# inherit the service's sandbox, and the hub writes state/hub
+# (docs/issues.md ISSUE-14; removed at the owner's word). A shell
+# opened here can write whatever the user can. NoNewPrivileges
+# stays, so sudo does not work in a terminal this service starts.
 NoNewPrivileges=true
-PrivateTmp=true
+# Stop only fleetctl: tmux sessions outlive a restart.
+KillMode=process
 
 [Install]
 WantedBy=multi-user.target
