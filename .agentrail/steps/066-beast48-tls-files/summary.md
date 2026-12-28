@@ -1,0 +1,1 @@
+Certificate and key in place, key mode 600, verifies against config/fleet-ca.crt, key matches, covers beast48 and both LAN addresses, valid to 2029-03-26 (docs/beast48/tls.md). The cutover commit had already landed. Service not yet restarted on TLS.
