@@ -28,12 +28,15 @@ snapshots = "snapshots"
 [serve]
 bind = "0.0.0.0:7600"             # every interface; needs the token
 token_file = "/home/mike/.config/fleetctl/token"
+# TLS since 2026-12-28 (docs/plan.md, "TLS rollout"): this
+# machine's certificate from the fleet CA, and its key.
+tls_cert = "/home/mike/.config/fleetctl/beast48.crt"
+tls_key = "/home/mike/.config/fleetctl/beast48.key"
 refresh_secs = 300                 # seconds between background scans
 
 # Browser terminals: a shell on this machine for anyone who holds
 # its token and can reach its port. Enabled 2026-12-27 at the
-# owner's word, over plain HTTP on the LAN until TLS is set up
-# (docs/fleet-setup.md, "Stage 5: TLS"): the token and keystrokes
-# are not encrypted on the wire until then.
+# owner's word, first over plain HTTP; since 2026-12-28 this
+# machine serves TLS, so the token and keystrokes are encrypted.
 [terminal]
 enabled = true

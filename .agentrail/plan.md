@@ -852,6 +852,18 @@ leaves that machine. In order:
    shows a machine offline until both have restarted.
 6. The owner imports `config/fleet-ca.crt` into each browser.
 
+Cutover done 2026-12-28 (step 069-fleet-tls-cutover), on the
+owner's word that all four machines have their files (the
+`<host>-tls-files` steps were not yet closed in the saga): every
+node configuration names its certificate and key, every hub URL
+is `https://`, and both hubs trust `config/fleet-ca.crt`. Each
+machine switches when it pulls and restarts; until both ends
+have restarted, a hub shows that machine offline. A machine
+whose certificate or key is missing refuses to start and says
+which file. The spare copy of the CA on super will be set up
+later (owner, 2026-12-28); `super-tls-ca-spare` stays open until
+then.
+
 No second CA. If large12's CA key is lost, nothing stops
 working: the issued certificates stay valid until they expire
 (820 days). Recovery is a new CA, four new certificates, and

@@ -28,6 +28,10 @@ snapshots = "snapshots"
 [serve]
 bind = "0.0.0.0:7600"              # every interface; needs the token (ISSUE-9)
 token_file = "/Users/mike/.config/fleetctl/token"
+# TLS since 2026-12-28 (docs/plan.md, "TLS rollout"): this
+# machine's certificate from the fleet CA, and its key.
+tls_cert = "/Users/mike/.config/fleetctl/max.crt"
+tls_key = "/Users/mike/.config/fleetctl/max.key"
 refresh_secs = 3600                # a full scan takes about 5 min here
 
 # Model directories of this node (docs/fleet-setup.md, Models
@@ -39,35 +43,36 @@ config = "config/models/max.toml"
 # joins once it serves the LAN (step max-fleet-hub).
 [hub]
 enabled = true
+# Trust for https:// nodes: the fleet CA's public certificate.
+ca_file = "config/fleet-ca.crt"
 poll_secs = 60
 cache_dir = "state/hub"
 cache_write_secs = 900
 
 [[hub.nodes]]
 name = "max"
-url = "http://127.0.0.1:7600"
+url = "https://127.0.0.1:7600"
 token_file = "/Users/mike/.config/fleetctl/token"
 
 [[hub.nodes]]
 name = "super"
-url = "http://192.168.1.21:7600"
+url = "https://192.168.1.21:7600"
 token_file = "/Users/mike/.config/fleetctl/super.token"
 
 [[hub.nodes]]
 name = "beast48"
-url = "http://192.168.1.180:7600"
+url = "https://192.168.1.180:7600"
 token_file = "/Users/mike/.config/fleetctl/beast48.token"
 
 [[hub.nodes]]
 name = "large12"
-url = "http://192.168.1.177:7600"
+url = "https://192.168.1.177:7600"
 token_file = "/Users/mike/.config/fleetctl/large12.token"
 
 # Browser terminals: a shell on this machine for anyone who holds
 # its token and can reach its port. Enabled 2026-12-27 at the
-# owner's word, over plain HTTP on the LAN until TLS is set up
-# (docs/fleet-setup.md, "Stage 5: TLS"): the token and keystrokes
-# are not encrypted on the wire until then.
+# owner's word, first over plain HTTP; since 2026-12-28 this
+# machine serves TLS, so the token and keystrokes are encrypted.
 [terminal]
 enabled = true
 # launchd gives no Homebrew PATH, so name tmux here.

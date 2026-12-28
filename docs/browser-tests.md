@@ -29,16 +29,16 @@ branch gains a view or an indicator.
 
 ## What each machine's configuration allows today
 
-Read from `config/nodes/*.toml` on 2026-12-27. A use case needs
+Read from `config/nodes/*.toml` on 2026-12-28. A use case needs
 its setting on the node it acts on; the browser cases cannot
 pass until the "no" cells that matter to them are fixed.
 
 | Machine | Serves a console (hub) | Hub lists | Terminals | Remote cleanup | Models file | TLS |
 | --- | --- | --- | --- | --- | --- | --- |
-| large12 | yes | itself only | yes | no | no | no |
-| beast48 | no | - | yes | no | no | no |
-| max | yes | all four | yes | no | yes | no |
-| super | no | - | yes | no | yes | no |
+| large12 | yes | itself only | yes | no | no | yes |
+| beast48 | no | - | yes | no | no | yes |
+| max | yes | all four | yes | no | yes | yes |
+| super | no | - | yes | no | yes | yes |
 
 What to add in `config/nodes/<host>.toml`, then restart
 `fleetctl serve`:
