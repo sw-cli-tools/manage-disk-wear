@@ -342,3 +342,7 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); tex
   font-size: 0.85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .picker-count, .picker-notes { font-size: 0.9em; }
+
+/* Copy notices in the terminal bar (clipboard.js). */
+.terminal-bar .clip { color: var(--ok); }
+.terminal-bar .clip.warn { color: var(--warn); }

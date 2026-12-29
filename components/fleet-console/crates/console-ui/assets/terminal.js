@@ -6,6 +6,7 @@
 
 import { el, api, token, readState, writeState, agentText } from "/assets/util.js";
 import { createPicker } from "/assets/picker.js";
+import { clipboardKey, watchOsc52 } from "/assets/clipboard.js";
 
 /** The one live terminal: { term, fit, socket, key, parts }. */
 let live = null;
@@ -188,6 +189,7 @@ function build(root) {
     state: el("span", { class: "state", role: "status" }, "Choose a session or a checkout."),
     reconnect: el("button", { type: "button", hidden: true }, "Reconnect"),
     agent: el("span", { class: "agent" }),
+    clip: el("span", { class: "clip", role: "status", "aria-live": "polite" }),
     declare: el("button", { type: "button", hidden: true }, "Declare agent"),
     screen: el("div", { class: "terminal-screen" }),
   };
@@ -195,7 +197,7 @@ function build(root) {
     el(
       "div",
       { class: "terminal-view" },
-      el("div", { class: "terminal-bar" }, parts.picker.root, parts.reconnect, parts.state, parts.agent, parts.declare, el("span", { class: "spacer" }), el("span", { class: "muted" }, el("kbd", {}, "Alt+Shift+Up/Down"), " switches session")),
+      el("div", { class: "terminal-bar" }, parts.picker.root, parts.reconnect, parts.state, parts.agent, parts.declare, parts.clip, el("span", { class: "spacer" }), el("span", { class: "muted" }, el("kbd", {}, "Alt+Shift+Up/Down"), " switches session, ", el("kbd", {}, /Mac/.test(navigator.platform) ? "Option-drag" : "Shift-drag"), " selects when the program uses the mouse")),
       parts.screen,
     ),
   );
@@ -205,6 +207,9 @@ function build(root) {
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace',
     fontSize: 13,
     theme: { background: "#101214" },
+    // A drag with Option held selects text even when tmux or the
+    // program in the session has turned on mouse reporting.
+    macOptionClickForcesSelection: true,
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
@@ -214,7 +219,14 @@ function build(root) {
   term.onData((text) => send(encoder.encode(text)));
   term.onBinary((text) => send(Uint8Array.from(text, (c) => c.charCodeAt(0))));
   term.onResize(({ cols, rows }) => send(JSON.stringify({ type: "resize", cols, rows })));
-  term.attachCustomKeyEventHandler(shortcut);
+  const notify = (text, level = "") => {
+    parts.clip.textContent = text;
+    parts.clip.className = `clip ${level}`;
+    clearTimeout(parts.clipTimer);
+    parts.clipTimer = setTimeout(() => { parts.clip.textContent = ""; }, 4000);
+  };
+  term.attachCustomKeyEventHandler((event) => (clipboardKey(event, term, notify) ? false : shortcut(event)));
+  watchOsc52(term, notify, () => (live?.target ? `${live.target.node} ${live.target.session ?? "session"}` : "the session"));
   const observer = new ResizeObserver(() => fit.fit());
   observer.observe(parts.screen);
   parts.reconnect.addEventListener("click", () => live.target && connect(live.target));
