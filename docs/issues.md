@@ -559,3 +559,6 @@ With 150+ checkouts per node the list is also hard to search.
 Fix: step max-terminal-picker (a searchable, filterable, sortable
 picker that is not rebuilt while unchanged and keeps its place
 when it is).
+
+Status 2026-12-29: fixed in 53accec (`console-ui/assets/picker.js`);
+checked in Chrome on max, `docs/max/terminal-picker.md`.
