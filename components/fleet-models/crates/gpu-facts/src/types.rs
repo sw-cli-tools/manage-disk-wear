@@ -55,7 +55,7 @@ pub struct Gpu {
 }
 
 /// One process using a GPU.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GpuProcess {
     /// Process id.
     pub pid: u32,
@@ -68,6 +68,10 @@ pub struct GpuProcess {
     /// tree; `None` when nothing names one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Percent of the sample the GPU spent on this process, where
+    /// the source measures it (Apple silicon).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub busy_percent: Option<f64>,
 }
 
 impl GpuProcess {

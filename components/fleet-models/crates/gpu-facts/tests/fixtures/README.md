@@ -8,3 +8,13 @@ with them yet.
 - `gpus.csv`: two GPUs; the second reports no power draw.
 - `apps.csv`: three processes; one name has a comma, one has no
   memory figure, and the last line names an unknown GPU.
+
+Taken on max (MacBook Pro M1 Max, macOS 26.5), for Apple silicon
+(`src/apple.rs`):
+
+- `macmon-pipe.json`: one line of `macmon pipe -s 1` (macmon
+  0.7.2), as in `docs/max/macmon-pipe.json`.
+- `ioreg-a.txt`, `ioreg-b.txt`: the first three clients of
+  `ioreg -r -c AGXDeviceUserClient -d 1`, taken about a second
+  apart. WindowServer's GPU time grew by 171,912,000 ns between
+  them; runningboardd has none.

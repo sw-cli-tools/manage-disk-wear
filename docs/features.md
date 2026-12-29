@@ -525,6 +525,6 @@ Open:
 | Id  | Question | Recommendation |
 | --- | -------- | -------------- |
 | D-3 | Plain JavaScript UI or Yew/WASM as in ATN? | Plain JavaScript first (section 5) |
-| D-4 | Which Apple silicon GPU source to standardize on (`GPU-2`)? | Try `macmon` first; decide in the step, from real output on max and super |
+| D-4 | Which Apple silicon GPU source to standardize on (`GPU-2`)? | Decided 2026-12-29 on max: `macmon pipe` for the GPU as a whole, plus `ioreg` (per-process `accumulatedGPUTime` of `AGXDeviceUserClient`) for the processes; both without root. To confirm on super |
 | D-5 | TLS on the LAN, or token over HTTP plus Tailscale off-LAN? | Token over HTTP on the private interface first; TLS when a second operator or an untrusted LAN appears |
 | D-6 | Should the console be able to start agents with permission-skipping flags? | No preset for it; the launch form passes exactly the arguments typed, and the audit log records them |

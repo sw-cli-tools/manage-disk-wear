@@ -2,13 +2,14 @@
 //! GPU utilization, memory, temperature, power, and the memory
 //! each process holds, from `nvidia-smi` in query mode. A value
 //! the driver reports as not available is flagged unsupported,
-//! never guessed. Apple silicon has no source here yet (GPU-2,
-//! open decision D-4): such a node reports why it has none.
+//! never guessed. On Apple silicon the source is `macmon` plus the
+//! GPU time `ioreg` keeps per process (GPU-2, decision D-4).
 //!
-//! Modules: `types` (what is reported), `nvidia` (run and parse
+//! Modules: `apple` (macmon and ioreg), `types` (what is reported), `nvidia` (run and parse
 //! `nvidia-smi`), `model_lookup` (screen-scrape the model a GPU
 //! process serves, from `/proc`), `command` (`fleetctl gpu`).
 
+pub mod apple;
 pub mod command;
 pub mod model_lookup;
 pub mod nvidia;

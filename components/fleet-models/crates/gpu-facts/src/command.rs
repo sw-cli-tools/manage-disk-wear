@@ -59,12 +59,13 @@ pub fn table(facts: &GpuFacts) -> String {
                 .as_deref()
                 .map(|m| format!(" -- {m}"))
                 .unwrap_or_default();
+            let held = match (process.memory_bytes, process.busy_percent) {
+                (None, Some(pct)) => format!("{pct:.1}% busy"),
+                (bytes, _) => gib(bytes),
+            };
             lines.push(format!(
                 "  pid {:<8} {:>10}  {}{}",
-                process.pid,
-                gib(process.memory_bytes),
-                process.name,
-                model
+                process.pid, held, process.name, model
             ));
         }
     }

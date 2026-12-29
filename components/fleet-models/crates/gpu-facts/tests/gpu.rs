@@ -1,10 +1,8 @@
 //! GPU facts from fixture output; no test runs a real
 //! `nvidia-smi`.
 
-use std::path::Path;
-
+use gpu_facts::command;
 use gpu_facts::nvidia::parse;
-use gpu_facts::{collect, command};
 
 const GPUS: &str = include_str!("fixtures/gpus.csv");
 const APPS: &str = include_str!("fixtures/apps.csv");
@@ -72,13 +70,17 @@ fn unreadable_output_is_a_problem_not_a_panic() {
     assert_eq!(odd.gpus[0].unsupported.len(), 5, "{:?}", odd.gpus[0]);
 }
 
+// On a Mac, collect() reads the GPU through macmon instead (tests/apple.rs
+// covers that from samples), so this runs elsewhere only: no test
+// talks to hardware.
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn a_node_without_nvidia_smi_says_so() {
-    let facts = collect(Path::new("/nonexistent/nvidia-smi"));
+    let facts = gpu_facts::collect(std::path::Path::new("/nonexistent/nvidia-smi"));
     assert_eq!(facts.source, None);
     assert!(facts.gpus.is_empty());
     let why = facts.unavailable.clone().expect("reason");
-    assert!(why.contains("nvidia-smi") || why.contains("Apple"), "{why}");
+    assert!(why.contains("nvidia-smi"), "{why}");
     assert!(command::table(&facts).starts_with("no GPU telemetry on this node"));
 }
 

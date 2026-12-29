@@ -329,8 +329,14 @@ target/release/fleetctl gpu --config config/nodes/<host>.toml
 `models` lists every model under the roots, largest first. A
 model's kind is only what the configuration declares (per root,
 or by a `[[rules]]` entry matching its path); the rest is shown
-as `unknown`. `gpu` needs `nvidia-smi`; on a Mac it says there
-is no GPU telemetry yet.
+as `unknown`. `gpu` reads `nvidia-smi` on Linux. On a Mac it
+reads `macmon` (no root needed; `brew install macmon`), looked
+for in `/opt/homebrew/bin`, then `/usr/local/bin`, then `PATH`:
+GPU busy, power and temperature, and the processes that used the
+GPU during its one-second sample, with their share (from the GPU
+time `ioreg` keeps per process). The GPU shares the Mac's memory,
+so GPU memory shows as not reported. A loaded model that is not
+generating uses no GPU time, so it is not listed.
 
 In the console, the Models view shows the GPUs of every node
 (refreshed every five seconds while the view is open) and one

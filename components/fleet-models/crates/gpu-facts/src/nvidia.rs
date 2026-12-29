@@ -21,12 +21,9 @@ pub fn collect(nvidia_smi: &Path) -> GpuFacts {
     let gpus = match query(nvidia_smi, &format!("--query-gpu={GPU_QUERY}")) {
         Ok(text) => text,
         Err(why) => {
-            let apple = cfg!(target_os = "macos");
-            let why = match apple {
-                true => "Apple silicon GPU telemetry is not built yet (docs/features.md GPU-2)"
-                    .to_string(),
-                false => why,
-            };
+            if cfg!(target_os = "macos") {
+                return crate::apple::collect();
+            }
             return GpuFacts {
                 unavailable: Some(why),
                 ..GpuFacts::default()
@@ -84,6 +81,7 @@ pub fn parse(gpus: &str, apps: &str) -> GpuFacts {
                 name: name.to_string(),
                 memory_bytes: memory.trim().parse::<u64>().ok().map(|mib| mib * MIB),
                 model: None,
+                busy_percent: None,
             }),
             _ => facts
                 .problems

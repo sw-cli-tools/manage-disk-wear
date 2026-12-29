@@ -1,0 +1,23 @@
++-o AGXDeviceUserClient  <class AGXDeviceUserClient, id 0x100000ec7, !registered, !matched, active, busy 0, retain 5>
+    {
+      "AppUsage" = ()
+      "IOUserClientCreator" = "pid 482, runningboardd"
+    }
+    
+
++-o AGXDeviceUserClient  <class AGXDeviceUserClient, id 0x100000fcd, !registered, !matched, active, busy 0, retain 5>
+    {
+      "AppUsage" = ()
+      "IOUserClientCreator" = "pid 475, WindowServer"
+    }
+    
+
++-o AGXDeviceUserClient  <class AGXDeviceUserClient, id 0x100000fd0, !registered, !matched, active, busy 0, retain 5>
+    {
+      "AppUsage" = ({"API"="Metal","lastSubmittedTime"=367994791674708,"accumulatedGPUTime"=20505615777791},{"API"="Metal","lastSubmittedTime"=350935787412333,"accumulatedGPUTime"=17461416},{"API"="Metal","lastSubmittedTime"=0,"accumulatedGPUTime"=0})
+      "IOUserClientCreator" = "pid 475, WindowServer"
+      "CommandQueueCount" = 3
+      "CommandQueueCountMax" = 4
+    }
+    
+

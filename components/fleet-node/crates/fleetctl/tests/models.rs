@@ -88,6 +88,9 @@ fn models_reports_bad_roots_and_missing_configuration() {
     );
 }
 
+// On a Mac, `fleetctl gpu` reads the GPU through macmon instead; no
+// test talks to hardware, so this runs elsewhere only.
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn gpu_says_when_a_node_has_no_telemetry() {
     let dir = scratch("gpu");
