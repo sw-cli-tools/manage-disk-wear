@@ -4,7 +4,7 @@
 use console_ui::asset;
 
 /// The files written for this project (not the vendored ones).
-const OWN: [&str; 13] = [
+const OWN: [&str; 14] = [
     "/",
     "/assets/app.css",
     "/assets/app.js",
@@ -12,6 +12,7 @@ const OWN: [&str; 13] = [
     "/assets/projects.js",
     "/assets/systems.js",
     "/assets/terminal.js",
+    "/assets/picker.js",
     "/assets/clean.js",
     "/assets/models.js",
     "/assets/servers.js",
@@ -124,4 +125,25 @@ fn the_vendored_terminal_emulator_is_the_recorded_version() {
         !xterm.contains("sourceMappingURL"),
         "source maps are not vendored"
     );
+}
+
+/// ISSUE-15, PTY-6: the Terminal view chooses sessions with the
+/// picker (search, filters, sort), not a drop-down that each
+/// refresh rebuilds.
+#[test]
+fn the_terminal_view_chooses_sessions_with_the_picker() {
+    let (_, terminal) = asset("/assets/terminal.js").expect("terminal");
+    assert!(terminal.contains("/assets/picker.js"));
+    assert!(!terminal.contains("el(\"select\""), "no rebuilt drop-down");
+    let (_, picker) = asset("/assets/picker.js").expect("picker served");
+    for part in [
+        "type: \"search\"",
+        "Every node",
+        "Sort",
+        "With an agent",
+        "Escape",
+        "scrollTop",
+    ] {
+        assert!(picker.contains(part), "picker has {part}");
+    }
 }
