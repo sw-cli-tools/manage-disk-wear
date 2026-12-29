@@ -581,3 +581,7 @@ are not passed to the browser. On max tmux has `mouse off`; which
 program took the mouse was not established.
 
 Fix: step max-terminal-clipboard.
+
+Status 2026-12-29: fixed (`console-ui/assets/clipboard.js`); checked
+in Chrome on max, `docs/max/terminal-clipboard.md`. Option-drag
+not verified there.

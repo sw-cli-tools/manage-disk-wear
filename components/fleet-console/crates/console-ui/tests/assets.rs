@@ -168,6 +168,10 @@ fn the_terminal_copies_and_pastes_through_the_browser_clipboard() {
     ] {
         assert!(clipboard.contains(part), "clipboard has {part}");
     }
+    // A copy the browser holds back (no window focus) waits for the
+    // next click or key in the terminal (ISSUE-16).
+    assert!(clipboard.contains("export function finishPending"));
+    assert!(terminal.contains("finishPending("));
     // A read request ("?") is refused, never answered.
     assert!(clipboard.contains("=== \"?\""));
     assert!(!clipboard.contains("readText().then((text) => send"));

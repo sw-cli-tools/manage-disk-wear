@@ -23,12 +23,43 @@ async function put(text, notify, from) {
     notify(`Not copied: ${text.length} characters is over the ${MAX_COPY} limit`, "warn");
     return;
   }
+  const done = `Copied ${text.length} character${text.length === 1 ? "" : "s"}${from}`;
+  // A browser may hold a write back until its window has focus
+  // (Chrome does, for a copy that came from the session and not
+  // from a key). Then the copy waits for the next click or key in
+  // the terminal, which finishPending() completes.
+  let settled = false;
+  const held = setTimeout(() => {
+    if (settled) return;
+    pending = { text, done };
+    notify(`Copy${from} waiting: click or press a key in the terminal to finish it`, "warn");
+  }, 1500);
   try {
     await navigator.clipboard.writeText(text);
-    notify(`Copied ${text.length} character${text.length === 1 ? "" : "s"}${from}`);
+    settled = true;
+    clearTimeout(held);
+    if (pending?.text === text) pending = null;
+    notify(done);
   } catch (err) {
+    settled = true;
+    clearTimeout(held);
     notify(`Not copied: the browser refused the clipboard (${err?.name ?? err})`, "warn");
   }
+}
+
+/** A copy the browser held back, waiting for a click or key. */
+let pending = null;
+
+/** Finish a held-back copy; call from a click or key handler,
+ *  where the browser allows the write. */
+export function finishPending(notify) {
+  if (!pending) return;
+  const { text, done } = pending;
+  pending = null;
+  navigator.clipboard.writeText(text).then(
+    () => notify(done),
+    (err) => notify(`Not copied: the browser refused the clipboard (${err?.name ?? err})`, "warn"),
+  );
 }
 
 /** Handle a copy or paste key. Returns true when the key was

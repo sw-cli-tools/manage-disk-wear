@@ -6,7 +6,7 @@
 
 import { el, api, token, readState, writeState, agentText } from "/assets/util.js";
 import { createPicker } from "/assets/picker.js";
-import { clipboardKey, watchOsc52 } from "/assets/clipboard.js";
+import { clipboardKey, finishPending, watchOsc52 } from "/assets/clipboard.js";
 
 /** The one live terminal: { term, fit, socket, key, parts }. */
 let live = null;
@@ -225,7 +225,11 @@ function build(root) {
     clearTimeout(parts.clipTimer);
     parts.clipTimer = setTimeout(() => { parts.clip.textContent = ""; }, 4000);
   };
-  term.attachCustomKeyEventHandler((event) => (clipboardKey(event, term, notify) ? false : shortcut(event)));
+  term.attachCustomKeyEventHandler((event) => {
+    if (event.type === "keydown") finishPending(notify);
+    return clipboardKey(event, term, notify) ? false : shortcut(event);
+  });
+  parts.screen.addEventListener("mousedown", () => finishPending(notify));
   watchOsc52(term, notify, () => (live?.target ? `${live.target.node} ${live.target.session ?? "session"}` : "the session"));
   const observer = new ResizeObserver(() => fit.fit());
   observer.observe(parts.screen);
