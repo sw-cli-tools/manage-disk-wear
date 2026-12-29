@@ -1,7 +1,10 @@
 # systemd unit for the fleet console node manager, installed on
 # large12 (edited from the example: User, WorkingDirectory, and
 # ExecStart point at this machine's checkout, staged build, and
-# per-node config; everything else is the example as written).
+# per-node config; hardening kept, with ReadWritePaths opened for
+# the state directory the node manager writes -- space history
+# and the hub cache -- since ProtectSystem=strict alone makes
+# those writes fail with EROFS).
 [Unit]
 Description=Fleet console node manager (fleetctl serve)
 After=network-online.target
@@ -14,9 +17,11 @@ WorkingDirectory=/disk1/github/sw-cli-tools/manage-disk-wear
 ExecStart=/home/mike/.local/fleetctl/current/fleetctl serve --config config/nodes/large12.toml
 Restart=on-failure
 RestartSec=10
-# Read-only service: it scans and serves, it never writes.
+# Read-only except the state directory: it scans and serves, and
+# writes only its state (space history, hub cache).
 ProtectSystem=strict
 ProtectHome=read-only
+ReadWritePaths=-/disk1/github/sw-cli-tools/manage-disk-wear/state
 NoNewPrivileges=true
 PrivateTmp=true
 
