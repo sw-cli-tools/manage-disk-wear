@@ -1,0 +1,9 @@
+number = 77
+slug = "max-terminal-picker"
+status = "completed"
+description = "On max, owner's request: the Terminal view's session drop-down is rebuilt on ..."
+role = "production"
+context_files = []
+created_at = "2026-12-29T11:27:48"
+completed_at = "2026-12-29T11:56:49"
+commits = ["f313ff07e523ebf5dff092a3dca060dd5117bb6b"]

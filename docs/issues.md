@@ -548,3 +548,47 @@ session exists afterwards and fails if it does not.
   server's child (`NoNewPrivs: 0` in /proc/PID/status), so sudo
   can be used there with the user's password. It applies only when
   the service itself starts the tmux server.
+
+## ISSUE-15: the Terminal session list closes on every refresh
+
+Reported by the owner on max, 2026-12-29, in Chrome at
+`https://192.168.1.96:7600/`, Terminal view: while scrolling the
+session drop-down, it refreshes and the place in the list is lost.
+
+Cause: the page reloads the fleet every 30 s (`REFRESH_MS` in
+`console-ui/assets/app.js`) and calls the Terminal view's
+`render`, which calls `refreshSwitcher` in
+`console-ui/assets/terminal.js`. That rebuilds the `<select>`'s
+options with `replaceChildren` every time, even when nothing
+changed, and replacing the options of an open drop-down closes it.
+With 150+ checkouts per node the list is also hard to search.
+
+Fix: step max-terminal-picker (a searchable, filterable, sortable
+picker that is not rebuilt while unchanged and keeps its place
+when it is).
+
+Status 2026-12-29: fixed in 53accec (`console-ui/assets/picker.js`);
+checked in Chrome on max, `docs/max/terminal-picker.md`.
+
+## ISSUE-16: no copy and paste in the Terminal view
+
+Reported by the owner on max, 2026-12-29, Chrome, console at
+`https://192.168.1.96:7600/`: a selection in a terminal does not
+stay selected, no "copied" notice appears, and Cmd-C then Cmd-V
+pastes the earlier clipboard contents. Wanted: copy and paste
+between terminal sessions, at least on one host, ideally between
+any two.
+
+Cause: the xterm.js terminal in `console-ui/assets/terminal.js`
+has no clipboard handling. When the program in the session (or
+tmux with `mouse on`) turns on mouse reporting, a drag goes to
+that program instead of making a selection, so Cmd-C has nothing
+to copy. Copies made inside the session (tmux copy mode, OSC 52)
+are not passed to the browser. On max tmux has `mouse off`; which
+program took the mouse was not established.
+
+Fix: step max-terminal-clipboard.
+
+Status 2026-12-29: fixed (`console-ui/assets/clipboard.js`); checked
+in Chrome on max, `docs/max/terminal-clipboard.md`. Option-drag
+not verified there.

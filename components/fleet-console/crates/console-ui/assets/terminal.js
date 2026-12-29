@@ -5,6 +5,8 @@
 // the tmux session and whatever runs in it keep going.
 
 import { el, api, token, readState, writeState, agentText } from "/assets/util.js";
+import { createPicker } from "/assets/picker.js";
+import { clipboardKey, finishPending, watchOsc52 } from "/assets/clipboard.js";
 
 /** The one live terminal: { term, fit, socket, key, parts }. */
 let live = null;
@@ -178,10 +180,16 @@ function shortcut(event) {
 
 function build(root) {
   const parts = {
-    select: el("select", { "aria-label": "Session" }),
+    picker: createPicker((index) => {
+      const entry = entries[index];
+      if (!entry) return;
+      show(entry.target);
+      connect(entry.target);
+    }),
     state: el("span", { class: "state", role: "status" }, "Choose a session or a checkout."),
     reconnect: el("button", { type: "button", hidden: true }, "Reconnect"),
     agent: el("span", { class: "agent" }),
+    clip: el("span", { class: "clip", role: "status", "aria-live": "polite" }),
     declare: el("button", { type: "button", hidden: true }, "Declare agent"),
     screen: el("div", { class: "terminal-screen" }),
   };
@@ -189,7 +197,7 @@ function build(root) {
     el(
       "div",
       { class: "terminal-view" },
-      el("div", { class: "terminal-bar" }, parts.select, parts.reconnect, parts.state, parts.agent, parts.declare, el("span", { class: "spacer" }), el("span", { class: "muted" }, el("kbd", {}, "Alt+Shift+Up/Down"), " switches session")),
+      el("div", { class: "terminal-bar" }, parts.picker.root, parts.reconnect, parts.state, parts.agent, parts.declare, parts.clip, el("span", { class: "spacer" }), el("span", { class: "muted" }, el("kbd", {}, "Alt+Shift+Up/Down"), " switches session, ", el("kbd", {}, /Mac/.test(navigator.platform) ? "Option-drag" : "Shift-drag"), " selects when the program uses the mouse")),
       parts.screen,
     ),
   );
@@ -199,6 +207,9 @@ function build(root) {
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace',
     fontSize: 13,
     theme: { background: "#101214" },
+    // A drag with Option held selects text even when tmux or the
+    // program in the session has turned on mouse reporting.
+    macOptionClickForcesSelection: true,
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
@@ -208,15 +219,20 @@ function build(root) {
   term.onData((text) => send(encoder.encode(text)));
   term.onBinary((text) => send(Uint8Array.from(text, (c) => c.charCodeAt(0))));
   term.onResize(({ cols, rows }) => send(JSON.stringify({ type: "resize", cols, rows })));
-  term.attachCustomKeyEventHandler(shortcut);
+  const notify = (text, level = "") => {
+    parts.clip.textContent = text;
+    parts.clip.className = `clip ${level}`;
+    clearTimeout(parts.clipTimer);
+    parts.clipTimer = setTimeout(() => { parts.clip.textContent = ""; }, 4000);
+  };
+  term.attachCustomKeyEventHandler((event) => {
+    if (event.type === "keydown") finishPending(notify);
+    return clipboardKey(event, term, notify) ? false : shortcut(event);
+  });
+  parts.screen.addEventListener("mousedown", () => finishPending(notify));
+  watchOsc52(term, notify, () => (live?.target ? `${live.target.node} ${live.target.session ?? "session"}` : "the session"));
   const observer = new ResizeObserver(() => fit.fit());
   observer.observe(parts.screen);
-  parts.select.addEventListener("change", () => {
-    const entry = entries[Number(parts.select.value)];
-    if (!entry) return;
-    show(entry.target);
-    connect(entry.target);
-  });
   parts.reconnect.addEventListener("click", () => live.target && connect(live.target));
   parts.declare.addEventListener("click", declareDialog);
   live = { term, fit, observer, parts, socket: null, key: "", target: null, failed: false, fleet: null, asks: 0, sessions: new Map() };
@@ -230,44 +246,41 @@ async function refreshSwitcher() {
   const asked = ++mine.asks;
   const groups = await Promise.all(
     mine.fleet.nodes.map(async (node) => {
-      if (!node.online) return { label: `${node.name} (offline)`, items: [] };
+      if (!node.online) return { node: node.name, label: `${node.name} (offline)`, items: [] };
       const answer = await api(`/api/sessions/${encodeURIComponent(node.name)}`);
       if (!answer.ok) {
         const why = answer.data?.error ?? `HTTP ${answer.status}`;
-        return { label: `${node.name} (${why.includes("disabled") ? "terminals disabled on this node" : `no terminals: ${why}`})`, items: [] };
+        return { node: node.name, label: `${node.name} (${why.includes("disabled") ? "terminals disabled on this node" : `no terminals: ${why}`})`, items: [] };
       }
       // A node that lists sessions but serves no terminals.
-      if (answer.data.terminals === false) return { label: `${node.name} (terminals disabled on this node)`, items: [] };
+      if (answer.data.terminals === false) return { node: node.name, label: `${node.name} (terminals disabled on this node)`, items: [] };
       const sessions = answer.data.sessions.map((s) => ({
         label: `${s.name}  [${agentText(s.agent) || (s.command ?? "?")}${s.attached ? ", attached" : ""}]  ${s.cwd ?? ""}`,
         target: { node: node.name, session: s.name },
         session: s,
+        kind: "session",
+        name: s.name,
+        path: s.cwd,
+        agent: agentText(s.agent),
+        command: s.command,
+        attached: Boolean(s.attached),
       }));
       const taken = new Set(answer.data.sessions.map((s) => s.name));
       const checkouts = (node.report?.placements ?? [])
         .filter((p) => !answer.data.tmux || !taken.has(sessionName(p.path)))
-        .map((p) => ({ label: `new: ${p.path}`, target: { node: node.name, path: p.path } }));
-      const home = { label: "new: home directory", target: { node: node.name } };
-      return { label: answer.data.tmux ? node.name : `${node.name} (no tmux: sessions do not persist)`, items: [...sessions, ...checkouts, home] };
+        .map((p) => ({ label: `new: ${p.path}`, target: { node: node.name, path: p.path }, kind: "checkout", name: p.path.split("/").filter(Boolean).pop(), path: p.path }));
+      const home = { label: "new: home directory", target: { node: node.name }, kind: "home" };
+      return { node: node.name, label: answer.data.tmux ? node.name : `${node.name} (no tmux: sessions do not persist)`, items: [...sessions, ...checkouts, home] };
     }),
   );
   if (live !== mine || mine.asks !== asked) return;
   entries = groups.flatMap((group) => group.items);
   mine.sessions = new Map(entries.filter((entry) => entry.session).map((entry) => [keyOf(entry.target), entry.session]));
   showAgent();
-  let index = 0;
-  const options = groups.map((group) =>
-    el("optgroup", { label: group.label }, group.items.map((item) => {
-      return el("option", { value: index++ }, item.label);
-    })),
+  mine.parts.picker.update(
+    groups.map((group) => ({ node: group.node, label: group.label, items: group.items.map((item) => ({ ...item, key: keyOf(item.target) })) })),
+    mine.key,
   );
-  const known = entries.some((entry) => keyOf(entry.target) === mine.key);
-  const placeholder = el("option", { value: "" }, mine.key ? "(current session)" : "Choose a session or a checkout");
-  mine.parts.select.replaceChildren(...(known ? [] : [placeholder]), ...options);
-  // Set the choice on the element: a "selected" attribute added
-  // after an option was created does not move the selection.
-  const at = entries.findIndex((entry) => keyOf(entry.target) === mine.key);
-  mine.parts.select.value = at < 0 ? "" : String(at);
 }
 
 /** Draw or refresh the Terminal view. A refresh never touches a

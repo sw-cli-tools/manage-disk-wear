@@ -4,7 +4,7 @@
 use console_ui::asset;
 
 /// The files written for this project (not the vendored ones).
-const OWN: [&str; 13] = [
+const OWN: [&str; 15] = [
     "/",
     "/assets/app.css",
     "/assets/app.js",
@@ -12,6 +12,8 @@ const OWN: [&str; 13] = [
     "/assets/projects.js",
     "/assets/systems.js",
     "/assets/terminal.js",
+    "/assets/picker.js",
+    "/assets/clipboard.js",
     "/assets/clean.js",
     "/assets/models.js",
     "/assets/servers.js",
@@ -124,4 +126,53 @@ fn the_vendored_terminal_emulator_is_the_recorded_version() {
         !xterm.contains("sourceMappingURL"),
         "source maps are not vendored"
     );
+}
+
+/// ISSUE-15, PTY-6: the Terminal view chooses sessions with the
+/// picker (search, filters, sort), not a drop-down that each
+/// refresh rebuilds.
+#[test]
+fn the_terminal_view_chooses_sessions_with_the_picker() {
+    let (_, terminal) = asset("/assets/terminal.js").expect("terminal");
+    assert!(terminal.contains("/assets/picker.js"));
+    assert!(!terminal.contains("el(\"select\""), "no rebuilt drop-down");
+    let (_, picker) = asset("/assets/picker.js").expect("picker served");
+    for part in [
+        "type: \"search\"",
+        "Every node",
+        "Sort",
+        "With an agent",
+        "Escape",
+        "scrollTop",
+    ] {
+        assert!(picker.contains(part), "picker has {part}");
+    }
+}
+
+/// ISSUE-16: copy and paste go through the browser clipboard, so
+/// they work between any two sessions on any nodes. A session may
+/// write the clipboard (OSC 52) but never read it.
+#[test]
+fn the_terminal_copies_and_pastes_through_the_browser_clipboard() {
+    let (_, terminal) = asset("/assets/terminal.js").expect("terminal");
+    assert!(terminal.contains("/assets/clipboard.js"));
+    assert!(terminal.contains("macOptionClickForcesSelection: true"));
+    let (_, clipboard) = asset("/assets/clipboard.js").expect("clipboard served");
+    for part in [
+        "registerOscHandler(52",
+        "navigator.clipboard.writeText",
+        "navigator.clipboard.readText",
+        "getSelection()",
+        "MAX_COPY",
+        "Copied",
+    ] {
+        assert!(clipboard.contains(part), "clipboard has {part}");
+    }
+    // A copy the browser holds back (no window focus) waits for the
+    // next click or key in the terminal (ISSUE-16).
+    assert!(clipboard.contains("export function finishPending"));
+    assert!(terminal.contains("finishPending("));
+    // A read request ("?") is refused, never answered.
+    assert!(clipboard.contains("=== \"?\""));
+    assert!(!clipboard.contains("readText().then((text) => send"));
 }
