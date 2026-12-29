@@ -8,6 +8,8 @@ use gpu_facts::{collect, command};
 
 const GPUS: &str = include_str!("fixtures/gpus.csv");
 const APPS: &str = include_str!("fixtures/apps.csv");
+const GPUS_BEAST48: &str = include_str!("fixtures/gpus-beast48.csv");
+const APPS_BEAST48: &str = include_str!("fixtures/apps-beast48.csv");
 const MIB: u64 = 1024 * 1024;
 
 #[test]
@@ -54,6 +56,37 @@ fn gpus_and_their_processes_are_read() {
 
     assert_eq!(facts.problems.len(), 1, "{:?}", facts.problems);
     assert!(facts.problems[0].contains("ghost"));
+}
+
+/// Output captured on beast48 (driver 620.85.02). `model` is not
+/// asserted: it is looked up in the running machine's /proc.
+#[test]
+fn real_output_from_beast48_is_read() {
+    let facts = parse(GPUS_BEAST48, APPS_BEAST48);
+    assert!(facts.problems.is_empty(), "{:?}", facts.problems);
+    assert_eq!(facts.gpus.len(), 1);
+    let gpu = &facts.gpus[0];
+    assert_eq!(
+        (gpu.index, gpu.name.as_str()),
+        (0, "NVIDIA GeForce RTX 3060")
+    );
+    assert_eq!(gpu.utilization_percent, Some(0));
+    assert_eq!(
+        (gpu.memory_used_bytes, gpu.memory_total_bytes),
+        (Some(10663 * MIB), Some(12288 * MIB))
+    );
+    // This driver reports the temperature with decimals (31.56).
+    assert_eq!(
+        (gpu.temperature_c, gpu.power_watts),
+        (Some(31), Some(11.83))
+    );
+    assert!(gpu.unsupported.is_empty(), "{:?}", gpu.unsupported);
+    assert_eq!(gpu.processes.len(), 1);
+    let process = &gpu.processes[0];
+    assert_eq!(
+        (process.pid, process.name.as_str(), process.memory_bytes),
+        (3197637, "VLLM::EngineCore", Some(10516 * MIB))
+    );
 }
 
 #[test]

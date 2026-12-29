@@ -71,3 +71,8 @@ token_file = "/home/mike/.config/fleetctl/super.token"
 # machine serves TLS, so the token and keystrokes are encrypted.
 [terminal]
 enabled = true
+
+# Where this machine keeps models, and its GPU telemetry
+# (docs/beast48/models.md).
+[models]
+config = "config/models/beast48.toml"
