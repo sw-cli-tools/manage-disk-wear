@@ -1,10 +1,12 @@
 # systemd unit for the fleet console node manager, installed on
 # large12 (edited from the example: User, WorkingDirectory, and
 # ExecStart point at this machine's checkout, staged build, and
-# per-node config; hardening kept, with ReadWritePaths opened for
-# the state directory the node manager writes -- space history
-# and the hub cache -- since ProtectSystem=strict alone makes
-# those writes fail with EROFS).
+# per-node config. The example's ProtectSystem/ProtectHome/
+# PrivateTmp sandbox is dropped and KillMode=process set, per
+# docs/issues.md ISSUE-14: browser terminals are enabled here and
+# the state writes (space history, hub cache) need a normal user
+# environment; docs/beast48/fleetctl.service makes the same
+# choice).
 [Unit]
 Description=Fleet console node manager (fleetctl serve)
 After=network-online.target
@@ -17,13 +19,7 @@ WorkingDirectory=/disk1/github/sw-cli-tools/manage-disk-wear
 ExecStart=/home/mike/.local/fleetctl/current/fleetctl serve --config config/nodes/large12.toml
 Restart=on-failure
 RestartSec=10
-# Read-only except the state directory: it scans and serves, and
-# writes only its state (space history, hub cache).
-ProtectSystem=strict
-ProtectHome=read-only
-ReadWritePaths=-/disk1/github/sw-cli-tools/manage-disk-wear/state
-NoNewPrivileges=true
-PrivateTmp=true
+KillMode=process
 
 [Install]
 WantedBy=multi-user.target

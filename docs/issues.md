@@ -536,6 +536,13 @@ session exists afterwards and fails if it does not.
   terminal has the same mounts as a normal shell (read-write), the
   console lists the user's own tmux session, and state/hub is
   written. Not tested: a session surviving a service restart.
+- Update 2026-12-29, large12: installed
+  components/fleet-node/deploy/fleetctl.service the same way (no
+  sandbox, `KillMode=process`). Verified: state/space-history.toml
+  and state/hub/large12.toml are written under systemd, and the
+  hub "cannot write ... Read-only file system" problem is gone.
+  Browser terminals on large12 still to be exercised (open one
+  from the console on max and run a command).
 - `NoNewPrivileges=true` does not limit these terminals when the
   user's tmux server is already running: the shell is that
   server's child (`NoNewPrivs: 0` in /proc/PID/status), so sudo
