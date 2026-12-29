@@ -54,11 +54,17 @@ pub fn table(facts: &GpuFacts) -> String {
             or_na(gpu.power_watts.map(|v| format!("{v:.0} W"))),
         ));
         for process in &gpu.processes {
+            let model = process
+                .model
+                .as_deref()
+                .map(|m| format!(" -- {m}"))
+                .unwrap_or_default();
             lines.push(format!(
-                "  pid {:<8} {:>10}  {}",
+                "  pid {:<8} {:>10}  {}{}",
                 process.pid,
                 gib(process.memory_bytes),
-                process.name
+                process.name,
+                model
             ));
         }
     }

@@ -83,11 +83,15 @@ pub fn parse(gpus: &str, apps: &str) -> GpuFacts {
                 pid,
                 name: name.to_string(),
                 memory_bytes: memory.trim().parse::<u64>().ok().map(|mib| mib * MIB),
+                model: None,
             }),
             _ => facts
                 .problems
                 .push(format!("unreadable process line: {line}")),
         }
+    }
+    for gpu in &mut facts.gpus {
+        crate::model_lookup::enrich(&mut gpu.processes);
     }
     facts
 }

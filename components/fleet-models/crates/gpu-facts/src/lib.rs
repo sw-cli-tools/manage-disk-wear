@@ -6,11 +6,14 @@
 //! open decision D-4): such a node reports why it has none.
 //!
 //! Modules: `types` (what is reported), `nvidia` (run and parse
-//! `nvidia-smi`), `command` (`fleetctl gpu`).
+//! `nvidia-smi`), `model_lookup` (screen-scrape the model a GPU
+//! process serves, from `/proc`), `command` (`fleetctl gpu`).
 
 pub mod command;
+pub mod model_lookup;
 pub mod nvidia;
 pub mod types;
 
+pub use model_lookup::{Level, walk_model};
 pub use nvidia::collect;
 pub use types::{Gpu, GpuFacts, GpuProcess};

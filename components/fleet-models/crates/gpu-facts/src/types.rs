@@ -1,5 +1,7 @@
 //! What is reported about a node's GPUs.
 
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 
 /// The answer of `GET /v1/gpu` and `fleetctl gpu`.
@@ -62,4 +64,65 @@ pub struct GpuProcess {
     /// GPU memory it holds, if the driver says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_bytes: Option<u64>,
+    /// The model being served, screen-scraped from the process
+    /// tree; `None` when nothing names one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
+impl GpuProcess {
+    /// The model an argument line serves: the token after
+    /// `serve`, else after `--model`, else the `--model=` form.
+    /// A rewritten title (`VLLM::EngineCore`) names nothing.
+    pub fn model_from_args(args: &str) -> Option<String> {
+        let tokens: Vec<&str> = args.split_whitespace().collect();
+        for (index, token) in tokens.iter().enumerate() {
+            let next = tokens
+                .get(index + 1)
+                .filter(|model| !model.starts_with("--"));
+            if (*token == "serve" || *token == "--model")
+                && let Some(model) = next
+            {
+                return Some((*model).to_owned());
+            }
+            if let Some(rest) = token.strip_prefix("--model=").filter(|r| !r.is_empty()) {
+                return Some(rest.to_owned());
+            }
+        }
+        None
+    }
+
+    /// The model an open file points at: a Hugging Face cache
+    /// directory (`models--<org>--<name>`) names `org/name`; a
+    /// weights file elsewhere names its directory.
+    pub fn model_from_path(path: &str) -> Option<String> {
+        for segment in path.split('/') {
+            if let Some(rest) = segment.strip_prefix("models--")
+                && let Some((org, name)) = rest.split_once("--")
+            {
+                return Some(format!("{org}/{name}"));
+            }
+        }
+        let lower = path.to_lowercase();
+        for extension in [".safetensors", ".gguf"] {
+            if lower.ends_with(extension) {
+                let file_name = Path::new(path).file_name()?.to_str()?.to_owned();
+                let stem = file_name
+                    .strip_suffix(extension)
+                    .unwrap_or(&file_name)
+                    .to_owned();
+                // "model.safetensors" and its shards name nothing;
+                // the directory does. A named weight file does.
+                if stem.starts_with("model") || stem.starts_with("weights") {
+                    return Path::new(path)
+                        .parent()?
+                        .file_name()?
+                        .to_str()
+                        .map(str::to_owned);
+                }
+                return Some(stem);
+            }
+        }
+        None
+    }
 }

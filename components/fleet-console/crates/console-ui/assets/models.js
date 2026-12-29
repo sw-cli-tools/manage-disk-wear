@@ -135,7 +135,7 @@ function gpuCard(node) {
       used === undefined || !total ? el("div", { class: "gpu-line" }, el("span", { class: "muted" }, "Memory"), el("span", { class: "muted" }, "n/a")) : bar("Memory", (used * 100) / total, `${bytes(used)} of ${bytes(total)}`, true),
       el("p", {}, `${na(gpu.temperature_c, (v) => `${v} C`)}, ${na(gpu.power_watts, (v) => `${Math.round(v)} W`)}`, gpu.unsupported?.length ? el("span", { class: "muted" }, ` (not reported: ${gpu.unsupported.join(", ")})`) : null),
       gpu.processes?.length
-        ? el("ul", { class: "gpu-procs" }, gpu.processes.map((p) => el("li", {}, el("span", { class: "num" }, p.memory_bytes === undefined ? "n/a" : bytes(p.memory_bytes)), el("span", { class: "mono" }, `${p.name} (pid ${p.pid})`))))
+        ? el("ul", { class: "gpu-procs" }, gpu.processes.map((p) => el("li", {}, el("span", { class: "num" }, p.memory_bytes === undefined ? "n/a" : bytes(p.memory_bytes)), el("span", { class: "mono" }, `${p.name} (pid ${p.pid})${p.model ? ` -- ${p.model}` : ""}`))))
         : el("p", { class: "muted" }, "No processes on this GPU."),
     );
   }
