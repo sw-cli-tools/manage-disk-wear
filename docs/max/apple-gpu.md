@@ -49,7 +49,11 @@ The test generation was stopped and the model unloaded
 
 The registry has it after all: the accelerator entry
 (`AGXAcceleratorG13X`) carries `PerformanceStatistics`, whose "In
-use system memory" is the memory the GPU has in use. The read is
+use system memory" counts only what running GPU work touches (0.3
+GB with the 35B model loaded but idle), while "Alloc system
+memory" is what is allocated to the GPU (27.1 GB, the idle model
+included). The console shows "Alloc system memory", which is what
+`nvidia-smi` calls memory used. The read is
 now `ioreg -l -r -c IOAccelerator -d 2`, which gives the
 accelerator and its clients (with their GPU time) in one call.
 The total is Metal's `recommendedMaxWorkingSetSize` for the
@@ -59,7 +63,7 @@ is 0 (not changed) on max.
 
 | Case | Result |
 | --- | --- |
-| `fleetctl gpu`, Qwen3.6-35B-A3B Q4_K_M loaded in llama-server | pass: "memory 21.3 GiB of 51.8 GiB" (the model file is 21.1 GiB) |
+| `fleetctl gpu`, Qwen3.6-35B-A3B Q4_K_M loaded in llama-server | pass: 21.3 GiB in use while generating; idle, "In use" fell to 0.3 GB while 27.1 GB stayed allocated, so the console now shows allocated memory |
 
 Per-process GPU memory is still not reported: no source here
 splits it by process.

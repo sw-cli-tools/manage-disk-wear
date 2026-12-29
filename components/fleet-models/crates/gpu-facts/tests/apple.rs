@@ -29,9 +29,11 @@ fn macmon_leaves_memory_to_the_registry_and_metal() {
 }
 
 #[test]
-fn the_registry_gives_the_gpu_memory_in_use() {
-    assert_eq!(parse_ioreg(IOREG_A).memory_used, Some(23_584_768_000));
-    assert_eq!(parse_ioreg(IOREG_B).memory_used, Some(23_368_941_568));
+fn the_registry_gives_the_gpu_memory_allocated() {
+    // "Alloc system memory" holds a loaded model even when it is idle;
+    // "In use system memory" counts only what running work touches.
+    assert_eq!(parse_ioreg(IOREG_A).memory_used, Some(27_690_008_576));
+    assert_eq!(parse_ioreg(IOREG_B).memory_used, Some(27_689_009_152));
     assert_eq!(parse_ioreg("").memory_used, None);
 }
 

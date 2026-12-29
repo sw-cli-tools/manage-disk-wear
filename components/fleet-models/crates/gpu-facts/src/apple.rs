@@ -1,5 +1,5 @@
 //! Apple silicon GPU telemetry without root (GPU-2, decision
-//! D-4): the GPU as a whole from `macmon pipe`; GPU memory in use
+//! D-4): the GPU as a whole from `macmon pipe`; GPU memory allocated
 //! and the GPU time of each Metal client from `ioreg`, read before
 //! and after the macmon sample; the GPU's memory limit from Metal
 //! (`recommendedMaxWorkingSetSize`). The GPU shares the Mac's RAM.
@@ -36,7 +36,8 @@ pub type Clients = BTreeMap<u32, (String, u64)>;
 pub struct Registry {
     /// The GPU's clients, by process id.
     pub clients: Clients,
-    /// Bytes of system memory the GPU has in use.
+    /// Bytes of system memory allocated to the GPU ("Alloc system
+    /// memory"): a loaded model counts even while idle.
     pub memory_used: Option<u64>,
 }
 
@@ -83,7 +84,7 @@ pub fn collect() -> GpuFacts {
     facts
 }
 
-/// Fill in what macmon does not give: memory in use (registry),
+/// Fill in what macmon does not give: memory allocated (registry),
 /// the memory limit Metal recommends for the GPU (its share of
 /// RAM), and the processes busy between the two registry reads.
 /// What cannot be had is flagged; a failed read is a problem.
@@ -170,7 +171,7 @@ pub fn parse_macmon(text: &str) -> Result<Gpu, String> {
 pub fn parse_ioreg(text: &str) -> Registry {
     let mut clients = Clients::new();
     let memory_used = text
-        .split("\"In use system memory\"=")
+        .split("\"Alloc system memory\"=")
         .nth(1)
         .and_then(|rest| rest.split(|c: char| !c.is_ascii_digit()).next())
         .and_then(|digits| digits.parse::<u64>().ok());

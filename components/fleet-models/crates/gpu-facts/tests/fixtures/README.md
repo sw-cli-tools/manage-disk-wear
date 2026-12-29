@@ -20,5 +20,6 @@ Taken on max (MacBook Pro M1 Max, macOS 26.5), for Apple silicon
   its PerformanceStatistics) and its first three clients from
   `ioreg -l -r -c IOAccelerator -d 2`, taken about a second apart
   while a 35B model was loaded. GPU memory in use: 23,584,768,000
-  then 23,368,941,568 bytes. WindowServer's GPU time grew by
+  then 23,368,941,568 bytes; allocated ("Alloc system memory"):
+  27,690,008,576 then 27,689,009,152 bytes. WindowServer's GPU time grew by
   9,165,458 ns; runningboardd has none.

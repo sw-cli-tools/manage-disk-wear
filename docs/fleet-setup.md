@@ -335,7 +335,7 @@ for in `/opt/homebrew/bin`, then `/usr/local/bin`, then `PATH`:
 GPU busy, power and temperature, and the processes that used the
 GPU during its one-second sample, with their share (from the GPU
 time `ioreg` keeps per process). The GPU shares the Mac's memory:
-"Memory" is what the GPU has in use (from `ioreg`) of the most
+"Memory" is what is allocated to the GPU (from `ioreg`) of the most
 Metal recommends it use (`recommendedMaxWorkingSetSize`, a share
 of RAM: 51.8 GiB of 64 GiB on max). A loaded model that is not
 generating uses no GPU time, so it is not listed, but its memory
