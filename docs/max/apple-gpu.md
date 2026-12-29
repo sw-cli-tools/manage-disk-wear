@@ -64,6 +64,7 @@ is 0 (not changed) on max.
 | Case | Result |
 | --- | --- |
 | `fleetctl gpu`, Qwen3.6-35B-A3B Q4_K_M loaded in llama-server | pass: 21.3 GiB in use while generating; idle, "In use" fell to 0.3 GB while 27.1 GB stayed allocated, so the console now shows allocated memory |
+| Console Models view, model loaded and idle | pass: max card shows "Memory 25.8 GiB of 51.8 GiB" in the memory bar; only uuid is listed as not reported |
 
 Per-process GPU memory is still not reported: no source here
 splits it by process.
