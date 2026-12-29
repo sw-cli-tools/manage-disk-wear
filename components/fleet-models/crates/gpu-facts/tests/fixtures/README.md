@@ -16,7 +16,9 @@ Taken on max (MacBook Pro M1 Max, macOS 26.5), for Apple silicon
 
 - `macmon-pipe.json`: one line of `macmon pipe -s 1` (macmon
   0.7.2), as in `docs/max/macmon-pipe.json`.
-- `ioreg-a.txt`, `ioreg-b.txt`: the first three clients of
-  `ioreg -r -c AGXDeviceUserClient -d 1`, taken about a second
-  apart. WindowServer's GPU time grew by 171,912,000 ns between
-  them; runningboardd has none.
+- `ioreg-a.txt`, `ioreg-b.txt`: the GPU (AGXAcceleratorG13X, with
+  its PerformanceStatistics) and its first three clients from
+  `ioreg -l -r -c IOAccelerator -d 2`, taken about a second apart
+  while a 35B model was loaded. GPU memory in use: 23,584,768,000
+  then 23,368,941,568 bytes. WindowServer's GPU time grew by
+  9,165,458 ns; runningboardd has none.

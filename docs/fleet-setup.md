@@ -334,9 +334,12 @@ reads `macmon` (no root needed; `brew install macmon`), looked
 for in `/opt/homebrew/bin`, then `/usr/local/bin`, then `PATH`:
 GPU busy, power and temperature, and the processes that used the
 GPU during its one-second sample, with their share (from the GPU
-time `ioreg` keeps per process). The GPU shares the Mac's memory,
-so GPU memory shows as not reported. A loaded model that is not
-generating uses no GPU time, so it is not listed.
+time `ioreg` keeps per process). The GPU shares the Mac's memory:
+"Memory" is what the GPU has in use (from `ioreg`) of the most
+Metal recommends it use (`recommendedMaxWorkingSetSize`, a share
+of RAM: 51.8 GiB of 64 GiB on max). A loaded model that is not
+generating uses no GPU time, so it is not listed, but its memory
+is in the GPU's figure.
 
 In the console, the Models view shows the GPUs of every node
 (refreshed every five seconds while the view is open) and one

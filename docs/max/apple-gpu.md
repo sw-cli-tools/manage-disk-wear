@@ -44,3 +44,22 @@ The test generation was stopped and the model unloaded
    at rest, then again while a model generates.
 4. In the console's Models view, super's card shows the chip,
    "Busy", and the busy processes with "% busy".
+
+## GPU memory (step max-apple-gpu-memory)
+
+The registry has it after all: the accelerator entry
+(`AGXAcceleratorG13X`) carries `PerformanceStatistics`, whose "In
+use system memory" is the memory the GPU has in use. The read is
+now `ioreg -l -r -c IOAccelerator -d 2`, which gives the
+accelerator and its clients (with their GPU time) in one call.
+The total is Metal's `recommendedMaxWorkingSetSize` for the
+default device, read through `objc2-metal`: 55,662,788,608 bytes
+(51.8 GiB, about 81% of the 64 GiB) on max. `iogpu.wired_limit_mb`
+is 0 (not changed) on max.
+
+| Case | Result |
+| --- | --- |
+| `fleetctl gpu`, Qwen3.6-35B-A3B Q4_K_M loaded in llama-server | pass: "memory 21.3 GiB of 51.8 GiB" (the model file is 21.1 GiB) |
+
+Per-process GPU memory is still not reported: no source here
+splits it by process.

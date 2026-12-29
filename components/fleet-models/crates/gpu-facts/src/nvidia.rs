@@ -12,13 +12,15 @@ pub const GPU_QUERY: &str =
 /// The process fields asked for, in order.
 pub const APP_QUERY: &str = "gpu_uuid,pid,process_name,used_memory";
 
+/// The output form asked of `nvidia-smi`.
+const FORMAT: &str = "--format=csv,noheader,nounits";
 /// Bytes in the mebibytes `nvidia-smi` counts memory in.
 const MIB: u64 = 1024 * 1024;
 
 /// This node's GPUs now. Blocking. A node without `nvidia-smi`
 /// has no telemetry and says why; that is not an error.
 pub fn collect(nvidia_smi: &Path) -> GpuFacts {
-    let gpus = match query(nvidia_smi, &format!("--query-gpu={GPU_QUERY}")) {
+    let gpus = match run(nvidia_smi, &[&format!("--query-gpu={GPU_QUERY}"), FORMAT]) {
         Ok(text) => text,
         Err(why) => {
             if cfg!(target_os = "macos") {
@@ -31,23 +33,27 @@ pub fn collect(nvidia_smi: &Path) -> GpuFacts {
         }
     };
     // Without the process list the GPUs are still worth showing.
-    let apps = query(nvidia_smi, &format!("--query-compute-apps={APP_QUERY}"));
+    let apps = run(
+        nvidia_smi,
+        &[&format!("--query-compute-apps={APP_QUERY}"), FORMAT],
+    );
     let mut facts = parse(&gpus, apps.as_deref().unwrap_or(""));
     facts.problems.extend(apps.err());
     facts
 }
 
-/// Run one `nvidia-smi` query and return its output.
-fn query(nvidia_smi: &Path, what: &str) -> Result<String, String> {
-    let output = Command::new(nvidia_smi)
-        .args([what, "--format=csv,noheader,nounits"])
+/// Run a program (here `nvidia-smi`; also the Mac tools of
+/// `apple`) and return what it printed, or why it could not.
+pub fn run(program: &Path, args: &[&str]) -> Result<String, String> {
+    let output = Command::new(program)
+        .args(args)
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| format!("cannot run {}: {e}", nvidia_smi.display()))?;
+        .map_err(|e| format!("cannot run {}: {e}", program.display()))?;
     if !output.status.success() {
         let said = String::from_utf8_lossy(&output.stderr);
         let said = said.lines().next().unwrap_or("").trim().to_string();
-        return Err(format!("{} failed: {said}", nvidia_smi.display()));
+        return Err(format!("{} failed: {said}", program.display()));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

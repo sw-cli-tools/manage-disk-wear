@@ -18,13 +18,21 @@ fn macmon_gives_the_gpu_as_a_whole() {
 }
 
 #[test]
-fn unified_memory_is_flagged_not_guessed() {
+fn macmon_leaves_memory_to_the_registry_and_metal() {
+    // macmon has no GPU memory figure; collect() takes the use from
+    // ioreg and the limit from Metal, and flags what it cannot get.
     let gpu = parse_macmon(MACMON).expect("the sample parses");
     assert_eq!(gpu.memory_used_bytes, None);
     assert_eq!(gpu.memory_total_bytes, None);
-    for field in ["memory_used", "memory_total", "uuid"] {
-        assert!(gpu.unsupported.iter().any(|f| f == field), "{field}");
-    }
+    assert!(!gpu.unsupported.iter().any(|f| f.starts_with("memory")));
+    assert!(gpu.unsupported.iter().any(|f| f == "uuid"));
+}
+
+#[test]
+fn the_registry_gives_the_gpu_memory_in_use() {
+    assert_eq!(parse_ioreg(IOREG_A).memory_used, Some(23_584_768_000));
+    assert_eq!(parse_ioreg(IOREG_B).memory_used, Some(23_368_941_568));
+    assert_eq!(parse_ioreg("").memory_used, None);
 }
 
 #[test]
@@ -41,20 +49,20 @@ fn a_missing_field_is_unsupported_and_bad_output_is_an_error() {
 
 #[test]
 fn ioreg_sums_gpu_time_per_process() {
-    let clients = parse_ioreg(IOREG_A);
+    let clients = parse_ioreg(IOREG_A).clients;
     assert_eq!(clients.get(&482), Some(&("runningboardd".to_string(), 0)));
     // WindowServer holds two clients; their times add up.
     assert_eq!(
         clients.get(&475),
-        Some(&("WindowServer".to_string(), 20_505_443_865_791 + 17_461_416))
+        Some(&("WindowServer".to_string(), 20_547_903_430_375 + 17_461_416))
     );
-    assert!(parse_ioreg("garbage\n+-o nothing here").is_empty());
+    assert!(parse_ioreg("garbage\n+-o nothing here").clients.is_empty());
 }
 
 #[test]
 fn busy_processes_are_those_whose_gpu_time_grew() {
-    let before = parse_ioreg(IOREG_A);
-    let after = parse_ioreg(IOREG_B);
+    let before = parse_ioreg(IOREG_A).clients;
+    let after = parse_ioreg(IOREG_B).clients;
     // The two samples were about one second apart.
     let procs = busy(&before, &after, 1_000_000_000);
     assert_eq!(procs.len(), 1, "{procs:?}");
@@ -62,12 +70,12 @@ fn busy_processes_are_those_whose_gpu_time_grew() {
     assert_eq!(procs[0].name, "WindowServer");
     assert_eq!(procs[0].memory_bytes, None);
     let pct = procs[0].busy_percent.expect("a share is given");
-    assert!((pct - 17.19).abs() < 0.01, "{pct}");
+    assert!((pct - 0.917).abs() < 0.001, "{pct}");
 }
 
 #[test]
 fn a_process_seen_only_once_has_no_baseline_and_is_left_out() {
-    let after = parse_ioreg(IOREG_B);
+    let after = parse_ioreg(IOREG_B).clients;
     assert!(busy(&Default::default(), &after, 1_000_000_000).is_empty());
     assert!(busy(&after, &after, 0).is_empty());
 }

@@ -1,0 +1,1 @@
+Show GPU memory on Apple silicon: memory in use from the accelerator's PerformanceStatistics ("In use system memory") in ioreg, read in the same call as the per-client GPU time; total is the Mac's RAM from macmon (the GPU shares it). Test-first from samples taken on max; check on max with a model loaded; record in docs/max/apple-gpu.md.
