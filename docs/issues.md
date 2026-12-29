@@ -541,3 +541,21 @@ session exists afterwards and fails if it does not.
   server's child (`NoNewPrivs: 0` in /proc/PID/status), so sudo
   can be used there with the user's password. It applies only when
   the service itself starts the tmux server.
+
+## ISSUE-15: the Terminal session list closes on every refresh
+
+Reported by the owner on max, 2026-12-29, in Chrome at
+`https://192.168.1.96:7600/`, Terminal view: while scrolling the
+session drop-down, it refreshes and the place in the list is lost.
+
+Cause: the page reloads the fleet every 30 s (`REFRESH_MS` in
+`console-ui/assets/app.js`) and calls the Terminal view's
+`render`, which calls `refreshSwitcher` in
+`console-ui/assets/terminal.js`. That rebuilds the `<select>`'s
+options with `replaceChildren` every time, even when nothing
+changed, and replacing the options of an open drop-down closes it.
+With 150+ checkouts per node the list is also hard to search.
+
+Fix: step max-terminal-picker (a searchable, filterable, sortable
+picker that is not rebuilt while unchanged and keeps its place
+when it is).
