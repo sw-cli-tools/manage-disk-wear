@@ -30,7 +30,7 @@ memory), GPU uuid, per-process GPU memory.
 | Model of the busy process | partial: shows Ollama's blob path (`--model .../blobs/sha256-...`), not `qwen2.5-coder:7b`. Mapping blobs to Ollama names is not built |
 | Ollama with the model loaded but idle | not listed: an idle model uses no GPU time. This source cannot see held memory |
 | `GET /v1/gpu` under launchd | pass: `source = "macmon"`; macmon found at `/opt/homebrew/bin` with launchd's `PATH` |
-| Console Models view | see the step summary |
+| Console Models view | pass: max card shows "macmon", "Apple M1 Max (32-core GPU)", a Busy bar, memory n/a with the reason, and the busy processes with "% busy". The "% busy" figure wraps to two lines in the narrow column (cosmetic, not fixed) |
 
 The test generation was stopped and the model unloaded
 (`ollama stop`) afterward.
