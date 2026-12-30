@@ -9,6 +9,7 @@ use std::path::Path;
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 
+use crate::replace::replace;
 use crate::series::StoreError;
 
 /// One row of the index; `key` is the series key
@@ -78,15 +79,7 @@ fn write_doc(path: &Path, doc: &Document) -> Result<(), StoreError> {
         path: path.to_path_buf(),
         source,
     })?;
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, text).map_err(|source| StoreError::Write {
-        path: tmp.clone(),
-        source,
-    })?;
-    std::fs::rename(&tmp, path).map_err(|source| StoreError::Write {
-        path: path.to_path_buf(),
-        source,
-    })
+    replace(path, &text)
 }
 
 /// Exclusive flock on the sidecar `.lock` file; held while the

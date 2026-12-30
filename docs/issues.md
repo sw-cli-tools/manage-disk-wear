@@ -592,3 +592,20 @@ Fix: step max-terminal-clipboard.
 Status 2026-12-29: fixed (`console-ui/assets/clipboard.js`); checked
 in Chrome on max, `docs/max/terminal-clipboard.md`. Option-drag
 not verified there.
+
+## ISSUE-17: a wear snapshot taken as root can be unreadable
+
+Seen on max's console for beast48, 2026-12-29: "failed to read
+snapshots/beast48-....toml: Permission denied (os error 13)".
+
+Cause: `wearctl snapshot` replaces the series file, and the new
+file took its mode from the umask of the shell that ran it. One
+run under sudo left 0644, the next 0600, root only; the node
+manager runs as an ordinary user. Where that umask came from was
+not established.
+
+Fix: step beast48-snapshot-mode. The store now sets 0644 on every
+file it replaces (`wear-store/src/replace.rs`). Files already
+written as 0600 need one `sudo chmod 644 snapshots/*.toml`, or the
+next snapshot with the fixed wearctl. Not covered: a snapshots
+directory first created under a private umask.
