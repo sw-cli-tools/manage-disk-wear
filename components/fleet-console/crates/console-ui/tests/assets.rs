@@ -248,3 +248,11 @@ fn status_and_systems_show_the_build_a_node_runs() {
     let (_, systems) = asset("/assets/systems.js").expect("systems");
     assert!(systems.contains("facts?.host?.build"));
 }
+
+#[test]
+fn systems_has_an_update_button_per_node() {
+    let (_, systems) = asset("/assets/systems.js").expect("systems");
+    assert!(systems.contains("/api/update/"));
+    assert!(systems.contains("\"Update\""));
+    assert!(systems.contains("restarting"));
+}

@@ -803,3 +803,51 @@ async fn api_serves_the_fleet_status() {
             .all(|n| n.reach.id == "reachability" && n.status.is_none())
     );
 }
+
+#[tokio::test]
+async fn api_starts_and_follows_a_node_update() {
+    use axum::routing::get;
+    let node_router = axum::Router::new().route(
+        "/v1/update",
+        get(|| async {
+            axum::Json(serde_json::json!({ "outcome": "running", "steps": ["pulled"] }))
+        })
+        .post(|| async {
+            (
+                StatusCode::ACCEPTED,
+                axum::Json(serde_json::json!({ "outcome": "running" })),
+            )
+        }),
+    );
+    let addr = serve(node_router).await;
+    let nodes = vec![node("beast48", &format!("http://{addr}"), None)];
+    let call = |method: &'static str, path: &'static str| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .body(Body::empty())
+            .expect("request");
+        let router = api_router(hub(nodes.clone()));
+        async move {
+            let response = router.oneshot(request).await.expect("answers");
+            let status = response.status();
+            let bytes = response
+                .into_body()
+                .collect()
+                .await
+                .expect("body")
+                .to_bytes();
+            (status, String::from_utf8_lossy(&bytes).into_owned())
+        }
+    };
+    let (status, said) = call("POST", "/api/update/beast48").await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert!(said.contains("running"), "{said}");
+    let (status, said) = call("GET", "/api/update/beast48").await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    assert!(said.contains("pulled"), "{said}");
+    assert_eq!(
+        call("POST", "/api/update/nope").await.0,
+        StatusCode::NOT_FOUND
+    );
+}

@@ -83,6 +83,10 @@ pub fn api_router(hub: Hub) -> Router {
             axum::routing::post(crate::clean::clean),
         )
         .route(
+            "/api/update/{node}",
+            get(crate::clean::update_status).post(crate::clean::update),
+        )
+        .route(
             "/api/sessions/{node}/{session}/agent",
             axum::routing::post(crate::sessions::declare),
         )
