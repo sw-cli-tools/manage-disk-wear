@@ -1,0 +1,1 @@
+wearctl snapshot run under sudo can leave snapshots/*.toml mode 0600, so the node manager (an ordinary user) cannot read them (docs/issues.md ISSUE-17). Make the store set 0644 on every file it replaces, with a test.

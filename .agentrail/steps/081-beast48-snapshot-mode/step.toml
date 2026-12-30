@@ -1,0 +1,9 @@
+number = 81
+slug = "beast48-snapshot-mode"
+status = "completed"
+description = "wearctl snapshot run under sudo can leave snapshots/*.toml mode 0600, so the ..."
+role = "production"
+context_files = []
+created_at = "2026-12-29T17:33:16"
+completed_at = "2026-12-29T17:33:16"
+commits = ["694a34562b36398548a50dcd7552b567fe9148b0"]
