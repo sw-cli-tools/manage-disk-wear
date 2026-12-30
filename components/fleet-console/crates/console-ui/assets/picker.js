@@ -6,6 +6,7 @@
 // filters and the scroll position.
 
 import { el } from "/assets/util.js";
+import { hostSpan, projectSpan } from "/assets/colors.js";
 
 const KINDS = [
   ["", "Every kind"],
@@ -68,7 +69,8 @@ export function createPicker(onPick) {
     notes,
   );
   const root = el("div", { class: "picker" }, current, panel);
-  const state = { items: [], shown: [], active: 0, signature: "", nodes: "", key: "" };
+  const none = { hosts: new Map(), projects: new Map() };
+  const state = { items: [], shown: [], active: 0, signature: "", nodes: "", key: "", colors: none };
 
   function draw() {
     const top = list.scrollTop;
@@ -78,12 +80,17 @@ export function createPicker(onPick) {
     let last = "";
     const rows = [];
     state.shown.forEach((item, at) => {
-      if (byNode && item.node !== last) rows.push(el("div", { class: "picker-group" }, (last = item.node)));
+      if (byNode && item.node !== last) rows.push(el("div", { class: "picker-group" }, hostSpan((last = item.node), state.colors.hosts)));
       const row = el(
         "div",
         { class: `picker-item${at === state.active ? " active" : ""}${item.key === state.key ? " current" : ""}`, role: "option", "aria-selected": String(at === state.active), title: item.path ?? "" },
-        el("span", { class: "picker-name" }, item.kind === "session" ? item.name : item.kind === "home" ? "new: home directory" : `new: ${item.name}`),
-        el("span", { class: "picker-meta" }, [byNode ? "" : item.node, item.agent || item.command || "", item.attached ? "attached" : ""].filter(Boolean).join("  ")),
+        el("span", { class: "picker-name" }, item.kind === "home" ? "new: home directory" : [item.kind === "session" ? "" : "new: ", projectSpan(item.name, state.colors.projects)]),
+        el(
+          "span",
+          { class: "picker-meta" },
+          byNode ? null : hostSpan(item.node, state.colors.hosts),
+          [byNode ? "" : " ", item.agent || item.command || "", item.attached ? "attached" : ""].filter(Boolean).join("  "),
+        ),
         el("span", { class: "picker-path" }, item.path ?? ""),
       );
       row.addEventListener("mousedown", (event) => event.preventDefault());
@@ -135,14 +142,20 @@ export function createPicker(onPick) {
 
   /** New entries: `groups` is [{ node, label, items }], items with
    *  kind, name, path, agent, command, attached, key. Nothing is
-   *  redrawn when nothing changed. `key` is the current session. */
-  function update(groups, key) {
+   *  redrawn when nothing changed. `key` is the current session;
+   *  `colors` holds a color per host and per project. */
+  function update(groups, key, colors = none) {
+    state.colors = colors;
     const items = [];
     groups.forEach((group) => group.items.forEach((item) => items.push({ ...item, node: group.node, index: items.length, order: items.length })));
     for (const item of items) item.text = haystack(item);
     state.key = key;
     const here = items.find((item) => item.key === key);
-    current.textContent = here ? `${here.node}: ${here.kind === "session" ? here.name : here.path ?? "home directory"}` : key ? "(current session)" : "Choose a session or a checkout";
+    current.replaceChildren(
+      ...(here
+        ? [hostSpan(here.node, colors.hosts), ": ", here.kind === "home" ? "home directory" : projectSpan(here.name, colors.projects)]
+        : [key ? "(current session)" : "Choose a session or a checkout"]),
+    );
     const nodes = groups.map((group) => group.node).join("|");
     if (nodes !== state.nodes) {
       const chosen = controls.node.value;

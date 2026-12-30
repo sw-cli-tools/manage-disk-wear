@@ -1,0 +1,1 @@
+Terminal view: show the host in color italic (one color per host) and the project in color bold (one color per project), in the session picker and the bar. Projects with similar names get contrasting colors; dissimilar names may share shades. Test-first; check in Chrome on max; record in docs/max/terminal-colors.md.

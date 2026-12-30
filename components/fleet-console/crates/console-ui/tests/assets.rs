@@ -4,7 +4,7 @@
 use console_ui::asset;
 
 /// The files written for this project (not the vendored ones).
-const OWN: [&str; 15] = [
+const OWN: [&str; 16] = [
     "/",
     "/assets/app.css",
     "/assets/app.js",
@@ -14,6 +14,7 @@ const OWN: [&str; 15] = [
     "/assets/terminal.js",
     "/assets/picker.js",
     "/assets/clipboard.js",
+    "/assets/colors.js",
     "/assets/clean.js",
     "/assets/models.js",
     "/assets/servers.js",
@@ -175,4 +176,27 @@ fn the_terminal_copies_and_pastes_through_the_browser_clipboard() {
     // A read request ("?") is refused, never answered.
     assert!(clipboard.contains("=== \"?\""));
     assert!(!clipboard.contains("readText().then((text) => send"));
+}
+
+/// Hosts are colored italic, one color each; projects colored
+/// bold, with similar names pushed apart in hue.
+#[test]
+fn the_terminal_colors_hosts_and_projects() {
+    let (_, picker) = asset("/assets/picker.js").expect("picker");
+    let (_, terminal) = asset("/assets/terminal.js").expect("terminal");
+    assert!(picker.contains("/assets/colors.js"));
+    assert!(terminal.contains("/assets/colors.js"));
+    let (_, colors) = asset("/assets/colors.js").expect("colors served");
+    for part in [
+        "export function hostColors",
+        "export function projectColors",
+        "export function similarity",
+        "export function hostSpan",
+        "export function projectSpan",
+    ] {
+        assert!(colors.contains(part), "colors has {part}");
+    }
+    let (_, css) = asset("/assets/app.css").expect("css");
+    assert!(css.contains(".host-name") && css.contains("font-style: italic"));
+    assert!(css.contains(".project-name") && css.contains("font-weight: 700"));
 }

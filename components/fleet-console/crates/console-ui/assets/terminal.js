@@ -7,6 +7,7 @@
 import { el, api, token, readState, writeState, agentText } from "/assets/util.js";
 import { createPicker } from "/assets/picker.js";
 import { clipboardKey, finishPending, watchOsc52 } from "/assets/clipboard.js";
+import { hostColors, hostSpan, projectColors, projectSpan } from "/assets/colors.js";
 
 /** The one live terminal: { term, fit, socket, key, parts }. */
 let live = null;
@@ -32,9 +33,13 @@ function show(target) {
   writeState("terminal", state);
 }
 
+/** Show a message in the bar. `text` may be a function that builds
+ *  it from the current colors; it is built again when they change. */
 function say(text, level = "") {
   if (!live) return;
-  live.parts.state.textContent = text;
+  live.said = { text, level };
+  const parts = typeof text === "function" ? text(live.colors ?? { hosts: new Map(), projects: new Map() }) : text;
+  live.parts.state.replaceChildren(...[parts].flat());
   live.parts.state.className = `state ${level}`;
 }
 
@@ -58,7 +63,7 @@ function control(message) {
     live.key = keyOf(target);
     show(target);
     message.persistent
-      ? say(`${target.node}: tmux session ${message.session}`)
+      ? say((c) => [hostSpan(target.node, c.hosts), ": tmux session ", projectSpan(message.session, c.projects)])
       : say(`${target.node}: plain shell in ${message.cwd}. tmux is not installed there, so this session ends when you leave`, "warn");
     refreshSwitcher();
   } else if (message.type === "exit") {
@@ -277,9 +282,15 @@ async function refreshSwitcher() {
   entries = groups.flatMap((group) => group.items);
   mine.sessions = new Map(entries.filter((entry) => entry.session).map((entry) => [keyOf(entry.target), entry.session]));
   showAgent();
+  // One color per host (italic) and per project (bold), the same in
+  // the picker and the bar.
+  const projects = entries.filter((entry) => entry.kind !== "home").map((entry) => entry.name);
+  mine.colors = { hosts: hostColors(mine.fleet.nodes.map((node) => node.name)), projects: projectColors(projects) };
+  if (typeof mine.said?.text === "function") say(mine.said.text, mine.said.level);
   mine.parts.picker.update(
     groups.map((group) => ({ node: group.node, label: group.label, items: group.items.map((item) => ({ ...item, key: keyOf(item.target) })) })),
     mine.key,
+    mine.colors,
   );
 }
 

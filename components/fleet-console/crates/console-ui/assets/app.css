@@ -346,3 +346,8 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); tex
 /* Copy notices in the terminal bar (clipboard.js). */
 .terminal-bar .clip { color: var(--ok); }
 .terminal-bar .clip.warn { color: var(--warn); }
+
+/* Terminal view: a host in its color, italic; a project in its
+   color, bold (colors.js). */
+.host-name { font-style: italic; }
+.project-name { font-weight: 700; }

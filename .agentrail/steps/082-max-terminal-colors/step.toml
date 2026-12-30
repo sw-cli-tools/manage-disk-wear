@@ -1,0 +1,9 @@
+number = 82
+slug = "max-terminal-colors"
+status = "pending"
+description = "Terminal view: show the host in color italic (one color per host) and the pro..."
+role = "production"
+context_files = []
+created_at = "2026-12-30T14:06:47"
+commits = []
+reserved_for = "max"
