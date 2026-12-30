@@ -76,3 +76,12 @@ enabled = true
 # (docs/beast48/models.md).
 [models]
 config = "config/models/beast48.toml"
+
+# fleetctl update and the console's Update button: pull, build and
+# restart this node. remote = true lets anyone who holds this
+# node's token start one.
+[update]
+repo = "/data2/github/sw-cli-tools/manage-disk-wear"
+cargo = "/home/mike/.cargo/bin/cargo"
+install = "/home/mike/.local/fleetctl"
+remote = true
