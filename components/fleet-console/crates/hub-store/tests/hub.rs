@@ -375,7 +375,7 @@ fn fleet_status_counts_what_is_current_and_judges_reachability() {
         .last_seen
         .clone()
         .expect("large12 answered");
-    let status = fleet_status(&fleet.view(&seen), &rules, &seen);
+    let status = fleet_status(&fleet.view(&seen), &rules, &seen, None);
     // max is red by its own indicator; beast48 was never seen
     // (yellow); large12 is all green; old serves no status, so
     // only its being online counts.
@@ -417,7 +417,7 @@ fn fleet_status_counts_what_is_current_and_judges_reachability() {
     };
     let level_after = |minutes: i64, rules: &node_status::Rules| {
         let now = at(minutes);
-        let status = fleet_status(&fleet.view(&now), rules, &now);
+        let status = fleet_status(&fleet.view(&now), rules, &now, None);
         let max = status
             .nodes
             .iter()

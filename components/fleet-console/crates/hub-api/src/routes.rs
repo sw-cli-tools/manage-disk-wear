@@ -43,7 +43,22 @@ pub fn api_router(hub: Hub) -> Router {
             get(|State(hub): State<Hub>| async move {
                 let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
                 let view = hub.fleet.view(&now);
-                Json(hub_store::status::fleet_status(&view, &hub.rules, &now))
+                // The hub runs in its checkout; its own build is named by
+                // its staged directory. Comparing runs git, so off the
+                // async threads.
+                let judged = tokio::task::spawn_blocking(move || {
+                    let ours =
+                        self_update::version::running().map(|build| hub_store::status::HubBuild {
+                            build,
+                            git: "git".into(),
+                            repo: ".".into(),
+                        });
+                    hub_store::status::fleet_status(&view, &hub.rules, &now, ours.as_ref())
+                });
+                match judged.await {
+                    Ok(status) => Json(status).into_response(),
+                    Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                }
             }),
         )
         .route("/api/sessions/{node}", get(crate::sessions::node_sessions))

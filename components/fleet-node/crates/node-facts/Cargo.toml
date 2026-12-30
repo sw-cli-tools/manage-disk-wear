@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 catalog-types.workspace = true
+self-update.workspace = true
 chrono.workspace = true
 drive-labels.workspace = true
 serde.workspace = true

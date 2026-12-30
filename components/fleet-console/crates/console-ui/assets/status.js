@@ -67,6 +67,8 @@ function card(node) {
   const stale = !node.online;
   const by = (level) => all.filter((i) => i.level === level);
   const reachRow = node.reach.level === "green" ? null : el("ul", {}, row(node.name, node.reach, true));
+  // A build behind or ahead of the hub's is listed up top, like reachability.
+  const buildRow = !node.build || node.build.level === "green" ? null : el("ul", {}, row(node.name, node.build, node.online));
   const body = stale && all.length
     ? el("div", { class: "stale" }, el("p", { class: "muted" }, `Last known levels, from ${ago(node.last_seen)}; not counted while the node is offline.`), LEVELS.map((level) => group(node.name, level, by(level), true)))
     : LEVELS.map((level) => group(node.name, level, by(level), false));
@@ -76,6 +78,7 @@ function card(node) {
     { class: `node status-card ${stale ? "offline" : ""}`, "aria-label": `${node.name}: ${WORDS[node.worst]}` },
     el("header", {}, mark(node.worst), el("h2", {}, el("a", { href: `#/status?${new URLSearchParams({ node: node.name })}`, title: "Every indicator of this system" }, node.name)), el("span", { class: "level-word" }, WORDS[node.worst]), el("span", { class: "muted" }, node.online ? tally(node.status ?? {}) : node.reach.text)),
     reachRow,
+    buildRow,
     none,
     body,
   );

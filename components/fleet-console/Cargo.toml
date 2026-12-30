@@ -34,6 +34,7 @@ tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
 futures-util = "0.3"
 pty-serve = { path = "../fleet-node/crates/pty-serve" }
 hub-store = { path = "crates/hub-store" }
+self-update = { path = "../fleet-update/crates/self-update" }
 console-ui = { path = "crates/console-ui" }
 catalog-types = { path = "../fleet-catalog/crates/catalog-types" }
 node-status = { path = "../fleet-catalog/crates/node-status" }

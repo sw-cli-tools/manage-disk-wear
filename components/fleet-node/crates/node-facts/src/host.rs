@@ -10,6 +10,7 @@ use catalog_types::HostFacts;
 /// as they are now.
 pub fn host_facts() -> HostFacts {
     HostFacts {
+        build: self_update::version::running(),
         os: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
         kernel: command_line("uname", &["-sr"]),

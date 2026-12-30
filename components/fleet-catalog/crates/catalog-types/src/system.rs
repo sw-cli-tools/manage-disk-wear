@@ -33,6 +33,11 @@ pub struct NodeFacts {
 /// Operating system and hardware header of a node.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct HostFacts {
+    /// The fleetctl build the node manager runs, named by its staged
+    /// directory (`0.1.0-85a0369`); `None` from an older node manager
+    /// or a build run in place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<String>,
     /// `linux` or `macos`.
     pub os: String,
     /// CPU architecture (`x86_64`, `aarch64`).

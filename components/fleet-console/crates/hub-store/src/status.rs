@@ -6,6 +6,19 @@ use catalog_types::{FleetStatus, FleetView, Indicator, Level, NodeStatusView, No
 use chrono::DateTime;
 use node_status::Rules;
 use node_status::judge::{gray, judge, limits_text, measured};
+use self_update::version::{Relation, commit_of, relate};
+
+/// What the hub judges node builds against: its own build, and the
+/// checkout (with `git`) whose history says which is newer.
+#[derive(Debug, Clone)]
+pub struct HubBuild {
+    /// The hub's build name (`0.1.0-85a0369`).
+    pub build: String,
+    /// The `git` program.
+    pub git: std::path::PathBuf,
+    /// The hub's checkout of this repository.
+    pub repo: std::path::PathBuf,
+}
 
 /// Whether the hub reaches `node`, judged at `now` (RFC 3339) by
 /// how long it has been silent. A node whose absence is expected
@@ -63,10 +76,60 @@ pub fn reach(node: &NodeView, rules: &Rules, now: &str) -> Indicator {
     made
 }
 
+/// Whether `node` runs the hub's build: red when either is behind
+/// the other (the one behind needs an update), yellow for builds of
+/// different branches, gray when the node does not say.
+pub fn build(node: &NodeView, hub: &HubBuild) -> Indicator {
+    let (id, label) = ("build", "Build");
+    let theirs = node.facts.as_ref().and_then(|f| f.host.build.clone());
+    let Some(theirs) = theirs else {
+        let why = "build not known: the node manager predates build reporting, or runs from target/ rather than a staged directory";
+        return gray(id, label, &node.name, why);
+    };
+    let ours = &hub.build;
+    let relation = match (commit_of(&theirs), commit_of(ours)) {
+        (Some(a), Some(b)) => relate(&hub.git, &hub.repo, a, b),
+        _ => Relation::Unknown,
+    };
+    let update_node = "Update this node: pull, build fleet-node, stage and restart (docs/fleet-setup.md), or run fleetctl update on it.";
+    let update_hub = "Update the hub's machine (pull, build, stage, restart), so it serves the newer console and can judge this build.";
+    let (level, text, advice) = match relation {
+        Relation::Same => (Level::Green, format!("{theirs}, the same as the hub"), None),
+        Relation::Older => (
+            Level::Red,
+            format!("node update needed: runs {theirs}, the hub runs {ours}"),
+            Some(update_node),
+        ),
+        Relation::Newer => (
+            Level::Red,
+            format!("hub update needed: runs {theirs}, newer than the hub's {ours}"),
+            Some(update_hub),
+        ),
+        Relation::Unknown => (
+            Level::Red,
+            format!("hub update needed: runs {theirs}, a commit the hub's checkout does not have"),
+            Some(update_hub),
+        ),
+        Relation::Diverged => (
+            Level::Yellow,
+            format!("runs {theirs}, from a different branch than the hub's {ours}"),
+            Some("Bring the node and the hub to the same branch."),
+        ),
+    };
+    let mut made = measured(id, label, &node.name, level, 0.0, text);
+    made.advice = advice.map(str::to_string);
+    made
+}
+
 /// The fleet's status at `now`: nodes worst first, and the counts
 /// of what is current. An offline node keeps its last indicators
 /// for showing, but only its reachability counts.
-pub fn fleet_status(view: &FleetView, rules: &Rules, now: &str) -> FleetStatus {
+pub fn fleet_status(
+    view: &FleetView,
+    rules: &Rules,
+    now: &str,
+    hub: Option<&HubBuild>,
+) -> FleetStatus {
     let mut counts = [0u32; 4];
     let slot = |level: Level| match level {
         Level::Red => 0,
@@ -82,13 +145,19 @@ pub fn fleet_status(view: &FleetView, rules: &Rules, now: &str) -> FleetStatus {
         for indicator in current.iter().flat_map(|s| &s.indicators) {
             counts[slot(indicator.level)] += 1;
         }
-        let worst = current.map_or(reach.level, |s| s.worst.max(reach.level));
+        let build = hub.map(|h| build(node, h));
+        let mut worst = current.map_or(reach.level, |s| s.worst.max(reach.level));
+        if let Some(b) = build.as_ref().filter(|_| node.online) {
+            counts[slot(b.level)] += 1;
+            worst = worst.max(b.level);
+        }
         nodes.push(NodeStatusView {
             name: node.name.clone(),
             online: node.online,
             last_seen: node.last_seen.clone(),
             worst,
             reach,
+            build,
             status: node.status.clone(),
         });
     }

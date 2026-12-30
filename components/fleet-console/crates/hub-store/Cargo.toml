@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 catalog-types.workspace = true
+self-update.workspace = true
 node-status.workspace = true
 chrono.workspace = true
 fleet-tls.workspace = true

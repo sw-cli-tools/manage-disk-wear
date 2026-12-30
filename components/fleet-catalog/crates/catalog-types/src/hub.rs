@@ -116,6 +116,10 @@ pub struct NodeStatusView {
     pub worst: Level,
     /// Whether the hub reaches the node (STA-11).
     pub reach: Indicator,
+    /// Whether the node runs the hub's build; `None` when the hub
+    /// does not know its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<Indicator>,
     /// The node's own indicators as last received. While the node
     /// is offline they are its last known levels, as old as
     /// `last_seen`, and are not counted.

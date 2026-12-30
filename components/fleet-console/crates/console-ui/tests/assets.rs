@@ -238,3 +238,13 @@ fn projects_say_when_sizes_are_still_being_measured() {
     assert!(projects.contains(r"measuring\u2026"));
     assert!(projects.contains("from the last scan"));
 }
+
+#[test]
+fn status_and_systems_show_the_build_a_node_runs() {
+    let (_, status) = asset("/assets/status.js").expect("status");
+    assert!(status.contains("node.build"));
+    let (_, table) = asset("/assets/status-node.js").expect("status-node");
+    assert!(table.contains("node.build"));
+    let (_, systems) = asset("/assets/systems.js").expect("systems");
+    assert!(systems.contains("facts?.host?.build"));
+}

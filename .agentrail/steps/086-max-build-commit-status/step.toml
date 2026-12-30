@@ -1,0 +1,9 @@
+number = 86
+slug = "max-build-commit-status"
+status = "pending"
+description = "Each node reports the commit its fleetctl was built from (embedded at build t..."
+role = "production"
+context_files = []
+created_at = "2026-12-30T14:45:37"
+commits = []
+reserved_for = "max"

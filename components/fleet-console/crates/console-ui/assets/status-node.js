@@ -98,7 +98,7 @@ export function systemTab(node) {
   const all = node.status?.indicators ?? [];
   const live = node.online;
   // How the hub reaches the node is an indicator of it too.
-  const rows = [node.reach, ...all];
+  const rows = [node.reach, ...(node.build ? [node.build] : []), ...all];
   const note = !live && all.length
     ? `Last known levels, from ${ago(node.last_seen)}; the node is offline.`
     : !all.length
