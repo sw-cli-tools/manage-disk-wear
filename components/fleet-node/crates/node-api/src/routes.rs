@@ -37,7 +37,8 @@ pub fn router_with_hub(state: AppState, hub: Option<hub_api::Hub>) -> Router {
         .merge(model_serve::http::router(state.servers.clone()))
         .merge(model_serve::launch::router(launcher))
         .merge(pty_serve::router(terminal))
-        .merge(build_clean::http::router(cleaner));
+        .merge(build_clean::http::router(cleaner))
+        .merge(self_update::http::router(state.update.clone()));
     let token_check = axum::middleware::from_fn_with_state(state, crate::auth::require_token);
     match hub {
         Some(hub) => node

@@ -1074,6 +1074,7 @@ dependencies = [
  "node-status",
  "project-scan",
  "pty-serve",
+ "self-update",
  "serde",
  "serde_json",
  "tokio",
@@ -1454,6 +1455,18 @@ dependencies = [
  "catalog-types",
  "serde",
  "thiserror 2.0.24",
+ "toml",
+]
+
+[[package]]
+name = "self-update"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "serde",
+ "serde_json",
+ "tokio",
  "toml",
 ]
 

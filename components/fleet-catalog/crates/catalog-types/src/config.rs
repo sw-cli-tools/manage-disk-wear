@@ -35,6 +35,28 @@ pub struct NodeConfig {
     /// Where the status thresholds are; optional.
     #[serde(default)]
     pub status: Option<StatusSection>,
+    /// How `fleetctl update` rebuilds this node; without it the node
+    /// cannot update itself.
+    #[serde(default)]
+    pub update: Option<UpdateSection>,
+}
+
+/// `fleetctl update` and the console's Update button: where this
+/// node's checkout and builds are, and what may start an update.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateSection {
+    /// The node's checkout of this repository.
+    pub repo: PathBuf,
+    /// The `cargo` program; a service gets no `~/.cargo/bin` on its
+    /// `PATH`, so give the full path.
+    pub cargo: PathBuf,
+    /// The directory holding the versioned builds and `current`.
+    pub install: PathBuf,
+    /// Whether an update may be started over HTTP (the console). Off
+    /// unless set: without it only `fleetctl update` on the node does.
+    #[serde(default)]
+    pub remote: bool,
 }
 
 /// Points at the thresholds the status indicators are judged by

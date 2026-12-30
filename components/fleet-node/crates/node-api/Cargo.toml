@@ -26,6 +26,7 @@ node-facts.workspace = true
 node-status.workspace = true
 project-scan.workspace = true
 pty-serve.workspace = true
+self-update.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 

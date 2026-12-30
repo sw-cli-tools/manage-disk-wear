@@ -63,6 +63,7 @@ fn config(root: &Path) -> NodeConfig {
         terminal: Default::default(),
         models: None,
         status: None,
+        update: None,
     }
 }
 

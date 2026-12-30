@@ -74,6 +74,7 @@ fn config(wear: Option<PathBuf>) -> NodeConfig {
         terminal: Default::default(),
         models: None,
         status: None,
+        update: None,
     }
 }
 

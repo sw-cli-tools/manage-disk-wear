@@ -47,6 +47,7 @@ fn config(root: &Path) -> NodeConfig {
             thresholds: None,
             space_history: Some(root.join("space-history.toml")),
         }),
+        update: None,
     }
 }
 
@@ -81,6 +82,11 @@ fn state(token: Option<&str>) -> AppState {
             },
         ),
         rescan: Arc::default(),
+        update: self_update::http::Updater::restarting(
+            None,
+            false,
+            &std::env::temp_dir().join("node-api-test-unused-update.toml"),
+        ),
     }
 }
 

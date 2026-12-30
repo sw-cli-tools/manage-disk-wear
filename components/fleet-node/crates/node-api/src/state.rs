@@ -53,6 +53,8 @@ pub struct AppState {
     pub cert_not_after: Option<Result<i64, String>>,
     /// Wakes the background scan ahead of its schedule.
     pub rescan: Arc<tokio::sync::Notify>,
+    /// This node updating itself (`/v1/update`).
+    pub update: self_update::http::Updater,
 }
 
 /// Scan the node once. Blocking: call it off the async runtime.

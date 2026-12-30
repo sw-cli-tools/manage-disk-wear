@@ -122,6 +122,19 @@ pub fn prepare(config: &Path) -> Result<(NodeConfig, AppState, SocketAddr), Stri
         audit_log: Arc::new(config.clean.audit_log.clone()),
         remote_clean: config.clean.remote,
         rescan: Arc::default(),
+        update: self_update::http::Updater::restarting(
+            config
+                .update
+                .as_ref()
+                .map(|u| self_update::types::Settings {
+                    git: "git".into(),
+                    cargo: u.cargo.clone(),
+                    repo: u.repo.clone(),
+                    install: u.install.clone(),
+                }),
+            config.update.as_ref().is_some_and(|u| u.remote),
+            &config.clean.audit_log.with_file_name("last-update.toml"),
+        ),
     };
     Ok((config, state, addr))
 }

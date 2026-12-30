@@ -47,3 +47,4 @@ wear-store = { path = "../wear-telemetry/crates/wear-store" }
 wear-forecast = { path = "../wear-telemetry/crates/wear-forecast" }
 drive-labels = { path = "../wear-telemetry/crates/drive-labels" }
 project-scan = { path = "../fleet-catalog/crates/project-scan" }
+self-update = { path = "../fleet-update/crates/self-update" }
