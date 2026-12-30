@@ -196,6 +196,15 @@ fn the_terminal_colors_hosts_and_projects() {
     ] {
         assert!(colors.contains(part), "colors has {part}");
     }
+    // Hosts are few: each gets a plainly different named color.
+    for name in [
+        "red", "green", "blue", "yellow", "violet", "orange", "brown", "white",
+    ] {
+        assert!(
+            colors.contains(&format!("[\"{name}\"")),
+            "host color {name}"
+        );
+    }
     let (_, css) = asset("/assets/app.css").expect("css");
     assert!(css.contains(".host-name") && css.contains("font-style: italic"));
     assert!(css.contains(".project-name") && css.contains("font-weight: 700"));

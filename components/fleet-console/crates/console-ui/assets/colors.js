@@ -1,6 +1,6 @@
 // Colors for the Terminal view: each host gets its own color, shown
 // in italic, and each project its own color, shown in bold. Hosts
-// are few, so they are spread evenly around the color wheel.
+// are few, so each takes a plainly different named color.
 // Projects are many: a name similar to another (by shared letter
 // pairs) is pushed far from it in hue, while unrelated names may
 // land on similar shades. Colors depend only on the set of names,
@@ -44,10 +44,25 @@ export function similarity(a, b) {
   return total ? (2 * shared) / total : a === b ? 1 : 0;
 }
 
-/** Host name to color: hosts in name order, evenly around the wheel. */
+/** Colors for hosts: plainly different named colors, each light
+ *  enough to read on the dark background. */
+const HOST_COLORS = [
+  ["red", "#ff6b6b"],
+  ["green", "#5fd068"],
+  ["blue", "#5c9dff"],
+  ["yellow", "#ffd84d"],
+  ["violet", "#c58cff"],
+  ["orange", "#ff9f43"],
+  ["brown", "#c8956a"],
+  ["white", "#f2f2f2"],
+];
+
+/** Host name to color: hosts in name order take the named colors in
+ *  turn (beast48 red, large12 green, max blue, super yellow); a ninth
+ *  host starts the list again. */
 export function hostColors(hosts) {
   const list = [...new Set(hosts)].filter(Boolean).sort();
-  return new Map(list.map((host, at) => [host, shade(210 + (at * 360) / list.length, 72)]));
+  return new Map(list.map((host, at) => [host, HOST_COLORS[at % HOST_COLORS.length][1]]));
 }
 
 /** Project name to color. Names in order, each takes the hue that
