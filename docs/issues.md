@@ -543,6 +543,16 @@ session exists afterwards and fails if it does not.
   hub "cannot write ... Read-only file system" problem is gone.
   Browser terminals on large12 still to be exercised (open one
   from the console on max and run a command).
+- Correction 2026-12-30, large12: the 2026-12-29 update above was
+  wrong. The installed unit still had the sandbox (with
+  `ReadWritePaths` for state/), so a terminal opened from max at
+  17:55 was read-only and Claude Code in it could not save its
+  transcript (EROFS). The owner installed the repository's unit and
+  restarted at 18:48. Checked over ssh: installed unit equals the
+  repository's, no sandbox in effect, `KillMode=process`, and
+  Claude Code started there at 18:54 has `/` read-write. A tmux
+  server started in the sandbox stays read-only after the fix;
+  close its sessions first.
 - `NoNewPrivileges=true` does not limit these terminals when the
   user's tmux server is already running: the shell is that
   server's child (`NoNewPrivs: 0` in /proc/PID/status), so sudo
