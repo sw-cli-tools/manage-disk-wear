@@ -31,7 +31,7 @@ const SORT_KEY = "fleet.terminal.sort";
 const RECENT_MAX = 50;
 
 /** Last use per session key, in milliseconds; empty if unreadable. */
-function recent() {
+export function lastUses() {
   try {
     return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "{}") ?? {};
   } catch {
@@ -42,7 +42,7 @@ function recent() {
 /** Note that the session `key` was opened now. */
 export function noteUse(key) {
   if (!key) return;
-  const uses = { ...recent(), [key]: Date.now() };
+  const uses = { ...lastUses(), [key]: Date.now() };
   const kept = Object.entries(uses).sort((a, b) => b[1] - a[1]).slice(0, RECENT_MAX);
   try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(Object.fromEntries(kept)));
@@ -67,7 +67,7 @@ function visible(items, controls) {
     words.every((word) => item.text.includes(word)),
   );
   const by = controls.sort.value;
-  const used = by === "recent" ? recent() : {};
+  const used = by === "recent" ? lastUses() : {};
   const when = (item) => used[item.key] ?? 0;
   const text = (item) => (by === "path" ? item.path ?? "~" : item.name ?? item.path ?? "~").toLowerCase();
   return kept.sort((a, b) =>

@@ -5,7 +5,7 @@
 // the tmux session and whatever runs in it keep going.
 
 import { el, api, token, readState, writeState, agentText } from "/assets/util.js";
-import { createPicker, noteUse } from "/assets/picker.js";
+import { createPicker, lastUses, noteUse } from "/assets/picker.js";
 import { clipboardKey, finishPending, watchOsc52 } from "/assets/clipboard.js";
 import { hostColors, hostSpan, projectColors, projectSpan } from "/assets/colors.js";
 
@@ -165,11 +165,16 @@ function declareDialog() {
   dialog.showModal();
 }
 
-/** Step to the next or previous entry of the switcher. */
+/** Step to the next or previous entry of the switcher, in order of
+ *  recent use: the current session is the latest, so one step down
+ *  goes back to the session used before it, and one more returns. */
 function step(by) {
   if (!live || entries.length === 0) return;
-  const at = entries.findIndex((entry) => keyOf(entry.target) === live.key);
-  const next = entries[(at + by + entries.length) % entries.length];
+  const used = lastUses();
+  const when = (entry) => used[keyOf(entry.target)] ?? 0;
+  const order = entries.map((entry, at) => ({ entry, at })).sort((a, b) => when(b.entry) - when(a.entry) || a.at - b.at).map((x) => x.entry);
+  const at = order.findIndex((entry) => keyOf(entry.target) === live.key);
+  const next = order[(at + by + order.length) % order.length];
   show(next.target);
   connect(next.target);
   refreshSwitcher();
@@ -203,7 +208,7 @@ function build(root) {
     el(
       "div",
       { class: "terminal-view" },
-      el("div", { class: "terminal-bar" }, parts.picker.root, parts.reconnect, parts.state, parts.agent, parts.declare, parts.clip, el("span", { class: "spacer" }), el("span", { class: "muted" }, el("kbd", {}, "Alt+Shift+Up/Down"), " switches session, ", el("kbd", {}, /Mac/.test(navigator.platform) ? "Option-drag" : "Shift-drag"), " selects when the program uses the mouse")),
+      el("div", { class: "terminal-bar" }, parts.picker.root, parts.reconnect, parts.state, parts.agent, parts.declare, parts.clip, el("span", { class: "spacer" }), el("span", { class: "muted" }, el("kbd", {}, "Alt+Shift+Down"), " back to the last session, ", el("kbd", {}, /Mac/.test(navigator.platform) ? "Option-drag" : "Shift-drag"), " selects when the program uses the mouse")),
       parts.screen,
     ),
   );

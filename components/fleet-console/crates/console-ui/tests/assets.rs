@@ -213,4 +213,9 @@ fn the_picker_puts_recently_used_sessions_first() {
     assert!(picker.contains("export function noteUse"));
     assert!(picker.contains("localStorage"));
     assert!(terminal.contains("noteUse("));
+    // The step shortcut follows recent use, so Alt+Shift+Down goes
+    // back to the session used before this one, and again returns.
+    assert!(picker.contains("export function lastUses"));
+    assert!(terminal.contains("lastUses()"));
+    assert!(terminal.contains("back to the last session"));
 }
