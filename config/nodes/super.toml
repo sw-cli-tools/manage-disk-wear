@@ -46,3 +46,12 @@ config = "config/models/super.toml"
 enabled = true
 # launchd gives no Homebrew PATH, so name tmux here.
 tmux = "/opt/homebrew/bin/tmux"
+
+# fleetctl update and the console's Update button: pull, build and
+# restart this node. remote = true (at the owner's word, 2026-12-30)
+# lets anyone who holds this node's token start one.
+[update]
+repo = "/Users/mike/github/sw-cli-tools/manage-disk-wear"
+cargo = "/Users/mike/.cargo/bin/cargo"
+install = "/Users/mike/fleetctl"
+remote = true
