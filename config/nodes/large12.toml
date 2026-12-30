@@ -53,3 +53,17 @@ token_file = "/home/mike/.config/fleetctl/token"
 # machine serves TLS, so the token and keystrokes are encrypted.
 [terminal]
 enabled = true
+
+# fleetctl update and the console's Update button: pull, build and
+# restart this node. remote = true lets anyone who holds this
+# node's token start one. After staging, the node manager exits
+# with status 75 and systemd (Restart=on-failure) starts the new
+# build through `current`, so no sudo and no owner are needed.
+# Builds staged by hand through 6e0847e are under releases/; this
+# puts new ones beside it as <version>-<commit>/ and points
+# `current` at them, which is what the systemd unit runs.
+[update]
+repo = "/disk1/github/sw-cli-tools/manage-disk-wear"
+cargo = "/home/mike/.cargo/bin/cargo"
+install = "/home/mike/.local/fleetctl"
+remote = true

@@ -1,0 +1,9 @@
+number = 88
+slug = "large12-update-restart-check"
+status = "pending"
+description = "On large12, after the owner has restarted fleetctl.service onto 0.1.0-a487602..."
+role = "production"
+context_files = []
+created_at = "2026-12-30T15:17:39"
+commits = []
+reserved_for = "large12"
