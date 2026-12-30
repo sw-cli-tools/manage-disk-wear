@@ -1,0 +1,9 @@
+number = 87
+slug = "large12-fleetctl-update"
+status = "pending"
+description = "On large12 (Arch, systemd), after max-fleetctl-update (d7a161a, 85a0369) and ..."
+role = "production"
+context_files = []
+created_at = "2026-12-30T15:16:26"
+commits = []
+reserved_for = "large12"
