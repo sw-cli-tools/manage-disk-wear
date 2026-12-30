@@ -77,3 +77,10 @@ token_file = "/Users/mike/.config/fleetctl/large12.token"
 enabled = true
 # launchd gives no Homebrew PATH, so name tmux here.
 tmux = "/opt/homebrew/bin/tmux"
+
+# fleetctl update and the console's Update button (docs/fleet-setup.md).
+[update]
+repo = "/Users/mike/github/sw-cli-tools/manage-disk-wear"
+cargo = "/Users/mike/.cargo/bin/cargo"
+install = "/Users/mike/fleetctl"
+remote = true
