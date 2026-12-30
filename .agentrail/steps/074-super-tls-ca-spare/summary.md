@@ -1,0 +1,1 @@
+ca-spare/ mode 700 owner mike; files sit one level down in ca-spare/ca/ (crt 644, key 600); crt byte-identical to config/fleet-ca.crt; key matches cert (public keys compared, none printed). Nothing from it committed or copied. Recorded in docs/super/tls.md.

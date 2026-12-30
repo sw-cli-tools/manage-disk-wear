@@ -1,0 +1,1 @@
+super.crt/super.key present (key 600, owner mike), CN=super, SAN includes 192.168.1.21, super, super.local; verifies against config/fleet-ca.crt; key matches cert. Recorded in docs/super/tls.md. Checked after the cutover, as the files were already in use.
