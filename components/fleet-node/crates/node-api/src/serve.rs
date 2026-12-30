@@ -10,7 +10,7 @@ use std::time::Duration;
 use catalog_types::NodeConfig;
 use tokio::net::TcpListener;
 
-use crate::state::{AppState, Tools, gather, publish};
+use crate::state::{AppState, Tools, current, gather, publish, restore};
 
 /// Run the node manager until interrupted. Exit 0: stopped
 /// cleanly; 1: the server failed while running; 2: the
@@ -203,15 +203,40 @@ pub async fn serve_on(
     served.map_err(|e| format!("server stopped: {e}"))
 }
 
-/// Rescan the node forever: once at start, then every
-/// `refresh_secs` (at least one second) after a scan ends.
+/// Rescan the node forever. At start it answers at once with the
+/// scan kept by the last run, then within seconds with fresh git
+/// state (sizes carried over, marked `measuring`), then with a full
+/// scan; after that a full scan every `refresh_secs` (at least one
+/// second) after one ends, each kept on disk for the next start.
 async fn refresh(config: NodeConfig, tools: Tools, state: AppState) {
     let pause = Duration::from_secs(config.serve.refresh_secs.max(1));
-    let shared = Arc::new((config, tools));
+    let history = config.status.as_ref().and_then(|s| s.space_history.clone());
+    let history = history.unwrap_or_else(|| "state/space-history.toml".into());
+    let kept = history.with_file_name("last-scan.toml");
+    let shared = Arc::new((config, tools, kept));
+    let job = shared.clone();
+    if let Ok(Some(old)) = tokio::task::spawn_blocking(move || restore(&job.2)).await {
+        publish(&state, old);
+    }
+    let (job, earlier) = (shared.clone(), current(&state));
+    if let Ok(mut quick) = tokio::task::spawn_blocking(move || gather(&job.0, &job.1, false)).await
+    {
+        let old = earlier
+            .as_ref()
+            .map_or(&[][..], |s| &s.report.placements[..]);
+        project_scan::scan::carry_sizes(&mut quick.report.placements, old);
+        publish(&state, quick);
+    }
     loop {
         let job = shared.clone();
         // A scan walks the file system: keep it off the runtime.
-        if let Ok(snapshot) = tokio::task::spawn_blocking(move || gather(&job.0, &job.1)).await {
+        let full = tokio::task::spawn_blocking(move || {
+            let snapshot = gather(&job.0, &job.1, true);
+            // Losing the kept copy only costs the next start its head start.
+            let _ = toml::to_string(&snapshot).map(|text| std::fs::write(&job.2, text));
+            snapshot
+        });
+        if let Ok(snapshot) = full.await {
             publish(&state, snapshot);
         }
         // Until the next scheduled scan, or a cleanup asks sooner.

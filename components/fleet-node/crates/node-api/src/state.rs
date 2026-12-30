@@ -16,8 +16,9 @@ pub struct Tools {
     pub df: PathBuf,
 }
 
-/// Everything gathered in one pass over the node.
-#[derive(Debug, Clone)]
+/// Everything gathered in one pass over the node. Kept on disk as
+/// TOML between runs, so a restarted node answers at once.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Snapshot {
     /// Project checkouts (`/v1/projects`).
     pub report: NodeReport,
@@ -55,8 +56,13 @@ pub struct AppState {
 }
 
 /// Scan the node once. Blocking: call it off the async runtime.
-pub fn gather(config: &NodeConfig, tools: &Tools) -> Snapshot {
-    let (placements, problems) = project_scan::scan(config, &tools.git);
+/// Without `sizes` it is the quick pass: checkouts and git state in
+/// seconds, no disk usage (rows marked `measuring`).
+pub fn gather(config: &NodeConfig, tools: &Tools, sizes: bool) -> Snapshot {
+    let (placements, problems) = match sizes {
+        true => project_scan::scan(config, &tools.git),
+        false => project_scan::scan::scan_quick(config, &tools.git),
+    };
     let mut facts = node_facts::collect(config, &tools.df);
     let stamp = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
     facts.generated_at = Some(stamp.clone());
@@ -84,6 +90,18 @@ pub fn gather(config: &NodeConfig, tools: &Tools) -> Snapshot {
 pub fn publish(state: &AppState, snapshot: Snapshot) {
     let mut slot = state.snapshot.write().unwrap_or_else(|e| e.into_inner());
     *slot = Some(Arc::new(snapshot));
+}
+
+/// The scan kept at `path` by an earlier run, its rows marked
+/// `measuring` (their sizes and git state are not fresh); `None`
+/// when there is none or it cannot be read.
+pub fn restore(path: &std::path::Path) -> Option<Snapshot> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let mut snapshot: Snapshot = toml::from_str(&text).ok()?;
+    for row in &mut snapshot.report.placements {
+        row.measuring = true;
+    }
+    Some(snapshot)
 }
 
 /// The snapshot being served, if the first scan has finished.

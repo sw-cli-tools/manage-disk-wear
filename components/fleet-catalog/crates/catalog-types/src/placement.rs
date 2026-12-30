@@ -50,6 +50,11 @@ pub struct Placement {
     /// Problems met while scanning this placement.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<String>,
+    /// The sizes (`usage`, `build_dirs`) are not measured yet: they
+    /// are absent, or carried from an earlier scan, until the full
+    /// scan reaches this checkout.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub measuring: bool,
 }
 
 /// Git facts of a checkout.

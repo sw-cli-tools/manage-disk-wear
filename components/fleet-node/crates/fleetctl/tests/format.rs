@@ -35,6 +35,7 @@ fn placement(name: &str) -> Placement {
             step_status: Some("in-progress".to_string()),
         }),
         errors: vec![],
+        measuring: false,
     }
 }
 

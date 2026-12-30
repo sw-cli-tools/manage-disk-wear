@@ -10,7 +10,7 @@ const COLUMNS = [
   { key: "project", label: "Project", get: (r) => r.project, cell: (r) => el("td", {}, r.project) },
   { key: "node", label: "Node", get: (r) => r.node, cell: (r) => el("td", {}, r.node, r.online ? null : [" ", el("span", { class: "tag warn" }, "offline")]) },
   { key: "agent", label: "Agent / model", get: (r) => r.agentText, cell: agentCell },
-  { key: "total", label: "Total", get: (r) => r.total, num: true, cell: (r) => el("td", { class: "num" }, bytes(r.total)) },
+  { key: "total", label: "Total", get: (r) => r.total, num: true, cell: (r) => sizeCell(r, r.total) },
   { key: "build", label: "Build", get: (r) => r.build, num: true, cell: buildCell },
   { key: "git", label: "Git", get: (r) => r.gitText, cell: (r) => el("td", {}, el("span", { class: `tag ${r.dirty ? "warn" : r.dirty === false ? "ok" : ""}` }, r.gitText)) },
   { key: "branch", label: "Branch", get: (r) => r.branch, cell: (r) => el("td", { class: "mono" }, r.branch) },
@@ -22,11 +22,20 @@ const COLUMNS = [
 /** Called after a cleanup deleted something. */
 let afterClean = () => {};
 
+/** A size cell. While the node is still measuring (just after it
+ *  started), a size is either missing ("measuring...") or carried
+ *  from the last scan, shown muted until measured again. */
+function sizeCell(r, n) {
+  if (!r.measuring) return el("td", { class: "num" }, bytes(n));
+  if (n === null) return el("td", { class: "num muted", title: "The node is measuring this checkout" }, "measuring\u2026");
+  return el("td", { class: "num muted", title: "Size from the last scan; the node is measuring it again" }, bytes(n));
+}
+
 /** Build output size, with the cleanup action where there is
  *  something to clean on a node that answers (CLN-3). */
 function buildCell(r) {
-  const cell = el("td", { class: "num" }, bytes(r.build));
-  if (r.online && r.build > 0) {
+  const cell = sizeCell(r, r.build);
+  if (r.online && r.build > 0 && !r.measuring) {
     const button = el("button", { type: "button", class: "link", "aria-label": `Clean build output of ${r.path} on ${r.node}` }, "Clean");
     button.addEventListener("click", () => openClean(r.node, r.path, afterClean));
     cell.append(" ", button);
@@ -93,6 +102,7 @@ export function rows(fleet) {
           : "",
         total: p.usage ? p.usage.total_bytes : null,
         build: p.usage ? p.usage.build_bytes : null,
+        measuring: Boolean(p.measuring),
         sessions: here,
         sessionsKnown: Boolean(node.sessions),
         terminals: node.sessions?.terminals !== false,

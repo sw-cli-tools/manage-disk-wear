@@ -228,3 +228,13 @@ fn the_picker_puts_recently_used_sessions_first() {
     assert!(terminal.contains("lastUses()"));
     assert!(terminal.contains("back to the last session"));
 }
+
+/// A checkout whose sizes are not measured yet (the node's quick
+/// pass after a start) says "measuring", not "unknown".
+#[test]
+fn projects_say_when_sizes_are_still_being_measured() {
+    let (_, projects) = asset("/assets/projects.js").expect("projects");
+    assert!(projects.contains("p.measuring"));
+    assert!(projects.contains(r"measuring\u2026"));
+    assert!(projects.contains("from the last scan"));
+}

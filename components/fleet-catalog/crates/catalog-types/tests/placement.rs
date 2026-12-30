@@ -33,6 +33,7 @@ fn sample() -> Placement {
         }],
         saga: None,
         errors: vec![],
+        measuring: false,
     }
 }
 
@@ -46,7 +47,26 @@ fn toml_round_trip() {
 #[test]
 fn unknown_values_are_omitted() {
     let text = toml::to_string_pretty(&sample()).expect("serializes");
-    for absent in ["behind", "last_commit", "saga", "errors", "triple"] {
+    for absent in [
+        "behind",
+        "last_commit",
+        "saga",
+        "errors",
+        "triple",
+        "measuring",
+    ] {
         assert!(!text.contains(absent), "{absent} in:\n{text}");
     }
+}
+
+/// A row whose sizes are still being measured says so, and old
+/// rows without the field read as measured.
+#[test]
+fn measuring_is_written_only_when_true() {
+    let mut row = sample();
+    row.measuring = true;
+    let text = toml::to_string_pretty(&row).expect("serializes");
+    assert!(text.contains("measuring = true"), "{text}");
+    let back: Placement = toml::from_str(&text).expect("parses");
+    assert!(back.measuring);
 }

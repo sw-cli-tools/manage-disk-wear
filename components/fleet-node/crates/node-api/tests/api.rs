@@ -13,7 +13,7 @@ use http_body_util::BodyExt;
 use node_api::auth::{bind_allowed, load_token, token_matches};
 use node_api::routes::{router, router_with_hub};
 use node_api::serve::{prepare, serve_on};
-use node_api::state::{AppState, Tools, gather, publish};
+use node_api::state::{AppState, Snapshot, Tools, gather, publish, restore};
 use tower::ServiceExt;
 
 const TOKEN: &str = "0123456789abcdef-test-token";
@@ -89,7 +89,7 @@ fn scanned(name: &str, token: Option<&str>) -> AppState {
     let root = tmp(name);
     std::fs::create_dir_all(root.join("proj/.git")).expect("fake checkout");
     let state = state(token);
-    publish(&state, gather(&config(&root), &tools()));
+    publish(&state, gather(&config(&root), &tools(), true));
     state
 }
 
@@ -682,4 +682,41 @@ async fn status_is_judged_from_the_scan_and_waits_for_it() {
     assert_eq!(counted.iter().sum::<u64>() as usize, indicators.len());
     let (code, _) = get(scanned("status-token", Some(TOKEN)), "/v1/status", None).await;
     assert_eq!(code, StatusCode::UNAUTHORIZED);
+}
+
+/// The quick pass reads git state and lists every checkout, but
+/// measures nothing: the rows say so.
+#[test]
+fn a_quick_gather_lists_checkouts_without_sizes() {
+    let root = tmp("quick");
+    std::fs::create_dir_all(root.join("proj/.git")).expect("fake checkout");
+    let quick = gather(&config(&root), &tools(), false);
+    assert_eq!(quick.report.placements.len(), 1);
+    let row = &quick.report.placements[0];
+    assert!(row.measuring);
+    assert!(row.usage.is_none());
+    let full = gather(&config(&root), &tools(), true);
+    assert!(!full.report.placements[0].measuring);
+}
+
+/// A scan kept on disk is served at the next start, its sizes
+/// marked as not fresh; a missing or unreadable file gives nothing.
+#[test]
+fn a_kept_scan_is_restored_with_its_sizes_marked_old() {
+    let root = tmp("kept");
+    std::fs::create_dir_all(root.join("proj/.git")).expect("fake checkout");
+    let full = gather(&config(&root), &tools(), true);
+    let file = root.join("last-scan.toml");
+    std::fs::write(&file, toml::to_string(&full).expect("serializes")).expect("written");
+    let back: Snapshot = restore(&file).expect("restored");
+    assert_eq!(back.report.placements.len(), 1);
+    assert!(back.report.placements[0].measuring);
+    assert_eq!(
+        back.report.placements[0].usage,
+        full.report.placements[0].usage
+    );
+    assert_eq!(back.report.generated_at, full.report.generated_at);
+    assert!(restore(&root.join("absent.toml")).is_none());
+    std::fs::write(root.join("bad.toml"), "not = [toml").expect("written");
+    assert!(restore(&root.join("bad.toml")).is_none());
 }

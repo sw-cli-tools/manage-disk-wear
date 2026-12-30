@@ -1074,8 +1074,10 @@ dependencies = [
  "node-status",
  "project-scan",
  "pty-serve",
+ "serde",
  "serde_json",
  "tokio",
+ "toml",
  "tower",
 ]
 

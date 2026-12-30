@@ -274,3 +274,37 @@ fn newer_cargo_layout_profiles_are_found() {
         .collect();
     assert_eq!(names, ["target/debug", "target/release"]);
 }
+
+#[test]
+fn a_quick_scan_reads_git_but_measures_nothing() {
+    let root = tmp("quick");
+    let path = repo(&root, "proj");
+    write(&path.join("big.bin"), 64 * 1024);
+    let (placements, problems) = project_scan::scan::scan_quick(&config(&root), Path::new("git"));
+    assert!(problems.is_empty(), "{problems:?}");
+    let p = &placements[0];
+    assert!(p.git.is_some());
+    assert!(p.usage.is_none());
+    assert!(p.build_dirs.is_empty());
+    assert!(p.measuring, "sizes are still to be measured");
+    assert!(p.errors.is_empty(), "{:?}", p.errors);
+    let (full, _) = scan(&config(&root), Path::new("git"));
+    assert!(!full[0].measuring);
+    assert!(full[0].usage.is_some());
+}
+
+#[test]
+fn sizes_from_an_earlier_scan_carry_over_until_measured_again() {
+    let root = tmp("carry");
+    repo(&root, "proj");
+    let (full, _) = scan(&config(&root), Path::new("git"));
+    let (mut quick, _) = project_scan::scan::scan_quick(&config(&root), Path::new("git"));
+    project_scan::scan::carry_sizes(&mut quick, &full);
+    assert_eq!(quick[0].usage, full[0].usage);
+    assert_eq!(quick[0].build_dirs, full[0].build_dirs);
+    assert!(quick[0].measuring, "carried sizes are not fresh");
+    // A checkout the earlier scan did not have keeps no sizes.
+    let (mut new, _) = project_scan::scan::scan_quick(&config(&root), Path::new("git"));
+    project_scan::scan::carry_sizes(&mut new, &[]);
+    assert!(new[0].usage.is_none());
+}
