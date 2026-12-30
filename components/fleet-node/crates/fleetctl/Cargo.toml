@@ -8,6 +8,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+self-update.workspace = true
 build-clean.workspace = true
 catalog-types.workspace = true
 chrono.workspace = true

@@ -508,6 +508,7 @@ dependencies = [
  "node-facts",
  "node-status",
  "project-scan",
+ "self-update",
  "serde",
  "serde_json",
  "session-catalog",

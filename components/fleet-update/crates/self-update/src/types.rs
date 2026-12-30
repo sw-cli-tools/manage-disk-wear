@@ -56,3 +56,30 @@ pub struct Report {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
+
+impl Report {
+    /// The report for a person: the steps, then how it ended.
+    pub fn text(&self) -> String {
+        let mut lines: Vec<String> = self.steps.iter().map(|s| format!("  {s}")).collect();
+        lines.push(match self.outcome {
+            Outcome::Running => "update still running".to_string(),
+            Outcome::Updated => format!(
+                "updated {} to {}: restart the node manager to run it",
+                self.old.as_deref().unwrap_or("(none)"),
+                self.new.as_deref().unwrap_or("?")
+            ),
+            Outcome::Current => format!("already current: {}", self.new.as_deref().unwrap_or("?")),
+            Outcome::Failed => format!(
+                "not updated: {}",
+                self.error.as_deref().unwrap_or("unknown")
+            ),
+        });
+        lines.join("\n")
+    }
+
+    /// The exit status of `fleetctl update`: 0 updated or current,
+    /// 1 failed or still running.
+    pub fn exit_code(&self) -> i32 {
+        i32::from(!matches!(self.outcome, Outcome::Updated | Outcome::Current))
+    }
+}

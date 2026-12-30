@@ -89,6 +89,17 @@ pub enum Command {
         #[arg(long, default_value = "df")]
         df: PathBuf,
     },
+    /// Update this node from its checkout: refuse on uncommitted
+    /// changes or a pull that is not a fast-forward, build, stage the
+    /// new fleetctl beside the running one and make it current.
+    Update {
+        /// Node configuration for this host (needs an `[update]` section).
+        #[arg(long, default_value = "config/node.toml")]
+        config: PathBuf,
+        /// git binary (looked up on PATH by default).
+        #[arg(long, default_value = "git")]
+        git: PathBuf,
+    },
     /// Run the node manager: serve this node's read-only JSON API.
     Serve {
         /// Node configuration for this host.
@@ -309,6 +320,32 @@ pub fn run() -> i32 {
             crate::clean::run(&config, &checkout, level, confirm.as_deref(), format)
         }
         Some(Command::System { config, format, df }) => crate::system::run(&config, format, &df),
+        Some(Command::Update { config, git }) => match catalog_types::config::load(&config) {
+            Err(e) => {
+                eprintln!("fleetctl: {e}");
+                2
+            }
+            Ok(loaded) => match loaded.update {
+                None => {
+                    eprintln!(
+                        "fleetctl: {} has no [update] section (repo, cargo, install)",
+                        config.display()
+                    );
+                    2
+                }
+                Some(u) => {
+                    let settings = self_update::types::Settings {
+                        git,
+                        cargo: u.cargo,
+                        repo: u.repo,
+                        install: u.install,
+                    };
+                    let report = self_update::job::update(&settings);
+                    println!("{}", report.text());
+                    report.exit_code()
+                }
+            },
+        },
         Some(Command::Serve { config, git, df }) => {
             node_api::run(&config, node_api::state::Tools { git, df })
         }
