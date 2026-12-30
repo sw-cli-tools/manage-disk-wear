@@ -1,0 +1,1 @@
+Picker default sort Recently used, from localStorage last-open times (50 kept); the chosen sort survives reload; Alt+Shift+Down/Up steps in recent-use order, so it toggles between the last two sessions. Checked in Chrome on max between beast48 memberward and super evolving-game. The check cleared the console's localStorage in the user's Chrome profile.

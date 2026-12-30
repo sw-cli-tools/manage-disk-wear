@@ -1,9 +1,9 @@
 number = 83
 slug = "max-terminal-recent"
-status = "pending"
+status = "completed"
 description = "Terminal picker: default sort is Recently used (most recent first), from the ..."
 role = "production"
 context_files = []
 created_at = "2026-12-30T14:11:52"
-commits = []
-reserved_for = "max"
+completed_at = "2026-12-30T14:18:19"
+commits = ["eab7b891d6f30caefa672c39e23f9cf461e8706c"]
