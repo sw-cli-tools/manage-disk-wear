@@ -200,3 +200,17 @@ fn the_terminal_colors_hosts_and_projects() {
     assert!(css.contains(".host-name") && css.contains("font-style: italic"));
     assert!(css.contains(".project-name") && css.contains("font-weight: 700"));
 }
+
+/// The picker sorts by recent use by default: this browser keeps
+/// when each session was last opened, and the chosen sort, across
+/// reloads.
+#[test]
+fn the_picker_puts_recently_used_sessions_first() {
+    let (_, picker) = asset("/assets/picker.js").expect("picker");
+    let (_, terminal) = asset("/assets/terminal.js").expect("terminal");
+    assert!(picker.contains(r#"["recent", "Recently used"]"#));
+    assert!(picker.find(r#"["recent""#) < picker.find(r#"["node""#));
+    assert!(picker.contains("export function noteUse"));
+    assert!(picker.contains("localStorage"));
+    assert!(terminal.contains("noteUse("));
+}

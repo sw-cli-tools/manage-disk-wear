@@ -16,11 +16,40 @@ const KINDS = [
 ];
 
 const SORTS = [
+  ["recent", "Recently used"],
   ["node", "Sort by node"],
   ["name", "Sort by name"],
   ["path", "Sort by path"],
   ["attached", "Sort: attached first"],
 ];
+
+/** Where this browser keeps when each session was last opened in
+ *  the console, and the sort chosen: both survive a reload. */
+const RECENT_KEY = "fleet.terminal.recent";
+const SORT_KEY = "fleet.terminal.sort";
+/** How many sessions are remembered. */
+const RECENT_MAX = 50;
+
+/** Last use per session key, in milliseconds; empty if unreadable. */
+function recent() {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** Note that the session `key` was opened now. */
+export function noteUse(key) {
+  if (!key) return;
+  const uses = { ...recent(), [key]: Date.now() };
+  const kept = Object.entries(uses).sort((a, b) => b[1] - a[1]).slice(0, RECENT_MAX);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Storage full or refused: the order is then only by node.
+  }
+}
 
 /** Text the search box matches against, lower case. */
 const haystack = (item) => [item.node, item.name, item.path, item.agent, item.command, item.label].filter(Boolean).join(" ").toLowerCase();
@@ -38,9 +67,12 @@ function visible(items, controls) {
     words.every((word) => item.text.includes(word)),
   );
   const by = controls.sort.value;
+  const used = by === "recent" ? recent() : {};
+  const when = (item) => used[item.key] ?? 0;
   const text = (item) => (by === "path" ? item.path ?? "~" : item.name ?? item.path ?? "~").toLowerCase();
   return kept.sort((a, b) =>
-    by === "attached" ? (b.attached ? 1 : 0) - (a.attached ? 1 : 0) || a.order - b.order
+    by === "recent" ? when(b) - when(a) || a.order - b.order
+      : by === "attached" ? (b.attached ? 1 : 0) - (a.attached ? 1 : 0) || a.order - b.order
       : by === "node" ? a.order - b.order
       : text(a).localeCompare(text(b)) || a.node.localeCompare(b.node),
   );
@@ -130,6 +162,20 @@ export function createPicker(onPick) {
 
   current.addEventListener("click", () => (panel.hidden ? open() : close()));
   controls.search.addEventListener("input", () => { state.active = 0; list.scrollTop = 0; draw(); });
+  // The sort chosen last time, else the first: recently used.
+  try {
+    const saved = localStorage.getItem(SORT_KEY);
+    if (SORTS.some(([value]) => value === saved)) controls.sort.value = saved;
+  } catch {
+    // No storage: the default sort.
+  }
+  controls.sort.addEventListener("change", () => {
+    try {
+      localStorage.setItem(SORT_KEY, controls.sort.value);
+    } catch {
+      // No storage: the choice lasts until the page reloads.
+    }
+  });
   for (const control of [controls.node, controls.kind, controls.agent, controls.sort]) {
     control.addEventListener("change", () => { state.active = 0; list.scrollTop = 0; draw(); });
   }

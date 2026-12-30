@@ -5,7 +5,7 @@
 // the tmux session and whatever runs in it keep going.
 
 import { el, api, token, readState, writeState, agentText } from "/assets/util.js";
-import { createPicker } from "/assets/picker.js";
+import { createPicker, noteUse } from "/assets/picker.js";
 import { clipboardKey, finishPending, watchOsc52 } from "/assets/clipboard.js";
 import { hostColors, hostSpan, projectColors, projectSpan } from "/assets/colors.js";
 
@@ -61,6 +61,7 @@ function control(message) {
     const target = { node: live.target.node, session: message.session ?? undefined, path: message.session ? undefined : live.target.path };
     live.target = target;
     live.key = keyOf(target);
+    noteUse(live.key);
     show(target);
     message.persistent
       ? say((c) => [hostSpan(target.node, c.hosts), ": tmux session ", projectSpan(message.session, c.projects)])

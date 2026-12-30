@@ -1,0 +1,1 @@
+Terminal picker: default sort is Recently used (most recent first), from the last time each session was opened in this browser (localStorage, 50 kept); the chosen sort survives a reload. Test-first; check in Chrome on max; record in docs/max/terminal-colors.md.
