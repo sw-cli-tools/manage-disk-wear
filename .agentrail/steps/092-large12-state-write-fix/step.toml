@@ -1,4 +1,4 @@
-number = 77
+number = 92
 slug = "large12-state-write-fix"
 status = "completed"
 description = "On large12: the node manager (fleetctl serve under systemd, step 027) cannot ..."
