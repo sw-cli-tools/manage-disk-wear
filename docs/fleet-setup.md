@@ -604,6 +604,50 @@ models file or the thresholds file also need only the restart,
 not a build. `wearctl snapshot` and `fleetctl status` are run
 fresh each time, so they pick up a new build by themselves.
 
+### From the console: the Update button
+
+With an `[update]` section in the node's configuration (paths of
+the checkout, `cargo` and the install directory beside
+`current`, and `remote = true`), Systems shows an Update button
+on that node, and `fleetctl update --config config/nodes/<host>.toml`
+does the same on the machine:
+
+```toml
+[update]
+repo = "/data2/github/sw-cli-tools/manage-disk-wear"
+cargo = "/home/mike/.cargo/bin/cargo"
+install = "/home/mike/.local/fleetctl"
+remote = true
+```
+
+It refuses when tracked files have uncommitted changes or the
+pull is not a fast-forward, so commit the section before
+restarting to read it. A failed build keeps the running one.
+When no commit since the running build touches `components/` or
+`.cargo/` (another node's config, docs, step records), it pulls
+and stops: nothing to build, no restart. After a build it stages
+the new fleetctl, swaps `current` and exits with status 75; the
+service manager (launchd `KeepAlive`, systemd
+`Restart=on-failure`) starts the new build.
+
+### Compatibility number
+
+Each node reports its build (`0.1.0-<commit>`) and the
+compatibility number of its code
+(`components/fleet-update/crates/self-update/src/version.rs`,
+`COMPAT`). The Status page judges by the number alone: equal is
+green, and the text still names both commits and which is newer;
+a node whose number is lower (or not reported) is red, "node
+update needed"; higher is red, "hub update needed".
+
+Bump `COMPAT` by one, in the same commit, only when every node
+must catch up: a route or a field that the hub or another node now
+depends on, or a changed meaning of one. Do not bump it for
+anything a node can run without: new lines in a page, fixes, a
+new indicator, config, docs. When unsure, do not bump: an old
+node then shows fewer lines, which is how old and new node
+managers already work together.
+
 ### On a Mac: keep the Local Network permission
 
 macOS asks before a program may reach other machines on the LAN

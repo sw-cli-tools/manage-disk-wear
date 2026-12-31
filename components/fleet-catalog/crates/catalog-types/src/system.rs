@@ -38,6 +38,10 @@ pub struct HostFacts {
     /// or a build run in place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build: Option<String>,
+    /// The compatibility number of the node manager's code
+    /// (`self_update::version::COMPAT`); `None` from one too old to say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compat: Option<u32>,
     /// `linux` or `macos`.
     pub os: String,
     /// CPU architecture (`x86_64`, `aarch64`).

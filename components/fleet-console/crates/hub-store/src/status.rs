@@ -14,6 +14,8 @@ use self_update::version::{Relation, commit_of, relate};
 pub struct HubBuild {
     /// The hub's build name (`0.1.0-85a0369`).
     pub build: String,
+    /// The compatibility number of the hub's code.
+    pub compat: u32,
     /// The `git` program.
     pub git: std::path::PathBuf,
     /// The hub's checkout of this repository.
@@ -76,45 +78,58 @@ pub fn reach(node: &NodeView, rules: &Rules, now: &str) -> Indicator {
     made
 }
 
-/// Whether `node` runs the hub's build: red when either is behind
-/// the other (the one behind needs an update), yellow for builds of
-/// different branches, gray when the node does not say.
+/// Whether `node` is compatible with the hub, judged by the
+/// compatibility numbers alone: red when the node's is lower (or
+/// missing: the node must update) or higher (the hub must). Equal
+/// numbers are green whatever the commits; the text still names
+/// both commits and which is newer, as information.
 pub fn build(node: &NodeView, hub: &HubBuild) -> Indicator {
     let (id, label) = ("build", "Build");
-    let theirs = node.facts.as_ref().and_then(|f| f.host.build.clone());
-    let Some(theirs) = theirs else {
-        let why = "build not known: the node manager predates build reporting, or runs from target/ rather than a staged directory";
-        return gray(id, label, &node.name, why);
-    };
+    let host = node.facts.as_ref().map(|f| &f.host);
+    let theirs = host
+        .and_then(|h| h.build.clone())
+        .unwrap_or_else(|| "an unstaged build".to_string());
+    let number = host.and_then(|h| h.compat);
     let ours = &hub.build;
     let relation = match (commit_of(&theirs), commit_of(ours)) {
         (Some(a), Some(b)) => relate(&hub.git, &hub.repo, a, b),
         _ => Relation::Unknown,
     };
-    let update_node = "Update this node: pull, build fleet-node, stage and restart (docs/fleet-setup.md), or run fleetctl update on it.";
-    let update_hub = "Update the hub's machine (pull, build, stage, restart), so it serves the newer console and can judge this build.";
-    let (level, text, advice) = match relation {
-        Relation::Same => (Level::Green, format!("{theirs}, the same as the hub"), None),
-        Relation::Older => (
-            Level::Red,
-            format!("node update needed: runs {theirs}, the hub runs {ours}"),
-            Some(update_node),
+    let commits = match relation {
+        Relation::Same => "the same commit as the hub".to_string(),
+        Relation::Older => format!("older than the hub's {ours}"),
+        Relation::Newer => format!("newer than the hub's {ours}"),
+        Relation::Diverged => format!("a different branch from the hub's {ours}"),
+        Relation::Unknown => format!("the hub runs {ours}"),
+    };
+    let update_node = "Update this node: press Update in Systems, or run fleetctl update on it.";
+    let update_hub =
+        "Update the hub's machine, so it serves the newer console and understands this node.";
+    let (level, text, advice) = match number {
+        Some(n) if n == hub.compat => (
+            Level::Green,
+            format!("{theirs}, compatible ({n}); {commits}"),
+            None,
         ),
-        Relation::Newer => (
+        Some(n) if n > hub.compat => (
             Level::Red,
-            format!("hub update needed: runs {theirs}, newer than the hub's {ours}"),
+            format!(
+                "hub update needed: compatibility {n}, the hub's is {}; runs {theirs}, {commits}",
+                hub.compat
+            ),
             Some(update_hub),
         ),
-        Relation::Unknown => (
-            Level::Red,
-            format!("hub update needed: runs {theirs}, a commit the hub's checkout does not have"),
-            Some(update_hub),
-        ),
-        Relation::Diverged => (
-            Level::Yellow,
-            format!("runs {theirs}, from a different branch than the hub's {ours}"),
-            Some("Bring the node and the hub to the same branch."),
-        ),
+        n => {
+            let n = n.map_or("not reported".to_string(), |n| n.to_string());
+            (
+                Level::Red,
+                format!(
+                    "node update needed: compatibility {n}, the hub's is {}; runs {theirs}, {commits}",
+                    hub.compat
+                ),
+                Some(update_node),
+            )
+        }
     };
     let mut made = measured(id, label, &node.name, level, 0.0, text);
     made.advice = advice.map(str::to_string);

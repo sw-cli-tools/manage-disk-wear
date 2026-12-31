@@ -6,6 +6,17 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+/// The compatibility number of this code. Bump it by hand, and only
+/// when every node must catch up: a route or a field that the hub
+/// (or another node) now depends on. A commit that does not bump it
+/// leaves every node compatible, so no node is told to update.
+/// See docs/fleet-setup.md, "Compatibility number".
+pub const COMPAT: u32 = 1;
+
+/// What counts as code: a commit touching nothing here needs no
+/// build (config, docs and step records do not).
+const CODE: [&str; 2] = ["components", ".cargo"];
+
 /// The running build's name, when it runs from a staged directory;
 /// `None` for a build run in place (`target/release/fleetctl`).
 pub fn running() -> Option<String> {
@@ -25,6 +36,20 @@ pub fn commit_of(build: &str) -> Option<&str> {
     let (_, commit) = build.rsplit_once('-')?;
     let hex = commit.len() >= 7 && commit.chars().all(|c| c.is_ascii_hexdigit());
     hex.then_some(commit)
+}
+
+/// Whether anything that is built changed between commits `from`
+/// and `to`. When git cannot tell, it counts as changed.
+pub fn code_changed(git: &Path, repo: &Path, from: &str, to: &str) -> bool {
+    let status = Command::new(git)
+        .args(["diff", "--quiet", from, to, "--"])
+        .args(CODE)
+        .current_dir(repo)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    !matches!(status.map(|s| s.code()), Ok(Some(0)))
 }
 
 /// How a node's commit stands to the hub's.

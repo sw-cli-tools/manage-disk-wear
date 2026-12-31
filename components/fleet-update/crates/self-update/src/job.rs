@@ -43,6 +43,18 @@ pub fn update(settings: &Settings) -> Report {
             report.steps.push(format!("{version} is already current"));
             return Ok(Outcome::Current);
         }
+        // Commits since the running build that touch no code (another
+        // node's config, docs, step records) need no build or restart.
+        let running = report.old.as_deref().and_then(crate::version::commit_of);
+        if let Some(running) = running
+            .filter(|r| !crate::version::code_changed(&settings.git, &settings.repo, r, &after))
+        {
+            report
+                .steps
+                .push(format!("no code changed since {running}: nothing to build"));
+            report.new = report.old.clone();
+            return Ok(Outcome::Current);
+        }
         let binary = build(&settings.cargo, &settings.repo)?;
         report.steps.push(format!("built {}", binary.display()));
         stage(&binary, &settings.install, &version)?;

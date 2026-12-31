@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use self_update::version::{Relation, commit_of, named, relate};
+use self_update::version::{Relation, code_changed, commit_of, named, relate};
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
@@ -57,4 +57,21 @@ fn commits_relate_by_ancestry_in_the_checkout() {
     assert_eq!(relate(git, &dir, &two, &one), Relation::Newer);
     assert_eq!(relate(git, &dir, &side, &two), Relation::Diverged);
     assert_eq!(relate(git, &dir, "1234567", &two), Relation::Unknown);
+}
+
+#[test]
+fn only_changes_under_components_or_cargo_count_as_code() {
+    let dir = std::env::temp_dir().join(format!("self-update-code-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("components")).expect("dir");
+    std::fs::create_dir_all(dir.join("docs")).expect("dir");
+    git(&dir, &["init", "-q"]);
+    let one = commit(&dir, "components/a.rs");
+    let docs = commit(&dir, "docs/b.md");
+    let code = commit(&dir, "components/c.rs");
+    let git = Path::new("git");
+    assert!(!code_changed(git, &dir, &one, &docs));
+    assert!(code_changed(git, &dir, &docs, &code));
+    // When git cannot tell, it counts as changed: build to be safe.
+    assert!(code_changed(git, &dir, "1234567", &code));
 }

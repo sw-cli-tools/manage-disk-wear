@@ -88,6 +88,11 @@ fn settings(f: &Fixture, cargo: &str) -> Settings {
 
 /// Push a new commit to the origin from another clone.
 fn upstream_commit(f: &Fixture) -> String {
+    upstream_change(f, "components/b.txt")
+}
+
+/// Push a commit changing only `file` (relative) to the origin.
+fn upstream_change(f: &Fixture, file: &str) -> String {
     let other = f.root.join("other");
     if !other.exists() {
         git(
@@ -96,7 +101,13 @@ fn upstream_commit(f: &Fixture) -> String {
         );
     }
     git(&other, &["pull", "-q"]);
-    std::fs::write(other.join("b.txt"), "two\n").expect("file");
+    let path = other.join(file);
+    std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("time")
+        .as_nanos();
+    std::fs::write(&path, format!("{stamp}\n")).expect("file");
     git(&other, &["add", "."]);
     git(&other, &["commit", "-qm", "two"]);
     git(&other, &["push", "-q", "origin", "HEAD:main"]);
@@ -193,4 +204,26 @@ fn a_failed_build_keeps_the_running_version() {
     );
     assert_eq!(current(&f), "0.1.0-old");
     assert!(!report.steps.is_empty());
+}
+
+#[test]
+fn commits_that_change_no_code_need_no_build_or_restart() {
+    let f = fixture("docs-only");
+    upstream_commit(&f);
+    assert_eq!(update(&settings(&f, "true")).outcome, Outcome::Updated);
+    let before = current(&f);
+    // Another node's config and a doc: nothing under components/.
+    upstream_change(&f, "config/nodes/other.toml");
+    upstream_change(&f, "docs/notes.md");
+    // A build would fail: it must not run.
+    let report = update(&settings(&f, "false"));
+    assert_eq!(report.outcome, Outcome::Current, "{report:?}");
+    assert!(
+        report.steps.iter().any(|s| s.contains("no code changed")),
+        "{report:?}"
+    );
+    assert_eq!(current(&f), before);
+    // A code change after them is built.
+    upstream_commit(&f);
+    assert_eq!(update(&settings(&f, "true")).outcome, Outcome::Updated);
 }

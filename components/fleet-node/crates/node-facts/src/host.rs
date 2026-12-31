@@ -11,6 +11,7 @@ use catalog_types::HostFacts;
 pub fn host_facts() -> HostFacts {
     HostFacts {
         build: self_update::version::running(),
+        compat: Some(self_update::version::COMPAT),
         os: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
         kernel: command_line("uname", &["-sr"]),

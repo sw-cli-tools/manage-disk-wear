@@ -50,6 +50,7 @@ pub fn api_router(hub: Hub) -> Router {
                     let ours =
                         self_update::version::running().map(|build| hub_store::status::HubBuild {
                             build,
+                            compat: self_update::version::COMPAT,
                             git: "git".into(),
                             repo: ".".into(),
                         });

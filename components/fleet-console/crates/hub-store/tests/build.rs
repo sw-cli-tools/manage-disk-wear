@@ -41,7 +41,7 @@ fn checkout(name: &str) -> (PathBuf, String, String) {
     (dir, ids[0].clone(), ids[1].clone())
 }
 
-fn node(build: Option<String>) -> NodeView {
+fn node(build: Option<String>, compat: Option<u32>) -> NodeView {
     NodeView {
         name: "beast48".to_string(),
         url: "https://beast48:7600".to_string(),
@@ -56,6 +56,7 @@ fn node(build: Option<String>) -> NodeView {
             problems: vec![],
             host: HostFacts {
                 build,
+                compat,
                 ..HostFacts::default()
             },
             filesystems: vec![],
@@ -68,6 +69,7 @@ fn node(build: Option<String>) -> NodeView {
 
 fn hub(repo: &Path, commit: &str) -> HubBuild {
     HubBuild {
+        compat: 2,
         build: format!("0.1.0-{commit}"),
         git: PathBuf::from("git"),
         repo: repo.to_path_buf(),
@@ -75,33 +77,62 @@ fn hub(repo: &Path, commit: &str) -> HubBuild {
 }
 
 #[test]
-fn a_node_behind_the_hub_needs_an_update() {
+fn a_lower_compatibility_number_means_the_node_must_update() {
     let (repo, one, two) = checkout("behind");
-    let made = build(&node(Some(format!("0.1.0-{one}"))), &hub(&repo, &two));
+    let made = build(
+        &node(Some(format!("0.1.0-{one}")), Some(1)),
+        &hub(&repo, &two),
+    );
     assert_eq!(made.level, Level::Red);
     assert!(made.text.contains("node update needed"), "{}", made.text);
-    assert!(made.text.contains(&one), "{}", made.text);
+    assert!(
+        made.text.contains(&one) && made.text.contains(&two),
+        "{}",
+        made.text
+    );
+    // A node manager too old to report a number must update too.
+    let made = build(&node(Some(format!("0.1.0-{one}")), None), &hub(&repo, &two));
+    assert_eq!(made.level, Level::Red);
+    assert!(made.text.contains("node update needed"), "{}", made.text);
 }
 
 #[test]
-fn a_node_ahead_of_the_hub_means_the_hub_needs_one() {
+fn a_higher_compatibility_number_means_the_hub_must_update() {
     let (repo, one, two) = checkout("ahead");
-    let made = build(&node(Some(format!("0.1.0-{two}"))), &hub(&repo, &one));
-    assert_eq!(made.level, Level::Red);
-    assert!(made.text.contains("hub update needed"), "{}", made.text);
-    // A commit the hub's checkout has never fetched: the hub is behind too.
-    let made = build(&node(Some("0.1.0-abcdef1".to_string())), &hub(&repo, &two));
+    let made = build(
+        &node(Some(format!("0.1.0-{two}")), Some(3)),
+        &hub(&repo, &one),
+    );
     assert_eq!(made.level, Level::Red);
     assert!(made.text.contains("hub update needed"), "{}", made.text);
 }
 
 #[test]
-fn the_same_build_is_green_and_an_unknown_one_gray() {
-    let (repo, _, two) = checkout("same");
-    let made = build(&node(Some(format!("0.1.0-{two}"))), &hub(&repo, &two));
+fn the_same_number_is_green_whatever_the_commits() {
+    let (repo, one, two) = checkout("same");
+    // An older commit, as after another node's config commit: no alarm,
+    // but the commits are still shown, and which is newer.
+    let made = build(
+        &node(Some(format!("0.1.0-{one}")), Some(2)),
+        &hub(&repo, &two),
+    );
     assert_eq!(made.level, Level::Green, "{}", made.text);
-    assert!(made.text.contains(&two));
-    assert_eq!(build(&node(None), &hub(&repo, &two)).level, Level::Gray);
+    assert!(
+        made.text.contains(&one) && made.text.contains("older"),
+        "{}",
+        made.text
+    );
+    let made = build(
+        &node(Some(format!("0.1.0-{two}")), Some(2)),
+        &hub(&repo, &one),
+    );
+    assert_eq!(made.level, Level::Green, "{}", made.text);
+    assert!(made.text.contains("newer"), "{}", made.text);
+    let made = build(
+        &node(Some(format!("0.1.0-{two}")), Some(2)),
+        &hub(&repo, &two),
+    );
+    assert!(made.text.contains("same commit"), "{}", made.text);
 }
 
 #[test]
@@ -110,7 +141,7 @@ fn the_build_line_counts_in_the_fleet_status() {
     let view = FleetView {
         hub: "max".to_string(),
         generated_at: String::new(),
-        nodes: vec![node(Some(format!("0.1.0-{one}")))],
+        nodes: vec![node(Some(format!("0.1.0-{one}")), Some(1))],
     };
     let rules = node_status::rules::load(None).expect("defaults");
     let now = "2026-12-30T10:00:30-07:00";
@@ -118,7 +149,6 @@ fn the_build_line_counts_in_the_fleet_status() {
     assert_eq!(status.nodes[0].worst, Level::Red);
     assert_eq!(status.red, 1);
     assert!(status.nodes[0].build.is_some());
-    // Without the hub's own build there is nothing to compare.
     let status = fleet_status(&view, &rules, now, None);
     assert!(status.nodes[0].build.is_none());
     assert_eq!(status.red, 0);

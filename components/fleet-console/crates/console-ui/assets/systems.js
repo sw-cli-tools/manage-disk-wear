@@ -106,7 +106,7 @@ function card(node) {
   return el(
     "section",
     { class: `node ${node.online ? "" : "offline"}`, "aria-label": node.name },
-    el("header", {}, el("h2", {}, node.name), facts?.role ? el("span", { class: "tag" }, facts.role) : null, badge, el("span", { class: "muted mono" }, node.url), el("span", { class: "muted mono", title: "The fleetctl build this node manager runs" }, facts?.host?.build ? `build ${facts.host.build}` : "build unknown")),
+    el("header", {}, el("h2", {}, node.name), facts?.role ? el("span", { class: "tag" }, facts.role) : null, badge, el("span", { class: "muted mono" }, node.url), el("span", { class: "muted mono", title: "The fleetctl build this node manager runs" }, facts?.host?.build ? `build ${facts.host.build}, compatibility ${facts.host.compat ?? "not reported"}` : "build unknown")),
     node.error ? el("p", { class: "error" }, node.error) : null,
     node.online ? updateLine(node) : null,
     el("p", {}, hostLine(facts)),
