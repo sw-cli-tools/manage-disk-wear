@@ -1,0 +1,9 @@
+number = 90
+slug = "max-list-counts"
+status = "pending"
+description = "Projects and Models lists: a count line above each table that follows the fil..."
+role = "production"
+context_files = []
+created_at = "2026-12-30T20:46:08"
+commits = []
+reserved_for = "max"

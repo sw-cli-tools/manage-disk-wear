@@ -5,6 +5,7 @@
 import { el, bytes, day, readState, writeState, agentText } from "/assets/util.js";
 import { openClean } from "/assets/clean.js";
 import { openLaunch } from "/assets/launch.js";
+import { perHost } from "/assets/colors.js";
 
 const COLUMNS = [
   { key: "project", label: "Project", get: (r) => r.project, cell: (r) => el("td", {}, r.project) },
@@ -161,6 +162,7 @@ export function render(root, fleet, refresh = () => {}) {
   const all = rows(fleet);
   const body = el("tbody");
   const summary = el("p", { class: "summary", role: "status" });
+  const hosts = el("div");
   const head = el("tr");
 
   const draw = () => {
@@ -168,6 +170,7 @@ export function render(root, fleet, refresh = () => {}) {
     const shown = sort(filter(all, state), state);
     const sortKey = state.get("sort") ?? "project";
     head.replaceChildren(
+      el("th", { scope: "col", class: "num row-number" }, el("span", { class: "muted" }, "#")),
       el("th", { scope: "col" }, el("span", { class: "muted" }, "Open")),
       ...COLUMNS.map((c) => {
         const active = c.key === sortKey;
@@ -183,16 +186,18 @@ export function render(root, fleet, refresh = () => {}) {
       }),
     );
     body.replaceChildren(
-      ...shown.map((r) => el("tr", {}, terminalCell(r), COLUMNS.map((c) => c.cell(r)))),
+      ...shown.map((r, at) => el("tr", {}, el("td", { class: "num muted row-number" }, String(at + 1)), terminalCell(r), COLUMNS.map((c) => c.cell(r)))),
     );
     if (!shown.length) {
-      body.append(el("tr", {}, el("td", { colspan: COLUMNS.length + 1, class: "empty" }, all.length ? "No checkout matches these filters." : "No checkouts reported yet.")));
+      body.append(el("tr", {}, el("td", { colspan: COLUMNS.length + 2, class: "empty" }, all.length ? "No checkout matches these filters." : "No checkouts reported yet.")));
     }
     const sum = (key) => shown.reduce((n, r) => n + (r[key] ?? 0), 0);
     const dirty = shown.filter((r) => r.dirty).length;
     summary.textContent =
       `${shown.length} of ${all.length} checkouts (${dirty} with uncommitted changes): ` +
       `${bytes(sum("total"))} on disk, ${bytes(sum("build"))} build output`;
+    const built = (list) => ` (${bytes(list.reduce((n, r) => n + (r.build ?? 0), 0))} build output)`;
+    hosts.replaceChildren(perHost(shown, all, built));
   };
 
   const search = el("input", { type: "search", placeholder: "Search project, node, path, branch, saga, agent, model", "aria-label": "Search checkouts", value: state.get("q") ?? "" });
@@ -221,6 +226,7 @@ export function render(root, fleet, refresh = () => {}) {
       el("fieldset", {}, el("legend", {}, "Only"), control(state, draw, "dirty", "uncommitted changes"), control(state, draw, "build", "has build output"), control(state, draw, "saga", "has a saga"), control(state, draw, "agent", "has an agent")),
     ),
     summary,
+    hosts,
     el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), body)),
   );
   draw();

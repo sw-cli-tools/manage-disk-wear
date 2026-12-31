@@ -6,6 +6,7 @@
 
 import { el, bytes, day, api, readState, writeState } from "/assets/util.js";
 import { pollServers, drawServers } from "/assets/servers.js";
+import { perHost } from "/assets/colors.js";
 
 const GPU_POLL_MS = 5_000;
 const COLUMNS = [
@@ -156,6 +157,7 @@ export function render(root, fleet) {
   const body = el("tbody");
   const head = el("tr");
   const summary = el("p", { class: "summary", role: "status" });
+  const hosts = el("div");
   const notes = el("ul", { class: "notes" });
   const gpuBox = el("div", { class: "gpus" });
   const serverBox = el("div", { class: "servers" });
@@ -170,6 +172,7 @@ export function render(root, fleet) {
     const sortKey = state.get("sort") ?? "bytes";
     const direction = (state.get("dir") ?? (COLUMNS.find((c) => c.key === sortKey).num ? "desc" : "asc")) === "desc" ? "descending" : "ascending";
     head.replaceChildren(
+      el("th", { scope: "col", class: "num row-number" }, el("span", { class: "muted" }, "#")),
       ...COLUMNS.map((c) => {
         const active = c.key === sortKey;
         const button = el("button", { type: "button" }, c.label);
@@ -181,12 +184,13 @@ export function render(root, fleet) {
         return el("th", { scope: "col", class: c.num ? "num" : null, "aria-sort": active ? direction : null }, button);
       }),
     );
-    body.replaceChildren(...shown.map((r) => el("tr", {}, COLUMNS.map((c) => c.cell(r)))));
-    if (!shown.length) body.append(el("tr", {}, el("td", { colspan: COLUMNS.length, class: "empty" }, all.length ? "No model matches these filters." : "No models reported yet.")));
+    body.replaceChildren(...shown.map((r, at) => el("tr", {}, el("td", { class: "num muted row-number" }, String(at + 1)), COLUMNS.map((c) => c.cell(r)))));
+    if (!shown.length) body.append(el("tr", {}, el("td", { colspan: COLUMNS.length + 1, class: "empty" }, all.length ? "No model matches these filters." : "No models reported yet.")));
     const present = [...new Set(all.map((r) => r.kind))].sort();
     const chosenKind = state.get("kind") ?? "";
     kinds.replaceChildren(el("option", { value: "" }, "any kind"), ...present.map((k) => el("option", { value: k, selected: k === chosenKind }, k)));
     summary.textContent = `${shown.length} of ${all.length} models: ${bytes(shown.reduce((n, r) => n + r.bytes, 0))}`;
+    hosts.replaceChildren(perHost(shown, all, (list) => ` (${bytes(list.reduce((n, r) => n + r.bytes, 0))})`));
     notes.replaceChildren(...nodes.map(note).filter(Boolean).map((text) => el("li", {}, text)));
   };
 
@@ -220,6 +224,7 @@ export function render(root, fleet) {
     el("h2", { class: "section" }, "Downloaded models"),
     el("div", { class: "controls" }, search, el("fieldset", {}, el("legend", {}, "Nodes"), nodeBoxes), kinds, rescan),
     summary,
+    hosts,
     notes,
     el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), body)),
   );

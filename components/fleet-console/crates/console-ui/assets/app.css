@@ -351,3 +351,6 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); tex
    color, bold (colors.js). */
 .host-name { font-style: italic; }
 .project-name { font-weight: 700; }
+/* Long lists: rows per host under the count, and row numbers. */
+.summary.per-host { margin-top: -6px; }
+.row-number { width: 1%; white-space: nowrap; }

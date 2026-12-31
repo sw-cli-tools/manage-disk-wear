@@ -256,3 +256,14 @@ fn systems_has_an_update_button_per_node() {
     assert!(systems.contains("\"Update\""));
     assert!(systems.contains("restarting"));
 }
+
+#[test]
+fn long_lists_count_rows_per_host_and_number_them() {
+    let (_, colors) = asset("/assets/colors.js").expect("colors");
+    assert!(colors.contains("export function perHost"));
+    for path in ["/assets/projects.js", "/assets/models.js"] {
+        let (_, text) = asset(path).expect(path);
+        assert!(text.contains("perHost("), "{path}");
+        assert!(text.contains("row-number"), "{path}");
+    }
+}

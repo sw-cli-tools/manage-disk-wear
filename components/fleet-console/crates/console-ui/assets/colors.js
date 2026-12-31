@@ -100,3 +100,15 @@ export function hostSpan(host, colors) {
 export function projectSpan(project, colors) {
   return el("span", { class: "project-name", style: { color: colors.get(project) ?? "inherit" } }, project);
 }
+
+/** How many of `shown` each host has, most first: each host in its
+ *  color (taken over `all`, so a filter does not change it), its
+ *  count, and what `extra` says of its rows. */
+export function perHost(shown, all, extra = () => "") {
+  const colors = hostColors(all.map((r) => r.node));
+  const groups = new Map();
+  for (const r of shown) groups.set(r.node, [...(groups.get(r.node) ?? []), r]);
+  const order = [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const parts = order.map(([host, list], at) => [at ? ", " : "", hostSpan(host, colors), ` ${list.length}`, extra(list)]);
+  return el("p", { class: "summary per-host" }, order.length ? ["Per host: ", ...parts.flat()] : "");
+}
