@@ -34,6 +34,15 @@ pub struct Labels {
     names: BTreeMap<String, String>,
 }
 
+/// One mounted file system: its label and what holds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Volume {
+    /// The label, when it has one.
+    pub label: Option<String>,
+    /// Device paths of what holds it.
+    pub on: Vec<String>,
+}
+
 /// Read the labels of this machine.
 pub fn read(source: Source) -> Labels {
     Labels {
@@ -47,20 +56,38 @@ impl Labels {
     /// `mount`; `None` when it has none. Sources that are not
     /// devices (`tmpfs`, a network share) have none.
     pub fn filesystem(&self, device: &str, mount: &str) -> Option<String> {
+        self.volume(device, mount).label
+    }
+
+    /// The label of the file system on `device`, mounted at
+    /// `mount`, and the devices that hold it: the device itself,
+    /// or for a macOS APFS volume its physical stores.
+    pub fn volume(&self, device: &str, mount: &str) -> Volume {
+        let mut volume = Volume {
+            label: None,
+            on: vec![device.to_string()],
+        };
         if !device.starts_with('/') {
-            return None;
+            return volume;
         }
-        let known = device_name(device).and_then(|name| self.names.get(&name).cloned());
-        known.or_else(|| {
-            let diskutil = self.source.diskutil.as_deref()?;
-            crate::macos::volume_name(diskutil, mount)
-        })
+        volume.label = device_name(device).and_then(|name| self.names.get(&name).cloned());
+        let diskutil = self.source.diskutil.as_deref();
+        if let Some(text) = diskutil.and_then(|d| crate::macos::info(d, mount)) {
+            volume.label = volume
+                .label
+                .or_else(|| crate::macos::parse_volume_name(&text));
+            let stores = crate::macos::parse_physical_stores(&text);
+            if !stores.is_empty() {
+                volume.on = stores;
+            }
+        }
+        volume
     }
 
     /// The labels of the file systems on the drive `device`, in
     /// the order found, each once; empty when none is known.
-    /// `mounted` is the machine's file systems as (device,
-    /// label): where the block device tree does not say what is
+    /// `mounted` is the machine's file systems as (a device
+    /// that holds it, label), from `volume`: where the block device tree does not say what is
     /// on a drive (macOS), a file system counts as on it when
     /// its device is the drive's or a slice of it (`disk4s1` of
     /// `disk4`, `sdb1` of `sdb`, `nvme0n1p2` of `nvme0n1`).

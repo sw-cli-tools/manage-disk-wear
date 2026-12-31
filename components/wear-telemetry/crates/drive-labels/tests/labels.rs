@@ -123,3 +123,63 @@ fn the_volume_name_is_read_from_diskutil_text() {
         None
     );
 }
+
+/// `diskutil info /` on an Apple silicon Mac, shortened.
+const ROOT_INFO: &str = "   Device Identifier:         disk3s1s1
+   Device Node:               /dev/disk3s1s1
+   Volume Name:               Macintosh HD
+   Mounted:                   Yes
+   File System Personality:   APFS
+   APFS Container:            disk3
+   APFS Physical Store:       disk0s2
+   Solid State:               Yes
+";
+
+#[test]
+fn an_apfs_volume_names_the_real_drive_under_it() {
+    assert_eq!(macos::parse_physical_stores(ROOT_INFO), ["/dev/disk0s2"]);
+    let fusion = "   APFS Physical Store:       disk0s2\n   APFS Physical Store:       disk1s2\n";
+    assert_eq!(
+        macos::parse_physical_stores(fusion),
+        ["/dev/disk0s2", "/dev/disk1s2"]
+    );
+    let usb = "   Volume Name:               My Passport\n   File System Personality:   ExFAT\n";
+    assert!(macos::parse_physical_stores(usb).is_empty());
+}
+
+#[test]
+fn the_internal_drive_of_a_mac_gets_the_names_of_its_volumes() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = root("apfs");
+    // A stand-in for diskutil that prints the text above.
+    let program = dir.join("diskutil");
+    fs::write(
+        &program,
+        format!("#!/bin/sh\ncat <<'END'\n{ROOT_INFO}END\n"),
+    )
+    .unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    let source = Source {
+        by_label: dir.join("absent"),
+        class_block: dir.join("absent"),
+        diskutil: Some(program),
+    };
+    let labels = read(source);
+    let volume = labels.volume("/dev/disk3s1s1", "/");
+    assert_eq!(volume.label.as_deref(), Some("Macintosh HD"));
+    assert_eq!(volume.on, ["/dev/disk0s2"]);
+    let mounted: Vec<(String, String)> = volume
+        .on
+        .iter()
+        .map(|on| (on.clone(), "Macintosh HD".to_string()))
+        .collect();
+    assert_eq!(labels.drive("/dev/disk0", &mounted), ["Macintosh HD"]);
+    // The synthesized disk is not the drive.
+    assert!(labels.drive("/dev/disk3", &mounted).is_empty());
+    // Without diskutil a file system sits on its own device.
+    let plain = read(Source {
+        diskutil: None,
+        ..Source::default()
+    });
+    assert_eq!(plain.volume("/dev/zz9", "/x").on, ["/dev/zz9"]);
+}
