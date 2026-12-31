@@ -496,10 +496,11 @@ is the file system label (`e2label /dev/sdb1 backup-2019`,
 the labels of the file systems on it, including ones inside
 LUKS or LVM. On a Mac it is the volume name (`diskutil info
 <mount point>`); a drive shows the names of its mounted
-volumes, which works for USB drives. The internal APFS drive
-of a Mac shows `*no-label*` on its drive rows, because macOS
-presents its volumes as a separate synthesized disk; its file
-system rows are named.
+volumes: a USB drive by its own, the internal drive by
+"Macintosh HD" (or whatever you renamed it). The system's own
+volumes under `/System/Volumes/` (Data, VM, Preboot, Update)
+keep their names on their file system rows but are left out
+of the drive's.
 
 The Trend column draws the stored history behind a line: wear
 and terabytes written from the wear snapshots, free space from

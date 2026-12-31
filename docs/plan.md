@@ -793,9 +793,15 @@ carry it. The data keeps "none" as absent or empty; only what
 is shown says `*no-label*`. A name is never made up from a
 model or a mount point.
 
-Known limits: a Mac's internal drive has no name on its drive
-rows (its APFS volumes sit on a synthesized disk that the
-mounted-slice rule does not connect to the physical one); a
+A Mac's internal drive (step 090): its APFS volumes are mounted
+from a synthesized disk (`disk3s1`), not from `disk0`. The
+same `diskutil info` text has an "APFS Physical Store" line
+(`disk0s2`); a volume counts as on the drive that holds its
+store. Volumes mounted under `/System/Volumes/` are the
+system's, not the owner's, and do not name the drive. To be
+checked on a real Mac by `max-drive-label-check`.
+
+Known limits: a
 Linux file system that is not mounted still names its drive,
 a Mac volume that is not mounted does not; the macOS path is
 tested only on written `diskutil` text, not on a Mac.

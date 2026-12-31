@@ -1,0 +1,9 @@
+number = 91
+slug = "max-drive-label-check"
+status = "pending"
+description = "On max, after pulling and rebuilding: check step 090 on a real Mac. Run disku..."
+role = "production"
+context_files = []
+created_at = "2026-12-31T04:09:26"
+commits = []
+reserved_for = "max"

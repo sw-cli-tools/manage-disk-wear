@@ -19,13 +19,20 @@ pub fn collect(config: &NodeConfig, df: &Path) -> NodeFacts {
     }
     // The names the owner gave them: read, never made up.
     let labels = drive_labels::read(drive_labels::Source::default());
+    // What names a drive: (a device that holds a file system, its
+    // label). macOS mounts its own volumes (VM, Preboot, Update,
+    // Data) under /System/Volumes/; they are the system's names,
+    // not the owner's, and are left out of the drive's.
+    let mut mounted: Vec<(String, String)> = Vec::new();
     for fs in &mut filesystems {
-        fs.label = labels.filesystem(&fs.device, &fs.mount_point);
+        let volume = labels.volume(&fs.device, &fs.mount_point);
+        fs.label = volume.label;
+        if let Some(label) = &fs.label
+            && !fs.mount_point.starts_with("/System/Volumes/")
+        {
+            mounted.extend(volume.on.into_iter().map(|on| (on, label.clone())));
+        }
     }
-    let mounted: Vec<(String, String)> = filesystems
-        .iter()
-        .filter_map(|fs| Some((fs.device.clone(), fs.label.clone()?)))
-        .collect();
     let mut drives = match &config.wear {
         Some(wear) => {
             let (drives, mut why) = crate::drives::drive_wear(

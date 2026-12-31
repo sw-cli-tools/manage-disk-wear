@@ -167,8 +167,8 @@ against the machine itself:
   know it by, or `*no-label*`. Compare with `lsblk -o
   NAME,LABEL,MOUNTPOINT` on Linux, `diskutil info <mount>`
   ("Volume Name") on a Mac. A wrong name, or `*no-label*` on
-  something that has a label, is a finding; `*no-label*` on a
-  Mac's internal drive rows is expected.
+  something that has a label, is a finding. A Mac's internal
+  drive rows read "Macintosh HD" (or the name you gave it).
 - Free space: compare one row with `df -k` for that mount. On a
   Mac: one row per APFS container (on `/System/Volumes/Data`),
   no row for mounts under `/private/var/run/`, and the percent

@@ -1,4 +1,5 @@
-//! macOS: the volume name from `diskutil info <mount point>`.
+//! macOS: the volume name, and the real drive under an APFS
+//! volume, from `diskutil info <mount point>`.
 
 use std::path::Path;
 use std::process::Command;
@@ -15,14 +16,30 @@ pub fn parse_volume_name(text: &str) -> Option<String> {
     (!name.is_empty() && !name.starts_with("Not applicable")).then(|| name.to_string())
 }
 
-/// The volume name of what is mounted at `mount`, asked of the
-/// `diskutil` program; `None` when it has no name or cannot be
-/// asked.
-pub fn volume_name(diskutil: &Path, mount: &str) -> Option<String> {
+/// The physical stores in `diskutil info` text of an APFS
+/// volume (`   APFS Physical Store:       disk0s2`), as device
+/// paths (`/dev/disk0s2`). An APFS volume is mounted from a
+/// synthesized disk (`disk3s1`); this line says which slice of
+/// which real drive holds it. A Fusion Drive has two. Any other
+/// volume has none.
+pub fn parse_physical_stores(text: &str) -> Vec<String> {
+    let stores = text
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("APFS Physical Store:"));
+    stores
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("/dev/{s}"))
+        .collect()
+}
+
+/// What `diskutil info` prints about what is mounted at
+/// `mount`; `None` when the program cannot be run.
+pub fn info(diskutil: &Path, mount: &str) -> Option<String> {
     let output = Command::new(diskutil)
         .arg("info")
         .arg(mount)
         .output()
         .ok()?;
-    parse_volume_name(&String::from_utf8_lossy(&output.stdout))
+    Some(String::from_utf8_lossy(&output.stdout).into_owned())
 }
