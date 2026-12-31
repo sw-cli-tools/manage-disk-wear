@@ -1,0 +1,1 @@
+Nodes report their staged build (0.1.0-<commit>); hub shows a Build indicator per node; Systems shows the build. Superseded in judging by 089 (compatibility number); SHAs still shown. Checked on max, beast48, large12, super through /api/status.

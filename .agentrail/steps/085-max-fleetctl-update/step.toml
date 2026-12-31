@@ -1,9 +1,9 @@
 number = 85
 slug = "max-fleetctl-update"
-status = "pending"
+status = "completed"
 description = "fleetctl update: a node updates itself. Refuse on tracked uncommitted changes..."
 role = "production"
 context_files = []
 created_at = "2026-12-30T14:30:48"
-commits = []
-reserved_for = "max"
+completed_at = "2026-12-30T16:09:47"
+commits = ["85a0369bb7eb356c6482f10ad8acdea1f5cccdf6"]
