@@ -56,17 +56,17 @@ token_file = "/Users/mike/.config/fleetctl/token"
 
 [[hub.nodes]]
 name = "super"
-url = "https://192.168.1.21:7600"
+url = "https://super:7600"       # by name: DHCP addresses change
 token_file = "/Users/mike/.config/fleetctl/super.token"
 
 [[hub.nodes]]
 name = "beast48"
-url = "https://192.168.1.180:7600"
+url = "https://beast48:7600"     # (beast48.local resolves to another interface)
 token_file = "/Users/mike/.config/fleetctl/beast48.token"
 
 [[hub.nodes]]
 name = "large12"
-url = "https://192.168.1.177:7600"
+url = "https://large12:7600"
 token_file = "/Users/mike/.config/fleetctl/large12.token"
 
 # Browser terminals: a shell on this machine for anyone who holds
