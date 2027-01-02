@@ -2,6 +2,40 @@
 
 ## Fleet console (in progress)
 
+### The console, view by view
+
+One hub (here max) serves the console for the whole fleet at
+`https://<hub>:7600`. Each view:
+
+**Status**: what needs attention on each node, worst first (drive
+wear, free space, build output, reachability, build compatibility),
+each with what to do about it.
+
+![Status view](docs/images/console-status.jpg)
+
+**Projects**: every checkout on every node, with its size, build
+output, git state, saga step and agent; searchable and filterable,
+with a count per host, and links to open a terminal, launch an
+agent or clean build output there.
+
+![Projects view](docs/images/console-projects.jpg)
+
+**Systems**: each node's hardware, file systems and drive wear,
+the build it runs, and an Update button that pulls, builds and
+restarts it.
+
+![Systems view](docs/images/console-systems.jpg)
+
+**Models**: each node's GPUs (busy, memory, the processes using
+them), its model servers, and the models downloaded on it.
+
+![Models view](docs/images/console-models.jpg)
+
+**Terminal**: a tmux session on any node in the browser, chosen
+from a picker that lists the most recently used sessions first.
+
+![Terminal view](docs/images/console-terminal.jpg)
+
 A web front-end for managing projects across the fleet is being
 built on top of the wear tools; see `docs/features.md`. The first
 part, the per-node `fleetctl`, works on Linux:

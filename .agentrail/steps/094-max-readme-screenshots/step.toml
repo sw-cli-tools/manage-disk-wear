@@ -1,0 +1,9 @@
+number = 94
+slug = "max-readme-screenshots"
+status = "pending"
+description = "README: a screenshot of each console view (Status, Projects, Systems, Models,..."
+role = "production"
+context_files = []
+created_at = "2027-01-02T08:59:42"
+commits = []
+reserved_for = "max"
