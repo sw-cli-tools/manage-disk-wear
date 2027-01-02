@@ -57,6 +57,7 @@ body {
 }
 
 .bar h1 { font-size: 16px; margin: 0; }
+.bar .logo { display: block; width: 28px; height: 28px; flex: none; }
 .bar nav { display: flex; gap: 4px; }
 .bar nav a {
   padding: 4px 10px;

@@ -280,3 +280,9 @@ fn the_page_has_a_colorful_svg_favicon() {
         assert!(icon.contains(color), "{color}");
     }
 }
+
+#[test]
+fn the_header_shows_the_icon_as_a_logo() {
+    let (_, index) = asset("/").expect("index");
+    assert!(index.contains(r#"<img class="logo" src="/assets/favicon.svg""#));
+}
