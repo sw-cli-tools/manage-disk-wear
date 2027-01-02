@@ -1,0 +1,1 @@
+A colorful favicon for the fleet console (a magnifier over many colored things) so its browser tab is easy to spot. SVG, embedded and served like the other assets; test-first; check in Chrome.

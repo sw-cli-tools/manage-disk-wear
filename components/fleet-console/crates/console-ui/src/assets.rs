@@ -1,7 +1,7 @@
 //! The embedded UI files, by the path a browser asks for.
 
 /// Request path, content type, and content of every UI file.
-const FILES: [(&str, &str, &str); 19] = [
+const FILES: [(&str, &str, &str); 20] = [
     (
         "/",
         "text/html; charset=utf-8",
@@ -92,6 +92,11 @@ const FILES: [(&str, &str, &str); 19] = [
         "/assets/addon-fit.js",
         "text/javascript; charset=utf-8",
         include_str!("../assets/vendor/addon-fit.js"),
+    ),
+    (
+        "/assets/favicon.svg",
+        "image/svg+xml",
+        include_str!("../assets/favicon.svg"),
     ),
     (
         "/assets/xterm.css",

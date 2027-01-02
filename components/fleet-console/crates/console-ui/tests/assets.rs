@@ -267,3 +267,16 @@ fn long_lists_count_rows_per_host_and_number_them() {
         assert!(text.contains("row-number"), "{path}");
     }
 }
+
+#[test]
+fn the_page_has_a_colorful_svg_favicon() {
+    let (_, index) = asset("/").expect("index");
+    assert!(index.contains(r#"<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">"#));
+    let (content_type, icon) = asset("/assets/favicon.svg").expect("favicon served");
+    assert_eq!(content_type, "image/svg+xml");
+    assert!(icon.starts_with("<svg") && icon.is_ascii());
+    // Colorful: the host colors, not one shade.
+    for color in ["#ff6b6b", "#5fd068", "#5c9dff", "#ffd84d"] {
+        assert!(icon.contains(color), "{color}");
+    }
+}
