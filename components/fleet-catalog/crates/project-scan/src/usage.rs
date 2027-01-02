@@ -45,6 +45,22 @@ pub fn measure(repo: &Path) -> Result<(Usage, Vec<BuildDir>), String> {
     Ok((usage, build_dirs))
 }
 
+/// When the profile directory `dir` was last built: the newest
+/// modification time of it, its immediate entries, and its `deps`,
+/// `.fingerprint` and `incremental` directories. Reads no deeper.
+fn built_at(dir: &Path) -> Option<String> {
+    let time = |p: &Path| std::fs::symlink_metadata(p).and_then(|m| m.modified()).ok();
+    let entries = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path());
+    let inner = ["deps", ".fingerprint", "incremental"].map(|d| dir.join(d));
+    let newest = std::iter::once(dir.to_path_buf())
+        .chain(entries)
+        .chain(inner)
+        .filter_map(|p| time(&p))
+        .max()?;
+    let local: chrono::DateTime<chrono::Local> = newest.into();
+    Some(local.to_rfc3339_opts(chrono::SecondsFormat::Secs, false))
+}
+
 /// Allocated bytes of everything under `root`, itself included.
 pub fn tree_bytes(root: &Path, seen: &mut Seen) -> u64 {
     let mut total = 0;
@@ -83,6 +99,7 @@ fn profile_dirs(repo: &Path, target: &Path) -> Vec<BuildDir> {
             profile: p.profile,
             triple: p.triple,
             bytes: tree_bytes(&p.path, &mut Seen::new()),
+            built_at: built_at(&p.path),
         })
         .collect()
 }

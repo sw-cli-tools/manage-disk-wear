@@ -33,8 +33,12 @@ const FACTS = [
     drives: (d) => [d.device, na(d.model), na(d.temperature_c, (t) => `${t} C`)] },
   { key: "free-space", label: "Free space per file system", words: "disk space full", columns: ["Mount", "Type", "Size", "Free", "Free %"],
     filesystems: (f) => [f.mount_point, na(f.fs_type), bytes(f.size_bytes), bytes(f.free_bytes), pct(f.free_bytes, f.size_bytes)] },
-  { key: "build-output", label: "Checkouts and build output", words: "projects target checkouts", columns: ["Checkouts", "On disk", "Build output", "Uncommitted"],
-    report: (ps) => [[String(ps.length), bytes(ps.reduce((n, p) => n + (p.usage?.total_bytes ?? 0), 0)), bytes(ps.reduce((n, p) => n + (p.usage?.build_bytes ?? 0), 0)), String(ps.filter((p) => p.git?.dirty).length)]] },
+  { key: "build-output", label: "Checkouts and build output", words: "projects target checkouts", columns: ["Checkouts", "On disk", "Build output", "Uncommitted", "Last build"],
+    report: (ps) => {
+      const times = ps.flatMap((p) => (p.build_dirs ?? []).map((d) => d.built_at)).filter(Boolean).sort();
+      const last = times.length ? times[times.length - 1].slice(0, 16).replace("T", " ") : "unknown";
+      return [[String(ps.length), bytes(ps.reduce((n, p) => n + (p.usage?.total_bytes ?? 0), 0)), bytes(ps.reduce((n, p) => n + (p.usage?.build_bytes ?? 0), 0)), String(ps.filter((p) => p.git?.dirty).length), last]];
+    } },
   { key: "gpu-memory", label: "GPUs: VRAM, busy, temperature", words: "vram gpu video", columns: ["GPU", "Memory used", "Memory", "Busy", "Temperature"], gpu: true },
 ];
 

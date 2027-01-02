@@ -30,6 +30,7 @@ fn sample() -> Placement {
             profile: "debug".to_string(),
             triple: None,
             bytes: 20,
+            built_at: None,
         }],
         saga: None,
         errors: vec![],

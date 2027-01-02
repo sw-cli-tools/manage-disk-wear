@@ -1298,6 +1298,7 @@ name = "project-scan"
 version = "0.1.0"
 dependencies = [
  "catalog-types",
+ "chrono",
  "saga-read",
 ]
 
