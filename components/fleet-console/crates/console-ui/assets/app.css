@@ -361,3 +361,9 @@ dialog.lookup { width: min(900px, 94vw); max-width: 94vw; max-height: 88vh; over
 dialog.lookup td { vertical-align: top; }
 dialog.about { width: min(560px, 92vw); }
 dialog.about h2 { display: flex; align-items: center; gap: 8px; }
+dialog.lookup div.history { margin: 0.5rem 0 1rem; }
+dialog.lookup div.history h4 { margin: 0.25rem 0; font-weight: 600; }
+dialog.lookup svg.history { width: 100%; height: auto; max-width: 640px; display: block; background: rgba(255, 255, 255, 0.03); border-radius: 4px; }
+dialog.lookup svg.history .grid { stroke: rgba(255, 255, 255, 0.15); stroke-width: 1; }
+dialog.lookup svg.history .axis { fill: #9aa4b2; font-size: 10px; }
+dialog.lookup ul.legend { margin: 0.25rem 0 0; padding-left: 1.2rem; font-size: 0.9em; }

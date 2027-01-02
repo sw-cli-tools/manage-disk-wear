@@ -383,6 +383,15 @@ without new privileges:
 | STA-28 | P1 | Unusual readings are yellow, marked "unexpected", rather than trusted or dropped: a counter that went down (bytes written, power-on hours, wear), wear over 100%, spare outside 0 to 100, a temperature outside 0 to 90 C, free space larger than the file system, a reading dated in the future, a jump no drive could make between two readings | yellow, with the two values shown |
 | STA-29 | P2 | Power-on hours as a second measure of age where the drive reports it | hard disk yellow from 40,000 hours, red from 60,000 |
 
+### 4.9 History (HIS)
+
+| ID | Pri | Feature |
+|---|---|---|
+| HIS-1 | P1 | The hub records key indicators over time in SQLite (`[hub] history_file`, by default `history.sqlite3` beside the cache directory; a hub on another host starts its own, empty). A point is written only when a value moved from the last recorded one by its metric's threshold, or the first time it is seen; an unchanged value writes nothing. Step metrics: free space per file system (1 GiB), build output (1 GiB), checkout count, SSD wear used (0.1 point), data written (10 GB), spare, media errors, power-on hours (24), capacities. Noisy metrics (memory, swap, load, drive temperature) are folded into one overwritten row per series and written once a day as the day's maximum and mean, each only if it moved, so the daily busy and idle cycle writes nothing. Values are stored as whole numbers in the metric's unit; percentages and rates are worked out when drawing. A series writing more than 50 points in a day has its threshold doubled. Growth: a few KB a day (a simulated busy week: 53 KB, about 24 KB of it SQLite's fixed pages) |
+| HIS-2 | P1 | History graphs in the Look up dialog: one line per node (and file system or drive) in the node's color, held flat from its last point to now; free space, swap and memory as a percent of their capacity; data written with its GB a day; free space with "full in about N days" at the last 30 days' rate. `GET /api/history?metric=&node=&days=` |
+| HIS-3 | P2 | Forecast status line: free space full within 60 days yellow, within 14 days red |
+| HIS-4 | P3 | GPU memory in the history (it is not in the node view the hub records) |
+
 ## 5. Design rationale
 
 **Node manager per system, not SSH from one server.** ATN reaches

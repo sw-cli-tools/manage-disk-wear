@@ -21,6 +21,10 @@ pub struct HubSection {
     /// Least seconds between two cache writes for one node, so a
     /// hub does not add steady writes to its own drive.
     pub cache_write_secs: u64,
+    /// The SQLite file of recorded history (HIS-1). `None`: beside
+    /// `cache_dir`, as `history.sqlite3`. A hub on another host starts
+    /// its own, empty.
+    pub history_file: Option<PathBuf>,
     /// The CA certificate that vouches for `https://` nodes: the
     /// fleet CA. `None` trusts the public web CAs instead.
     pub ca_file: Option<PathBuf>,
@@ -47,6 +51,7 @@ impl Default for HubSection {
             poll_secs: 60,
             cache_dir: PathBuf::from("state/hub"),
             cache_write_secs: 900,
+            history_file: None,
             ca_file: None,
             nodes: Vec::new(),
         }

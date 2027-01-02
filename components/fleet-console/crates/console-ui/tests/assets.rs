@@ -4,7 +4,7 @@
 use console_ui::asset;
 
 /// The files written for this project (not the vendored ones).
-const OWN: [&str; 18] = [
+const OWN: [&str; 19] = [
     "/",
     "/assets/app.css",
     "/assets/app.js",
@@ -22,6 +22,7 @@ const OWN: [&str; 18] = [
     "/assets/status.js",
     "/assets/status-node.js",
     "/assets/lookup.js",
+    "/assets/history.js",
     "/assets/about.js",
 ];
 
@@ -346,4 +347,26 @@ fn projects_show_when_each_checkout_was_last_built() {
     assert!(projects.contains("d.built_at"));
     let (_, lookup) = asset("/assets/lookup.js").expect("lookup");
     assert!(lookup.contains("Last build"));
+}
+
+#[test]
+fn lookup_draws_the_recorded_history() {
+    let (kind, history) = asset("/assets/history.js").expect("history served");
+    assert!(kind.starts_with("text/javascript"));
+    assert!(history.contains("/api/history?metric="));
+    assert!(
+        history.contains("createElementNS"),
+        "inline SVG, no chart library"
+    );
+    for metric in [
+        "free_space",
+        "swap_used.max",
+        "memory_used.max",
+        "data_written",
+        "build_output",
+    ] {
+        assert!(history.contains(metric), "{metric}");
+    }
+    let (_, lookup) = asset("/assets/lookup.js").expect("lookup");
+    assert!(lookup.contains("historySection(key, colors)"));
 }

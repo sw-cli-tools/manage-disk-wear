@@ -867,3 +867,40 @@ async fn api_says_what_the_hub_runs_and_where_the_code_is() {
     assert!(about["build"].is_null());
     assert!(about["built_at"].is_string(), "{about}");
 }
+
+#[tokio::test]
+async fn history_needs_a_metric_and_a_hub_that_keeps_one() {
+    let (status, _, _) = get(
+        hub_api::routes::api_router(hub(two_nodes())),
+        "/api/history",
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _, body) = get(
+        hub_api::routes::api_router(hub(two_nodes())),
+        "/api/history?metric=free_space",
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "{}",
+        String::from_utf8_lossy(&body)
+    );
+    let file =
+        std::env::temp_dir().join(format!("hub-api-history-{}/h.sqlite3", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    let mut with = hub(two_nodes());
+    with.fleet = with
+        .fleet
+        .with_history(hub_history::Recorder::open(&file).expect("open"));
+    let (status, _, body) = get(
+        hub_api::routes::api_router(with),
+        "/api/history?metric=free_space&days=30",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let json: serde_json::Value = serde_json::from_slice(&body).expect("json");
+    assert_eq!(json["metric"], "free_space");
+    assert!(json["series"].as_array().is_some_and(|s| s.is_empty()));
+}

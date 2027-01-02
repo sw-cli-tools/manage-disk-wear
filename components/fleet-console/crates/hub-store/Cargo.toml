@@ -11,6 +11,7 @@ repository.workspace = true
 catalog-types.workspace = true
 self-update.workspace = true
 node-status.workspace = true
+hub-history.workspace = true
 chrono.workspace = true
 fleet-tls.workspace = true
 serde.workspace = true

@@ -57,6 +57,8 @@ From the research conversation; every step obeys these.
 - TOML over JSON everywhere state lives (config, snapshots,
   histories, job manifests, reports). JSON only at wire contracts
   that require it: `smartctl -j` output, MCP/HTTP payloads.
+  One exception, at the user's request: the hub's history of
+  indicators (HIS-1) is a SQLite file, kept to a few KB a day.
 - Component layout: `components/<name>/` is its own Cargo
   workspace of small crates. There is no root workspace (Cargo
   forbids nesting); cargo commands run inside a component

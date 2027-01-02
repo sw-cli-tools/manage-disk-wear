@@ -1,0 +1,9 @@
+number = 99
+slug = "max-history-forecast-status"
+status = "pending"
+description = "docs/features.md HIS-3, test-first: a status line per file system from the hi..."
+role = "production"
+context_files = []
+created_at = "2027-01-02T11:52:15"
+commits = []
+reserved_for = "max"

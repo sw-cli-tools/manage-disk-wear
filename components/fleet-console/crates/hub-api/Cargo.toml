@@ -17,6 +17,7 @@ console-ui.workspace = true
 fleet-tls.workspace = true
 futures-util.workspace = true
 hub-store.workspace = true
+hub-history.workspace = true
 pty-serve.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

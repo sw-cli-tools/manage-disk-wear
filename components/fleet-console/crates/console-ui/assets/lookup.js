@@ -6,6 +6,7 @@
 import { el, api, bytes } from "/assets/util.js";
 import { hostColors, hostSpan } from "/assets/colors.js";
 import { mark } from "/assets/status.js";
+import { historySection } from "/assets/history.js";
 
 const na = (v, f = (x) => x) => (v === null || v === undefined ? "n/a" : f(v));
 const pct = (part, whole) => (whole ? `${Math.round((part * 100) / whole)}%` : "n/a");
@@ -124,6 +125,8 @@ async function show(key) {
     }
   }
   if (lines.length) parts.push(el("h3", {}, "Status"), table(["What", "Level", "Reading"], lines));
+  const history = await historySection(key, colors);
+  if (history) parts.push(history);
   body.replaceChildren(...(parts.length ? parts : [el("p", { class: "muted" }, "Nothing reported for this yet.")]));
 }
 

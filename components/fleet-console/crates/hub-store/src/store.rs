@@ -11,6 +11,8 @@ use catalog_types::{FleetView, HubNode, NodeView};
 pub struct Fleet {
     hub: Arc<str>,
     nodes: Arc<RwLock<BTreeMap<String, NodeView>>>,
+    /// Where changes are recorded over time; `None` without a history.
+    history: Option<hub_history::Recorder>,
 }
 
 impl Fleet {
@@ -43,6 +45,7 @@ impl Fleet {
         Self {
             hub: Arc::from(hub),
             nodes: Arc::new(RwLock::new(nodes)),
+            history: None,
         }
     }
 
@@ -72,7 +75,26 @@ impl Fleet {
                 view.error = Some(why);
             }
         }
+        if let (Some(history), Ok(at)) = (&self.history, chrono::DateTime::parse_from_rfc3339(now))
+        {
+            // The history is a record, not the fleet: a failed write is
+            // reported and the pull still counts.
+            if let Err(why) = history.record(view, at.timestamp()) {
+                eprintln!("fleetctl: {why}");
+            }
+        }
         Some(view.clone())
+    }
+
+    /// This fleet, recording every pull into `history`.
+    pub fn with_history(mut self, history: hub_history::Recorder) -> Self {
+        self.history = Some(history);
+        self
+    }
+
+    /// The history this fleet records into, if any.
+    pub fn history(&self) -> Option<&hub_history::Recorder> {
+        self.history.as_ref()
     }
 
     /// The whole fleet at time `now`, nodes in name order.

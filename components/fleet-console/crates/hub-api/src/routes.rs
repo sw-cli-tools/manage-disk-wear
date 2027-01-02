@@ -99,6 +99,52 @@ pub fn api_router(hub: Hub) -> Router {
         )
         .route("/api/models/{node}", get(crate::models::inventory))
         .route("/api/gpu/{node}", get(crate::models::gpu))
+        // `GET /api/history?metric=free_space[&node=max][&days=90]`: the
+        // recorded lines of one metric (HIS-1), with capacity, forecast
+        // and rate; 400 without a metric, 404 on a hub with no history.
+        .route(
+            "/api/history",
+            get(
+                |State(hub): State<Hub>,
+                 axum::extract::Query(q): axum::extract::Query<
+                    std::collections::HashMap<String, String>,
+                >| async move {
+                    let Some(metric) = q.get("metric").cloned() else {
+                        let body =
+                            serde_json::json!({ "error": "name a metric: ?metric=free_space" });
+                        return (StatusCode::BAD_REQUEST, Json(body)).into_response();
+                    };
+                    let Some(history) = hub.fleet.history().cloned() else {
+                        let body = serde_json::json!({ "error": "this hub keeps no history" });
+                        return (StatusCode::NOT_FOUND, Json(body)).into_response();
+                    };
+                    let days: i64 = q
+                        .get("days")
+                        .and_then(|d| d.parse().ok())
+                        .unwrap_or(90)
+                        .clamp(1, 3650);
+                    let node = q.get("node").cloned();
+                    let now = chrono::Local::now().timestamp();
+                    let read = tokio::task::spawn_blocking(move || {
+                        history
+                            .graph(&metric, node.as_deref(), now - days * 86_400, now)
+                            .map(|s| (metric, s))
+                    });
+                    match read.await {
+                        Ok(Ok((metric, series))) => Json(
+                            serde_json::json!({ "metric": metric, "now": now, "series": series }),
+                        )
+                        .into_response(),
+                        Ok(Err(why)) => (
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            Json(serde_json::json!({ "error": why })),
+                        )
+                            .into_response(),
+                        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                    }
+                },
+            ),
+        )
         .route("/api/servers/{node}", get(crate::models::servers))
         .route(
             "/api/servers/{node}/{server}/{action}",

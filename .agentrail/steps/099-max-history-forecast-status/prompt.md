@@ -1,0 +1,1 @@
+docs/features.md HIS-3, test-first: a status line per file system from the history's free-space forecast (hub_history::query::full_in_days over 30 days): yellow when full within 60 days, red within 14, green otherwise, gray without enough history; thresholds in config/status.toml. Shown in Status and in Look up. Check on max.

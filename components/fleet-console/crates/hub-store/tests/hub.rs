@@ -460,3 +460,22 @@ fn fleet_status_counts_what_is_current_and_judges_reachability() {
         "{text}"
     );
 }
+
+#[test]
+fn a_hub_records_history_where_its_configuration_says() {
+    let dir = tmp("history-file");
+    let file = dir.join("elsewhere").join("history.sqlite3");
+    let config = HubSection {
+        history_file: Some(file.clone()),
+        ..hub(&dir, vec![])
+    };
+    let (fleet, problems) = open("max", &config);
+    assert!(problems.is_empty(), "{problems:?}");
+    assert!(fleet.history().is_some());
+    assert!(file.exists());
+    let (_, _) = open("max", &hub(&dir, vec![]));
+    assert!(
+        dir.join("history.sqlite3").exists(),
+        "default: beside the cache"
+    );
+}

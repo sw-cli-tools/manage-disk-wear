@@ -15,10 +15,24 @@ const PULL_TIMEOUT: Duration = Duration::from_secs(5);
 pub type Written = HashMap<String, Instant>;
 
 /// A fleet for this hub configuration, seeded from its cache.
-/// Returns the problems met reading the cache.
+/// Returns the problems met reading the cache. Pulls are recorded in
+/// `history.sqlite3` (`history_file`, by default beside the cache
+/// directory; HIS-1).
 pub fn open(hub_name: &str, config: &HubSection) -> (Fleet, Vec<String>) {
-    let (cached, problems) = crate::cache::load_all(&config.cache_dir);
-    (Fleet::new(hub_name, &config.nodes, cached), problems)
+    let (cached, mut problems) = crate::cache::load_all(&config.cache_dir);
+    let fleet = Fleet::new(hub_name, &config.nodes, cached);
+    // The history sits beside the cache directory, not in it.
+    let file = config
+        .history_file
+        .clone()
+        .unwrap_or_else(|| config.cache_dir.with_file_name("history.sqlite3"));
+    match hub_history::Recorder::open(&file) {
+        Ok(history) => (fleet.with_history(history), problems),
+        Err(why) => {
+            problems.push(why);
+            (fleet, problems)
+        }
+    }
 }
 
 /// Pull every configured node once and record the results. A

@@ -48,6 +48,8 @@ ca_file = "config/fleet-ca.crt"
 poll_secs = 60
 cache_dir = "state/hub"
 cache_write_secs = 900
+# History of key indicators (HIS-1), outside the checkout.
+history_file = "/Users/mike/.local/share/fleetctl/history.sqlite3"
 
 [[hub.nodes]]
 name = "max"
