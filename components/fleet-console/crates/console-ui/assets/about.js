@@ -40,7 +40,9 @@ async function open() {
   const a = answer.ok ? answer.data : {};
   build.textContent = `build(${a.hub ?? "?"} ${a.commit ?? "unstaged"} ${a.built_at ?? "unknown time"})`;
   build.title = `fleetctl ${a.build ?? "not a staged build"}, compatibility ${a.compat ?? "?"}`;
-  repo.replaceChildren("Source: ", a.repository ? el("a", { href: a.repository, target: "_blank", rel: "noopener" }, a.repository) : "unknown", a.repository ? [" (", el("a", { href: `${a.repository}/blob/main/LICENSE`, target: "_blank", rel: "noopener" }, "LICENSE"), ")"] : "");
+  const link = (href, text) => el("a", { href, target: "_blank", rel: "noopener" }, text);
+  const parts = a.repository ? [link(a.repository, a.repository), " (", link(`${a.repository}/blob/main/LICENSE`, "LICENSE"), ")"] : ["unknown"];
+  repo.replaceChildren("Source: ", ...parts);
 }
 
 /** Wire the header's About button. */
