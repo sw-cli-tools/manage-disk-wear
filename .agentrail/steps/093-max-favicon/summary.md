@@ -1,0 +1,1 @@
+SVG favicon (magnifier over dots in the host colors, dark rounded square), served as image/svg+xml and linked from the page; also a 28 px logo at the top right of the header bar on every view. Checked: rendered preview, served by max, logo visible in Chrome at https://max.local:7600. Not checked: the tab icon itself (the screenshot shows the page, not the tab strip).
