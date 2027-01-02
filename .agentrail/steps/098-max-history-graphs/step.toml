@@ -1,0 +1,9 @@
+number = 98
+slug = "max-history-graphs"
+status = "pending"
+description = "History of key indicators, graphed (test-first). The hub records samples in s..."
+role = "production"
+context_files = []
+created_at = "2027-01-02T11:33:02"
+commits = []
+reserved_for = "max"
