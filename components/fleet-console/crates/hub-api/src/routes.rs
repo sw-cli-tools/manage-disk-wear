@@ -62,6 +62,35 @@ pub fn api_router(hub: Hub) -> Router {
                 }
             }),
         )
+        // `GET /api/about`: what the hub runs (for the console's About):
+        // its name, its staged build, when that binary was made, the
+        // compatibility number, and where the code is.
+        .route(
+            "/api/about",
+            get(|State(hub): State<Hub>| async move {
+                let exe = std::env::current_exe().and_then(std::fs::canonicalize).ok();
+                let made = exe
+                    .and_then(|p| std::fs::metadata(p).ok())
+                    .and_then(|m| m.modified().ok());
+                let built_at = made.map(|t| {
+                    chrono::DateTime::<chrono::Local>::from(t)
+                        .to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
+                });
+                let build = self_update::version::running();
+                let commit = build
+                    .as_deref()
+                    .and_then(self_update::version::commit_of)
+                    .map(str::to_string);
+                Json(serde_json::json!({
+                    "hub": hub.fleet.view("").hub,
+                    "build": build,
+                    "commit": commit,
+                    "built_at": built_at,
+                    "compat": self_update::version::COMPAT,
+                    "repository": "https://github.com/sw-cli-tools/manage-disk-wear",
+                }))
+            }),
+        )
         .route("/api/sessions/{node}", get(crate::sessions::node_sessions))
         .route("/api/agents/{node}", get(crate::sessions::choices))
         .route(

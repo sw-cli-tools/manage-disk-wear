@@ -1,0 +1,9 @@
+number = 96
+slug = "max-lookup-about"
+status = "pending"
+description = "Header lookup field with completion over the stats and checks tracked (swap, ..."
+role = "production"
+context_files = []
+created_at = "2027-01-02T09:37:18"
+commits = []
+reserved_for = "max"

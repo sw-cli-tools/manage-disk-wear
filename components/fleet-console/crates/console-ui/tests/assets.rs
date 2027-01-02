@@ -4,7 +4,7 @@
 use console_ui::asset;
 
 /// The files written for this project (not the vendored ones).
-const OWN: [&str; 16] = [
+const OWN: [&str; 18] = [
     "/",
     "/assets/app.css",
     "/assets/app.js",
@@ -21,6 +21,8 @@ const OWN: [&str; 16] = [
     "/assets/launch.js",
     "/assets/status.js",
     "/assets/status-node.js",
+    "/assets/lookup.js",
+    "/assets/about.js",
 ];
 
 /// Every `/assets/...` path a file names.
@@ -292,4 +294,39 @@ fn systems_shows_swap_allocated_and_used() {
     let (_, systems) = asset("/assets/systems.js").expect("systems");
     assert!(systems.contains("h.swap_total_bytes") && systems.contains("h.swap_used_bytes"));
     assert!(systems.contains("used of"));
+}
+
+#[test]
+fn the_header_looks_up_a_stat_across_systems() {
+    let (_, index) = asset("/").expect("index");
+    assert!(
+        index.contains(r#"list="lookup-keys""#) && index.contains(r#"<datalist id="lookup-keys">"#)
+    );
+    let (_, lookup) = asset("/assets/lookup.js").expect("lookup served");
+    for key in [
+        "\"swap\"",
+        "\"memory\"",
+        "\"uptime\"",
+        "\"wear-used\"",
+        "\"free-space\"",
+        "\"gpu-memory\"",
+        "\"build\"",
+    ] {
+        assert!(lookup.contains(key), "{key}");
+    }
+    // Every status indicator is offered too, from /api/status.
+    assert!(lookup.contains("/api/status"));
+    let (_, app) = asset("/assets/app.js").expect("app");
+    assert!(app.contains("/assets/lookup.js") && app.contains("/assets/about.js"));
+}
+
+#[test]
+fn the_about_dialog_names_the_build_copyright_and_license() {
+    let (_, index) = asset("/").expect("index");
+    assert!(index.contains(r#"<button id="about" type="button">About</button>"#));
+    let (_, about) = asset("/assets/about.js").expect("about served");
+    assert!(about.contains("/api/about"));
+    assert!(about.contains("build(${"));
+    assert!(about.contains("Copyright (c) 2026 Michael A Wright"));
+    assert!(about.contains("MIT"));
 }

@@ -851,3 +851,19 @@ async fn api_starts_and_follows_a_node_update() {
         StatusCode::NOT_FOUND
     );
 }
+
+#[tokio::test]
+async fn api_says_what_the_hub_runs_and_where_the_code_is() {
+    let (status, _, body) = get(api_router(hub(two_nodes())), "/api/about").await;
+    assert_eq!(status, StatusCode::OK);
+    let about: serde_json::Value = serde_json::from_slice(&body).expect("json");
+    assert_eq!(about["hub"], "large12");
+    assert_eq!(about["compat"], self_update::version::COMPAT);
+    assert_eq!(
+        about["repository"],
+        "https://github.com/sw-cli-tools/manage-disk-wear"
+    );
+    // A test binary is no staged build: no build name, but a time.
+    assert!(about["build"].is_null());
+    assert!(about["built_at"].is_string(), "{about}");
+}

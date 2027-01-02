@@ -19,8 +19,11 @@
     <a href="#/terminal" data-view="terminal">Terminal</a>
   </nav>
   <span class="spacer"></span>
+  <input id="lookup" type="search" list="lookup-keys" placeholder="Look up: swap, wear, space..." aria-label="Look up a stat or check across every system" autocomplete="off">
+  <datalist id="lookup-keys"></datalist>
   <span id="status" class="status" role="status"></span>
   <button id="refresh" type="button">Refresh</button>
+  <button id="about" type="button">About</button>
   <img class="logo" src="/assets/favicon.svg" alt="" width="28" height="28">
 </header>
 <main id="view" tabindex="-1"></main>
