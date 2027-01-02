@@ -107,6 +107,12 @@ pub struct BuildDir {
     pub triple: Option<String>,
     /// On-disk size of this directory in bytes.
     pub bytes: u64,
+    /// When it was last built (RFC 3339, local time): the newest
+    /// modification time of the directory, the files beside `deps/`
+    /// (a build rewrites its binaries) and its `deps`, `.fingerprint`
+    /// and `incremental` directories. `None` from an older scanner.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub built_at: Option<String>,
 }
 
 /// Agentrail saga and current step of a checkout.

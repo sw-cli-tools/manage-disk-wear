@@ -309,3 +309,36 @@ fn sizes_from_an_earlier_scan_carry_over_until_measured_again() {
     project_scan::scan::carry_sizes(&mut new, &[]);
     assert!(new[0].usage.is_none());
 }
+
+#[test]
+fn each_build_directory_says_when_it_was_last_built() {
+    let root = tmp("built-at");
+    let path = repo(&root, "proj");
+    let target = path.join("target");
+    write(&target.join("CACHEDIR.TAG"), 10);
+    write(&target.join("debug/deps/proj-abc"), 1_000);
+    write(&target.join("debug/proj"), 1_000);
+    write(&target.join("release/deps/proj-def"), 1_000);
+    // A build rewrites the binary beside deps/: its time is the build's.
+    let binary = std::fs::File::options()
+        .write(true)
+        .open(target.join("debug/proj"))
+        .expect("binary");
+    let later = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_893_456_000); // 2030-01-01
+    binary.set_modified(later).expect("set time");
+    let (_, dirs) = measure(&path).expect("measured");
+    let debug = dirs.iter().find(|d| d.profile == "debug").expect("debug");
+    assert!(
+        debug
+            .built_at
+            .as_deref()
+            .is_some_and(|t| t.starts_with("2029-12-31") || t.starts_with("2030-01-01")),
+        "{debug:?}"
+    );
+    let release = dirs
+        .iter()
+        .find(|d| d.profile == "release")
+        .expect("release");
+    let year = release.built_at.as_deref().expect("release built_at");
+    assert!(year.starts_with("20") && year < "2030", "{release:?}");
+}

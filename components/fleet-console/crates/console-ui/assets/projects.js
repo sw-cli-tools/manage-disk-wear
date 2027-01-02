@@ -2,7 +2,7 @@
 // search, sort, and filters. The view state lives in the URL hash
 // so a filtered view can be bookmarked (PRJ-1..4).
 
-import { el, bytes, day, readState, writeState, agentText } from "/assets/util.js";
+import { el, bytes, day, ago, readState, writeState, agentText } from "/assets/util.js";
 import { openClean } from "/assets/clean.js";
 import { openLaunch } from "/assets/launch.js";
 import { perHost } from "/assets/colors.js";
@@ -13,6 +13,7 @@ const COLUMNS = [
   { key: "agent", label: "Agent / model", get: (r) => r.agentText, cell: agentCell },
   { key: "total", label: "Total", get: (r) => r.total, num: true, cell: (r) => sizeCell(r, r.total) },
   { key: "build", label: "Build", get: (r) => r.build, num: true, cell: buildCell },
+  { key: "built", label: "Last build", get: (r) => r.built, num: true, cell: builtCell },
   { key: "git", label: "Git", get: (r) => r.gitText, cell: (r) => el("td", {}, el("span", { class: `tag ${r.dirty ? "warn" : r.dirty === false ? "ok" : ""}` }, r.gitText)) },
   { key: "branch", label: "Branch", get: (r) => r.branch, cell: (r) => el("td", { class: "mono" }, r.branch) },
   { key: "saga", label: "Saga / step", get: (r) => r.sagaText, cell: (r) => el("td", {}, r.sagaText || el("span", { class: "muted" }, "none")) },
@@ -34,6 +35,17 @@ function sizeCell(r, n) {
 
 /** Build output size, with the cleanup action where there is
  *  something to clean on a node that answers (CLN-3). */
+/** When the checkout was last built on its node: the newest of its
+ *  build directories. */
+function builtCell(r) {
+  if (!r.buildDirs) return el("td", { class: "num muted" }, "none");
+  if (!r.builtKnown) return el("td", { class: "num muted", title: "This node's scanner predates build times: update it" }, "unknown");
+  const stamp = new Date(r.built);
+  const pad = (n) => String(n).padStart(2, "0");
+  const text = `${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())} ${pad(stamp.getHours())}:${pad(stamp.getMinutes())}`;
+  return el("td", { class: "num", title: `Last built ${ago(stamp.toISOString())}` }, text);
+}
+
 function buildCell(r) {
   const cell = sizeCell(r, r.build);
   if (r.online && r.build > 0 && !r.measuring) {
@@ -103,6 +115,10 @@ export function rows(fleet) {
           : "",
         total: p.usage ? p.usage.total_bytes : null,
         build: p.usage ? p.usage.build_bytes : null,
+        // The newest build directory's time; null when none has one.
+        built: (p.build_dirs ?? []).map((d) => Date.parse(d.built_at ?? "")).filter((t) => !Number.isNaN(t)).reduce((a, b) => (a === null || b > a ? b : a), null),
+        builtKnown: (p.build_dirs ?? []).some((d) => d.built_at),
+        buildDirs: (p.build_dirs ?? []).length,
         measuring: Boolean(p.measuring),
         sessions: here,
         sessionsKnown: Boolean(node.sessions),

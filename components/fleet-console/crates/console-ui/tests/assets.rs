@@ -338,3 +338,12 @@ fn the_lookup_list_is_sorted_a_to_z() {
     let (_, lookup) = asset("/assets/lookup.js").expect("lookup");
     assert!(lookup.contains(".sort((a, b) => a.value.localeCompare(b.value))"));
 }
+
+#[test]
+fn projects_show_when_each_checkout_was_last_built() {
+    let (_, projects) = asset("/assets/projects.js").expect("projects");
+    assert!(projects.contains(r#"key: "built", label: "Last build""#));
+    assert!(projects.contains("d.built_at"));
+    let (_, lookup) = asset("/assets/lookup.js").expect("lookup");
+    assert!(lookup.contains("Last build"));
+}

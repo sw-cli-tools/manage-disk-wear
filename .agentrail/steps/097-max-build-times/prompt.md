@@ -1,0 +1,1 @@
+Build times per host: each build directory the project scan finds carries when it was last built (newest mtime of the profile directory, its deps and .fingerprint), each placement its newest; served to the hub, shown in the Projects view (Last build column, sortable) and in Look up's build-output. An optional field: no compatibility bump. Test-first; check on max.

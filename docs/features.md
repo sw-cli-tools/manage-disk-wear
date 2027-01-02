@@ -265,6 +265,7 @@ One table of every placement in the fleet.
 | PRJ-7 | P2 | Saved filters ("Mac placements over 5 GB of build output", "sagas idle for 14 days") |
 | PRJ-8 | P2 | Project page: placements, sessions, saga plan and step list, recent commits, open terminals |
 | PRJ-9 | P3 | Stale project report: no commits, no session, and no file changes in N days, with archive and delete suggestions |
+| PRJ-10 | P1 | Last build per checkout: each build directory carries when it was last built (newest time of the profile directory, the files beside `deps/`, and its `deps`, `.fingerprint` and `incremental` directories); Projects shows a sortable Last build column, Look up shows each node's latest. A node whose scanner predates this shows "unknown" |
 
 Usage scans read a lot of metadata. They run on a schedule, are
 cached with their scan time, and can be refreshed per placement.
