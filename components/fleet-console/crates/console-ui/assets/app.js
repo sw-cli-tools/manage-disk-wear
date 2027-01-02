@@ -7,6 +7,8 @@ import { render as renderStatus } from "/assets/status.js";
 import { render as renderModels, leave as leaveModels } from "/assets/models.js";
 import { render as renderTerminal, leave as leaveTerminal } from "/assets/terminal.js";
 import { ago } from "/assets/util.js";
+import { lookup } from "/assets/lookup.js";
+import { about } from "/assets/about.js";
 
 const VIEWS = { status: renderStatus, projects: renderProjects, systems: renderSystems, models: renderModels, terminal: renderTerminal };
 const REFRESH_MS = 30_000;
@@ -63,6 +65,7 @@ async function load() {
   fleet = await response.json();
   status.classList.remove("error");
   status.textContent = `${fleet.hub}, updated ${ago(fleet.generated_at)}`;
+  lookup(fleet);
   // Do not rebuild the page under someone typing in the search box.
   if (!typing || !view.hasChildNodes()) draw();
 }
@@ -73,6 +76,7 @@ dialog.addEventListener("close", () => {
   load();
 });
 document.getElementById("refresh").addEventListener("click", load);
+about();
 window.addEventListener("hashchange", draw);
 setInterval(load, REFRESH_MS);
 draw();
