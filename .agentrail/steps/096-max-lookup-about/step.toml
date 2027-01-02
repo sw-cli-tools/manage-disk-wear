@@ -1,9 +1,9 @@
 number = 96
 slug = "max-lookup-about"
-status = "pending"
+status = "completed"
 description = "Header lookup field with completion over the stats and checks tracked (swap, ..."
 role = "production"
 context_files = []
 created_at = "2027-01-02T09:37:18"
-commits = []
-reserved_for = "max"
+completed_at = "2027-01-02T09:54:20"
+commits = ["97ad88156dcbbbbd6418adf54a47729e08944dc2"]

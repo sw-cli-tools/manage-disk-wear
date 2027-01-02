@@ -7,8 +7,16 @@ Categories: `feat` new capability, `fix` a bug or wrong behavior,
 `docs` documentation, `config` a node's configuration, `plan` saga
 planning, `chore` agentrail bookkeeping (a step recorded as done).
 
+
 ## 2027-01-02
 
+- 09:53 `feat` console: the logo at the top left, before the title
+- 09:51 `fix` console: About shows the LICENSE link as a link
+- 09:49 `feat` console: the Look up list is sorted A to Z
+- 09:41 `feat` console: Look up a stat across every system; an About dialog
+- 09:19 `chore` step 095-max-swap-status: record completion
+- 09:18 `feat` status: swap green when unused, yellow up to half, red above half
+- 09:12 `docs` README: intro, screenshots, summary, status, build, usage, copyright, license
 - 09:03 `chore` step 094-max-readme-screenshots: record completion
 - 09:03 `docs` README: a screenshot of each console view
 - 08:58 `chore` step 093-max-favicon: record completion
@@ -18,7 +26,7 @@ planning, `chore` agentrail bookkeeping (a step recorded as done).
 ## 2027-01-01
 
 - 08:31 `feat` beast48: the hub reaches max, large12 and super by .local name
-- 08:26 `feat` max: reach the hub's nodes by name, not DHCP address
+- 08:26 `config` max: reach the hub's nodes by name, not DHCP address
 
 ## 2026-12-30
 
@@ -29,14 +37,14 @@ planning, `chore` agentrail bookkeeping (a step recorded as done).
 - 20:09 `feat` name a Mac's internal drive by its volumes (APFS physical store)
 - 16:09 `chore` steps 084, 085, 086, 089 (max): record completion
 - 16:07 `feat` fleet: judge nodes by a compatibility number; skip builds with no code
-- 15:55 `feat` max: updating from the console's Update button on
+- 15:55 `config` max: updating from the console's Update button on
 - 15:47 `chore` step 088-large12-update-restart-check: record completion
 - 15:47 `chore` steps 068-super-tls-files, 074-super-tls-ca-spare: record completion
 - 15:47 `docs` docs/super/tls.md: certificate, https serving and CA spare checked on super
-- 15:46 `feat` super: updating from the console's Update button on
+- 15:46 `config` super: updating from the console's Update button on
 - 15:17 `chore` step 087-large12-fleetctl-update: record completion; step 088-large12-update-restart-check
 - 15:16 `feat` large12: [update] section, so the Update button and fleetctl update restart this node themselves
-- 15:02 `feat` beast48: updating from the console's Update button on
+- 15:02 `config` beast48: updating from the console's Update button on
 - 14:56 `feat` console: an Update button per node in Systems, through the hub
 - 14:52 `feat` status: each node reports its build; the hub flags node or hub behind
 - 14:38 `feat` fleetctl update: update this node from the command line
