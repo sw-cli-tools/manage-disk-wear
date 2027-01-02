@@ -1,0 +1,1 @@
+On beast48: the hub reaches max, large12 and super by .local name in config/nodes/beast48.toml instead of DHCP addresses (max moved from 192.168.1.96 to .229 on 2027-01-01 and the hub lost it). Each name must resolve here and be in that node's certificate. Restart fleetctl.service and check the hub shows all four nodes online.
