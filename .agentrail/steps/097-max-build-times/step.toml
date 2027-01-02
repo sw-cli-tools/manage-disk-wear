@@ -1,9 +1,9 @@
 number = 97
 slug = "max-build-times"
-status = "pending"
+status = "completed"
 description = "Build times per host: each build directory the project scan finds carries whe..."
 role = "production"
 context_files = []
 created_at = "2027-01-02T11:10:37"
-commits = []
-reserved_for = "max"
+completed_at = "2027-01-02T11:21:22"
+commits = ["d02452d535159311196eddfc1c46eb20a129d8b6"]
