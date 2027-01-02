@@ -1,0 +1,9 @@
+number = 75
+slug = "max-fleetctl-launcher"
+status = "completed"
+description = "On max (macOS), test-first: a stable launcher so macOS Local Network permissi..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T11:45:24"
+completed_at = "2026-12-28T10:25:11"
+commits = ["01e1dea03d4c6a60d5b6a1054e44d48b651bc4e0"]

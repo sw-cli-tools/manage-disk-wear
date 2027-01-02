@@ -1,0 +1,12 @@
+??       Ss   /sbin/launchd
+??       Ss   /usr/libexec/logd
+ttys010  Ss   -zsh
+ttys010  S+   claude --model sonnet
+ttys013  Ss+  -zsh
+ttys014  Ss   -zsh
+ttys014  S+   codex -m gpt-5
+ttys015  Ss   -zsh
+ttys015  S+   opencode -m anthropic/claude-sonnet-4
+ttys016  Ss   -zsh
+ttys016  S+   node /opt/homebrew/bin/gemini --model=gemini-2.5-pro
+ttys016  S+   /opt/homebrew/Cellar/node/26.7.0/bin/node --max-old-space-size=32768 /opt/homebrew/bin/gemini --model=gemini-2.5-pro

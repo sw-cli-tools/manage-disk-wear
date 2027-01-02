@@ -1,0 +1,1 @@
+README: a screenshot of each console view (Status, Projects, Systems, Models, Terminal) taken in Chrome on max's hub, committed under docs/images/, with a short line each. The user confirmed nothing shown is sensitive; never the token dialog.

@@ -1,0 +1,69 @@
+# Node manager configuration for large12 (schema in
+# components/fleet-catalog/crates/catalog-types/src/config.rs).
+# One file per node: copy config/node.toml and edit.
+
+[node]
+name = "large12"                   # same name as config/fleet.toml [host]
+role = "arch"                      # arch | mac | cloud (optional)
+
+# Where project checkouts live on this node. A directory holding
+# `.git` is a placement; the search does not look inside one for
+# more, never follows symlinks, and skips hidden directories.
+[scan]
+roots = ["/disk1/github"]
+max_depth = 6                      # directory levels below a root
+skip = ["target", "node_modules"]  # names never entered
+
+# Where wearctl stores this node's drive snapshots (optional;
+# relative paths are relative to where fleetctl runs). Without
+# this section `fleetctl system` lists no drive wear.
+[wear]
+snapshots = "snapshots"
+
+# How `fleetctl serve` (the node manager) listens. Everything it
+# serves is read-only. Without a token file it refuses any
+# address that is not loopback; to serve the LAN, bind the private
+# interface and name a file holding a long random token (keep
+# that file out of the repository).
+[serve]
+bind = "0.0.0.0:7600"
+token_file = "/home/mike/.config/fleetctl/token"
+# TLS since 2026-12-28 (docs/plan.md, "TLS rollout"): this
+# machine's certificate from the fleet CA, and its key.
+tls_cert = "/home/mike/.config/fleetctl/large12.crt"
+tls_key = "/home/mike/.config/fleetctl/large12.key"
+refresh_secs = 300                 # seconds between background scans
+
+# large12 is also the fleet hub: it serves the console and pulls
+# the other nodes (docs/fleet-setup.md stages 3+). The self entry
+# covers this machine's own node manager.
+[hub]
+enabled = true
+# Trust for https:// nodes: the fleet CA's public certificate.
+ca_file = "config/fleet-ca.crt"
+
+[[hub.nodes]]
+name = "large12"
+url = "https://127.0.0.1:7600"
+token_file = "/home/mike/.config/fleetctl/token"
+
+# Browser terminals: a shell on this machine for anyone who holds
+# its token and can reach its port. Enabled 2026-12-27 at the
+# owner's word, first over plain HTTP; since 2026-12-28 this
+# machine serves TLS, so the token and keystrokes are encrypted.
+[terminal]
+enabled = true
+
+# fleetctl update and the console's Update button: pull, build and
+# restart this node. remote = true lets anyone who holds this
+# node's token start one. After staging, the node manager exits
+# with status 75 and systemd (Restart=on-failure) starts the new
+# build through `current`, so no sudo and no owner are needed.
+# Builds staged by hand through 6e0847e are under releases/; this
+# puts new ones beside it as <version>-<commit>/ and points
+# `current` at them, which is what the systemd unit runs.
+[update]
+repo = "/disk1/github/sw-cli-tools/manage-disk-wear"
+cargo = "/home/mike/.cargo/bin/cargo"
+install = "/home/mike/.local/fleetctl"
+remote = true

@@ -10,6 +10,7 @@ fn device(kind: Option<DeviceKind>) -> DeviceConfig {
         path: "/dev/test".to_owned(),
         kind,
         extra_args: Vec::new(),
+        manufactured: None,
     }
 }
 

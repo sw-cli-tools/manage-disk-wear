@@ -1,0 +1,9 @@
+number = 37
+slug = "large12-fleet-hub"
+status = "pending"
+description = "On large12, after the node managers are up (the <host>-fleet-node steps): mak..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T23:32:34"
+commits = []
+reserved_for = "large12"

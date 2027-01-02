@@ -1,0 +1,86 @@
+# Node manager configuration for max (schema in
+# components/fleet-catalog/crates/catalog-types/src/config.rs).
+# One file per node: copy config/node.toml and edit.
+
+[node]
+name = "max"                       # same name as config/fleet.toml [host]
+role = "mac"                       # arch | mac | cloud (optional)
+
+# Where project checkouts live on this node. A directory holding
+# `.git` is a placement; the search does not look inside one for
+# more, never follows symlinks, and skips hidden directories.
+[scan]
+roots = ["/Users/mike/github"]
+max_depth = 6                      # directory levels below a root
+skip = ["target", "node_modules"]  # names never entered
+
+# Where wearctl stores this node's drive snapshots (optional;
+# relative paths are relative to where fleetctl runs). Without
+# this section `fleetctl system` lists no drive wear.
+[wear]
+snapshots = "snapshots"
+
+# How `fleetctl serve` (the node manager) listens. Everything it
+# serves is read-only. Without a token file it refuses any
+# address that is not loopback; to serve the LAN, bind the private
+# interface and name a file holding a long random token (keep
+# that file out of the repository).
+[serve]
+bind = "0.0.0.0:7600"              # every interface; needs the token (ISSUE-9)
+token_file = "/Users/mike/.config/fleetctl/token"
+# TLS since 2026-12-28 (docs/plan.md, "TLS rollout"): this
+# machine's certificate from the fleet CA, and its key.
+tls_cert = "/Users/mike/.config/fleetctl/max.crt"
+tls_key = "/Users/mike/.config/fleetctl/max.key"
+refresh_secs = 3600                # a full scan takes about 5 min here
+
+# Model directories of this node (docs/fleet-setup.md, Models
+# and GPUs).
+[models]
+config = "config/models/max.toml"
+
+# Hub mode (docs/fleet-setup.md, Every machine a hub). large12
+# joins once it serves the LAN (step max-fleet-hub).
+[hub]
+enabled = true
+# Trust for https:// nodes: the fleet CA's public certificate.
+ca_file = "config/fleet-ca.crt"
+poll_secs = 60
+cache_dir = "state/hub"
+cache_write_secs = 900
+
+[[hub.nodes]]
+name = "max"
+url = "https://127.0.0.1:7600"
+token_file = "/Users/mike/.config/fleetctl/token"
+
+[[hub.nodes]]
+name = "super"
+url = "https://super:7600"       # by name: DHCP addresses change
+token_file = "/Users/mike/.config/fleetctl/super.token"
+
+[[hub.nodes]]
+name = "beast48"
+url = "https://beast48:7600"     # (beast48.local resolves to another interface)
+token_file = "/Users/mike/.config/fleetctl/beast48.token"
+
+[[hub.nodes]]
+name = "large12"
+url = "https://large12:7600"
+token_file = "/Users/mike/.config/fleetctl/large12.token"
+
+# Browser terminals: a shell on this machine for anyone who holds
+# its token and can reach its port. Enabled 2026-12-27 at the
+# owner's word, first over plain HTTP; since 2026-12-28 this
+# machine serves TLS, so the token and keystrokes are encrypted.
+[terminal]
+enabled = true
+# launchd gives no Homebrew PATH, so name tmux here.
+tmux = "/opt/homebrew/bin/tmux"
+
+# fleetctl update and the console's Update button (docs/fleet-setup.md).
+[update]
+repo = "/Users/mike/github/sw-cli-tools/manage-disk-wear"
+cargo = "/Users/mike/.cargo/bin/cargo"
+install = "/Users/mike/fleetctl"
+remote = true

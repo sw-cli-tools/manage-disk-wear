@@ -1,0 +1,22 @@
+# Models configuration of max (MacBook Pro M1 Max). Copied from
+# config/models.toml; see that file for every field.
+#
+# No kinds are declared: none of these models' kinds is certain
+# from its name, so all are listed as "unknown".
+
+# Hugging Face hub cache (huggingface-cli, mlx-lm, llama.cpp -hf).
+[[roots]]
+path = "/Users/mike/.cache/huggingface/hub"
+
+# Loose GGUF downloads.
+[[roots]]
+path = "/Users/mike/tmp-hf"
+
+# Ollama's store: blobs/sha256-* and manifests/. Not recognized
+# by the inventory yet (docs/max/models.md).
+[[roots]]
+path = "/Users/mike/.ollama/models"
+
+# No nvidia-smi on a Mac: fleetctl gpu reports no telemetry.
+[gpu]
+nvidia_smi = "nvidia-smi"

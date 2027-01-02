@@ -1,0 +1,35 @@
+[package]
+name = "fleetctl"
+description = "Node manager and CLI for the fleet console: projects, sagas, disk usage."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+self-update.workspace = true
+build-clean.workspace = true
+catalog-types.workspace = true
+chrono.workspace = true
+clap.workspace = true
+fleet-tls.workspace = true
+gpu-facts.workspace = true
+model-inventory.workspace = true
+model-serve.workspace = true
+host-status.workspace = true
+node-api.workspace = true
+node-facts.workspace = true
+node-status.workspace = true
+project-scan.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+session-catalog.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+build-clean.workspace = true
+
+[build-dependencies]
+chrono.workspace = true
+hostname.workspace = true

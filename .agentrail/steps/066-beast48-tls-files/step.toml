@@ -1,0 +1,9 @@
+number = 66
+slug = "beast48-tls-files"
+status = "completed"
+description = "On beast48, after large12-tls-ca and after the user has copied this machine's..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T19:15:00"
+completed_at = "2026-12-28T08:47:59"
+commits = ["f7174b79be7f2948b2b6e9c61d14f0cbdd68a659"]

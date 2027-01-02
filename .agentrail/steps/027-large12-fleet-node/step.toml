@@ -1,0 +1,9 @@
+number = 27
+slug = "large12-fleet-node"
+status = "completed"
+description = "On large12: bring up this machine's node manager. Stages 0 to 2 of docs/fleet..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T23:31:58"
+completed_at = "2026-12-27T09:20:40"
+commits = ["e61dfc586ea358c2702c378a281a60365b2d3cae"]

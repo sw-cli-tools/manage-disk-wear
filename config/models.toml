@@ -1,0 +1,127 @@
+# Models configuration of one node: where it keeps downloaded
+# models, what kind they are, and how its GPUs are read
+# (docs/features.md LLM-1, LLM-2, GPU-1). Name this file in the
+# node configuration:
+#
+#   [models]
+#   config = "config/models/<host>.toml"
+#
+# `fleetctl models` and the console's Models view list every
+# model under the roots: GGUF, safetensors, ONNX, PyTorch and
+# whisper.cpp ggml files, model directories (config.json beside
+# weights, or a model_index.json pipeline), and Hugging Face hub
+# cache entries (models--org--name). Nothing is written and
+# symlinks are not followed.
+
+# A model's kind cannot be read from its files, so it is only
+# what is declared here: per root, or by a rule. Anything else is
+# listed as "unknown". Kinds: coding-llm, chat-llm, tts,
+# text-to-image, text-to-video, speech-to-text, embedding.
+
+[[roots]]
+path = "/disk2/models/llm"
+kind = "chat-llm"
+# max_depth = 8     # directory levels searched below the root
+
+[[roots]]
+path = "/disk2/models/tts"
+kind = "tts"
+
+[[roots]]
+path = "/home/example/.cache/huggingface/hub"
+
+# Rules are checked before a root's kind; the first one whose
+# text is in the model's path (ignoring case) wins.
+[[rules]]
+contains = "coder"
+kind = "coding-llm"
+
+[[rules]]
+contains = "whisper"
+kind = "speech-to-text"
+
+# GPU telemetry comes from nvidia-smi in query mode. A node
+# without it (a Mac, for now) reports "no GPU telemetry".
+[gpu]
+nvidia_smi = "nvidia-smi"
+
+# Model servers this node can run (docs/features.md LLM-3..5).
+# Each is a program and an argument array, one argument per
+# element; no shell reads them, so quotes, spaces and $ are plain
+# text. `fleetctl server start <name>` (or Start in the console)
+# runs it in its own tmux session, model-<name>, on the tmux
+# server this node's terminals use: it keeps running when the
+# node manager stops, and its output is that session's console.
+#
+# name:                letters, digits, - and _
+# cwd, [servers.env]:  optional start directory and environment
+# model:               the model it serves (shown, not passed on)
+# port:                the local port it listens on
+# health_url:          plain http:// URL answering 2xx when ready;
+#                      without it the port is tried; without
+#                      either the state is only "running"
+# expected_memory_mib: shown beside the memory it holds
+# start_secs:          how long a failing check means "starting"
+#                      and not "failing" (default 120)
+
+# [[servers]]
+# name = "qwen4"
+# program = "/usr/bin/llama-server"
+# args = ["-m", "/disk2/models/llm/qwen4-coder-q5.gguf", "--port", "8081", "-ngl", "99"]
+# model = "/disk2/models/llm/qwen4-coder-q5.gguf"
+# port = 8081
+# health_url = "http://127.0.0.1:8081/health"
+# expected_memory_mib = 22000
+# [servers.env]
+# CUDA_VISIBLE_DEVICES = "0"
+
+# Starting and stopping from the console is off unless this is
+# set; without it only `fleetctl server` on this node does.
+# [control]
+# remote = true
+
+# Agent CLIs a session can be launched with from the console
+# (docs/features.md PTY-5), and the models they can be pointed
+# at (CAT-6). "Launch" on a Projects row starts the agent in
+# that checkout, in a new tmux session named <directory>-<agent>,
+# and records agent, model, provider and where the model runs on
+# the session, so the catalog shows them as declared. Launching
+# needs [terminal] enabled = true in the node configuration.
+#
+# An agent is a program and an argument array; no shell reads
+# them. In args and env values, {model} and {url} stand for the
+# chosen endpoint's model and url; an agent that uses {model}
+# cannot be launched without an endpoint.
+#
+# An endpoint: name (shown in the dialog), model (given to the
+# agent and declared; default: the name; for a local model use
+# the model server's name so the session shows under "Used by"),
+# provider, runs_on ("cloud" or a fleet node), url, agents (which
+# agents may use it; none listed means any), and [endpoints.env].
+# Environment values are not served over HTTP; still, keep API
+# keys out of this file: let the CLI use its own login.
+
+# [[agents]]
+# name = "claude"
+# program = "claude"
+
+# [[agents]]
+# name = "opencode"
+# program = "opencode"
+# args = ["--model", "{model}"]
+
+# [[endpoints]]
+# name = "qwen4"
+# provider = "llama.cpp"
+# runs_on = "beast48"
+# url = "http://beast48:8081/v1"
+# agents = ["opencode"]
+# [endpoints.env]
+# OPENAI_BASE_URL = "{url}"
+
+# [[endpoints]]
+# name = "fable"
+# model = "claude-fable-5-2"
+# provider = "Anthropic"
+# runs_on = "cloud"
+# agents = ["claude"]

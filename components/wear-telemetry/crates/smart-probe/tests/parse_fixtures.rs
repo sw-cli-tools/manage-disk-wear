@@ -20,6 +20,7 @@ fn parse(name: &str, kind: Option<DeviceKind>) -> DriveReport {
         path: "/dev/test".to_owned(),
         kind,
         extra_args: Vec::new(),
+        manufactured: None,
     };
     normalize(&root, &device)
 }
@@ -118,6 +119,7 @@ fn missing_fields_are_named_not_guessed() {
         path: "/dev/nvme9".to_owned(),
         kind: Some(DeviceKind::Nvme),
         extra_args: Vec::new(),
+        manufactured: None,
     };
     let report = normalize(&root, &device);
     let wear = report.nvme.expect("wear object exists");
@@ -158,4 +160,32 @@ fn apple_nvme_fixture() {
     let tb = wear.data_units_written_tb.expect("TB computed");
     assert!((tb - 142.491_005_952).abs() < 1e-6, "TB was {tb}");
     assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
+}
+
+#[test]
+fn media_rotation_and_power_on_hours_come_from_the_answer() {
+    use smart_probe::Media;
+    let seen = |name: &str, kind| {
+        let r = parse(name, kind);
+        (r.media, r.rotation_rpm, r.power_on_hours)
+    };
+    assert_eq!(seen("nvme.json", None), (Media::NvmeSsd, None, Some(5398)));
+    assert_eq!(
+        seen("apple-nvme.json", Some(DeviceKind::Nvme)).0,
+        Media::NvmeSsd
+    );
+    assert_eq!(
+        seen("sata-ssd.json", None),
+        (Media::SataSsd, Some(0), Some(3220))
+    );
+    assert_eq!(
+        seen("spinning-hd.json", None),
+        (Media::HardDisk, Some(7200), Some(60243))
+    );
+    assert_eq!(
+        seen("usb-bridge.json", None).0,
+        Media::SataSsd,
+        "a bridged drive is what it reports"
+    );
+    assert_eq!(Media::Unknown.name(), None);
 }

@@ -1,0 +1,22 @@
+[package]
+name = "model-serve"
+description = "Start, stop and watch a node's model servers, each in its own tmux session."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+axum.workspace = true
+gpu-facts.workspace = true
+model-inventory.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+toml.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+http-body-util.workspace = true
+tower.workspace = true

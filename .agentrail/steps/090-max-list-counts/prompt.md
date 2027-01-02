@@ -1,0 +1,1 @@
+Projects and Models lists: a count line above each table that follows the filters (rows shown of total) with a per-host breakdown, and a row number column. Motivation: see how much work sits on max and super (SSDs not easy to replace) so it can be moved to beast48 and large12. Test-first (asset tests); check in Chrome on max.

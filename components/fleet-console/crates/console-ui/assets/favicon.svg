@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Fleet console: a magnifier over many colored things (the host colors of colors.js). -->
+  <rect width="64" height="64" rx="12" fill="#1b2440"/>
+  <g>
+    <circle cx="10" cy="10" r="4" fill="#ff6b6b"/>
+    <circle cx="22" cy="10" r="4" fill="#5fd068"/>
+    <circle cx="34" cy="10" r="4" fill="#5c9dff"/>
+    <circle cx="46" cy="10" r="4" fill="#ffd84d"/>
+    <circle cx="10" cy="22" r="4" fill="#c58cff"/>
+    <circle cx="10" cy="34" r="4" fill="#ff9f43"/>
+    <circle cx="10" cy="46" r="4" fill="#5fd068"/>
+    <circle cx="46" cy="22" r="4" fill="#ff6b6b"/>
+    <circle cx="22" cy="54" r="4" fill="#5c9dff"/>
+  </g>
+  <circle cx="28" cy="28" r="15" fill="#d8f3ff" fill-opacity="0.25"/>
+  <circle cx="23" cy="24" r="5" fill="#ffd84d"/>
+  <circle cx="34" cy="25" r="5" fill="#ff6b6b"/>
+  <circle cx="28" cy="34" r="5" fill="#5fd068"/>
+  <circle cx="28" cy="28" r="15" fill="none" stroke="#f2f2f2" stroke-width="5"/>
+  <line x1="39.5" y1="39.5" x2="56" y2="56" stroke="#ff9f43" stroke-width="8" stroke-linecap="round"/>
+</svg>

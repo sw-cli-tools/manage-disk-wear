@@ -1,0 +1,23 @@
+[package]
+name = "build-clean"
+description = "Planned, logged removal of rebuildable Cargo build output from a checkout."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+axum.workspace = true
+chrono.workspace = true
+fs2.workspace = true
+project-scan.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+http-body-util.workspace = true
+tower.workspace = true
+fs2.workspace = true

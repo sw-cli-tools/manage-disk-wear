@@ -1,0 +1,31 @@
+# Component `fleet-models`: what a node knows about local models
+# and GPUs for the fleet console (docs/features.md LLM-*, GPU-*;
+# docs/plan.md Saga 8): model inventory, GPU telemetry, and the
+# node manager routes that serve them.
+
+[workspace]
+resolver = "3"
+members = ["crates/model-inventory", "crates/gpu-facts", "crates/models-api", "crates/model-serve", "crates/host-status"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Michael A Wright"]
+repository = "https://github.com/sw-cli-tools/manage-disk-wear"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+chrono = "0.4"
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+model-inventory = { path = "crates/model-inventory" }
+gpu-facts = { path = "crates/gpu-facts" }
+model-serve = { path = "crates/model-serve" }
+catalog-types = { path = "../fleet-catalog/crates/catalog-types" }
+node-status = { path = "../fleet-catalog/crates/node-status" }
+ureq = { version = "2", default-features = false }

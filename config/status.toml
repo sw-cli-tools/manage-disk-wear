@@ -1,0 +1,182 @@
+# Thresholds of the status indicators (docs/features.md 4.8).
+# Point a node at its copy with
+#
+#   [status]
+#   thresholds = "config/status.toml"
+#
+# in its node configuration; without that, the values below are
+# what applies (they are the built-in defaults). `fleetctl
+# status` and GET /v1/status judge by them. A key that does not
+# exist, or a value that is not a number, stops the node manager
+# from starting and names the line: a threshold is never ignored.
+#
+# This is not config/thresholds.toml: that file belongs to
+# wearctl (its alerts, pruning, RAM disk cap). The wear_used
+# limits here start out equal to its warn_pct and urgent_pct;
+# if you change one, consider the other.
+#
+# Each table gives where yellow (attention needed) and red
+# (action needed) start. Where red is the larger number, higher
+# is worse; where red is the smaller, lower is worse. A value
+# exactly on a limit takes the worse level. What is not measured
+# is gray (unknown), never green.
+
+# Percent of rated endurance consumed.
+[wear_used]
+yellow = 50.0
+red = 80.0
+
+# Wear in percentage points per month, over the history window
+# ([wear] rate_window_days in the node configuration, 30 by
+# default). 0.5 a month wears a drive out in about 16 years, 1.5
+# in about 5.5.
+[wear_rate]
+yellow = 0.5
+red = 1.5
+
+# Months until wear reaches the red limit of wear_used at the
+# current rate.
+[time_left]
+yellow = 36.0
+red = 12.0
+
+# Spare blocks: percentage points above the vendor's alarm line.
+[spare]
+yellow = 20.0
+red = 0.0
+
+# Days since the latest wear reading. A stale reading makes the
+# other indicators of the drive stale.
+[snapshot_age]
+yellow = 2.0
+red = 7.0
+
+# A drive's age against its estimated service life, in years
+# since it was made. The date is devices[].manufactured in the
+# fleet layout that wearctl snapshot reads: drives do not report
+# it and it is never guessed. A drive past its service life is
+# red even when it reports no errors.
+[service_life.hard_disk]
+yellow = 7.0
+red = 10.0
+
+[service_life.ssd]
+yellow = 8.0
+red = 12.0
+
+# Drives whose kind is not known (no S.M.A.R.T. reading).
+[service_life.other]
+yellow = 7.0
+red = 10.0
+
+# Hours a hard disk has been powered on.
+[power_on_hours]
+yellow = 40000.0
+red = 60000.0
+
+# Reallocated, pending and uncorrectable sectors, added up.
+[bad_sectors]
+yellow = 1.0
+red = 50.0
+
+# Drive temperature in degrees Celsius, from the same reading.
+[temperature]
+yellow = 60.0
+red = 70.0
+
+# Memory a new program could use, as a percentage of installed
+# memory (Linux; not read on macOS, where it shows as unknown).
+[memory]
+yellow = 15.0
+red = 5.0
+
+# Swap in use, as a percentage of the swap space: green when none is
+# used, yellow from `yellow` (any use) up to `red`, red above `red`.
+[swap]
+yellow = 0.0
+red = 50.0
+
+# Load per CPU: yellow when the 1-minute average reaches the
+# yellow limit, red when the 15-minute average reaches the red
+# one (a short burst is not an alarm).
+[load]
+yellow = 1.0
+red = 2.0
+
+# GPU memory free, percent. A GPU filled by a model server on
+# purpose will sit here: raise the limits on such a node.
+[gpu_memory]
+yellow = 10.0
+red = 3.0
+
+# GPU temperature in degrees Celsius.
+[gpu_temperature]
+yellow = 80.0
+red = 90.0
+
+# Days until this node's TLS certificate expires.
+[certificate]
+yellow = 30.0
+red = 7.0
+
+# Whether a hub reaches a node: minutes since it last answered.
+# A node named in expected_offline (a laptop that sleeps) is
+# shown as unknown while offline, not as yellow or red. Judged by
+# the hub's thresholds file, not the node's.
+[reachability]
+yellow_minutes = 10.0
+red_minutes = 1440.0
+expected_offline = []
+
+# Free space of the root file system ("/", and on macOS
+# "/System/Volumes/Data"): yellow or red when either the percent
+# or the GiB limit is crossed. The GiB limits are not applied to
+# a file system smaller than five times yellow_gib; there,
+# percent alone judges.
+[space.root]
+yellow_pct = 20.0
+red_pct = 10.0
+yellow_gib = 20.0
+red_gib = 10.0
+yellow_build_pct = 25.0
+red_build_pct = 50.0
+
+# Free space of every other file system. The build limits:
+# build output (cargo target directories and the like) as a
+# percent of the used space of its file system, which is space
+# a cleanup gives back.
+[space.other]
+yellow_pct = 15.0
+red_pct = 5.0
+yellow_gib = 20.0
+red_gib = 5.0
+yellow_build_pct = 25.0
+red_build_pct = 50.0
+
+# Overrides. A [[drive]] applies to the drives it matches: all of
+# a node (node), one drive (serial or device), or both; it may
+# set any of wear_used, wear_rate, time_left, spare,
+# snapshot_age, service_life, power_on_hours, bad_sectors,
+# temperature, and what it leaves out falls back to the tables
+# above. A later override wins over an earlier one.
+#
+# A drive that cannot be replaced deserves stricter limits:
+#
+# [[drive]]
+# node = "max"
+# wear_used = { yellow = 30.0, red = 60.0 }
+# wear_rate = { yellow = 0.25, red = 0.75 }
+
+# A [[filesystem]] is for one mount point (required), on one node
+# when node is given. It may set yellow_pct, red_pct, yellow_gib,
+# red_gib, yellow_build_pct, red_build_pct, or leave the file system out of the status:
+#
+# [[filesystem]]
+# mount_point = "/boot"
+# ignore = true
+#
+# [[filesystem]]
+# node = "beast48"
+# mount_point = "/models"
+# yellow_pct = 5.0
+# red_pct = 2.0

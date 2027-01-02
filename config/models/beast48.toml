@@ -1,0 +1,83 @@
+# Models configuration of beast48 (Arch, NVIDIA RTX 3060 12 GB).
+# Copied from config/models.toml; see that file for every field.
+# What is on disk and what fleetctl models gets right or wrong:
+# docs/beast48/models.md.
+
+# GGUF files used with llama.cpp, one directory per model.
+[[roots]]
+path = "/data2/llm/models"
+
+# Hugging Face hub cache of the llama.cpp work.
+[[roots]]
+path = "/data2/llm/hf-cache"
+
+# Default Hugging Face hub cache.
+[[roots]]
+path = "/home/mike/.cache/huggingface/hub"
+
+# Hub cache of the dory2 server (its HF_HOME). Uses shared blobs:
+# the weights live in hub/blobs, and are not counted yet.
+[[roots]]
+path = "/data/dory2-data/cache/huggingface/hub"
+
+# Large downloads.
+[[roots]]
+path = "/data/Downloads/huggingface"
+
+[[roots]]
+path = "/data/deepseek"
+
+[[roots]]
+path = "/data/tulu"
+
+# Only the files directly in this directory.
+[[roots]]
+path = "/data2/Downloads2"
+max_depth = 0
+
+# Ollama's store: blobs/sha256-* and manifests/. Not recognized
+# by the inventory yet.
+[[roots]]
+path = "/usr/share/ollama/.ollama/models"
+
+# A second, older Ollama store; the running service does not use it.
+[[roots]]
+path = "/var/lib/ollama/.ollama/models"
+
+# Kinds: only those certain from the model's name. The rest are
+# listed as "unknown". First match wins.
+# Small mtp-*.gguf files beside a model are not chat models.
+[[rules]]
+contains = "/mtp-"
+kind = "unknown"
+
+[[rules]]
+contains = "qwen3-coder"
+kind = "coding-llm"
+
+[[rules]]
+contains = "all-minilm"
+kind = "embedding"
+
+[[rules]]
+contains = "llama-3.1"
+kind = "chat-llm"
+
+[[rules]]
+contains = "deepseek-r1"
+kind = "chat-llm"
+
+[[rules]]
+contains = "gemma-4-e"
+kind = "chat-llm"
+
+[[rules]]
+contains = "qwen3-0.6b"
+kind = "chat-llm"
+
+[[rules]]
+contains = "qwen3-4b"
+kind = "chat-llm"
+
+[gpu]
+nvidia_smi = "nvidia-smi"

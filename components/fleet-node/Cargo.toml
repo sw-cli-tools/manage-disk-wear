@@ -1,0 +1,50 @@
+# Component `fleet-node`: the per-node manager and its CLI for the
+# fleet console (docs/features.md, docs/plan.md Saga 6). One
+# binary, `fleetctl`; `fleetctl serve` becomes the node manager.
+
+[workspace]
+resolver = "3"
+members = ["crates/fleetctl", "crates/node-facts", "crates/node-api", "crates/build-clean", "crates/pty-serve"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Michael A Wright"]
+repository = "https://github.com/sw-cli-tools/manage-disk-wear"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+clap = { version = "4", features = ["derive"] }
+chrono = "0.4"
+hostname = "0.4"
+catalog-types = { path = "../fleet-catalog/crates/catalog-types" }
+build-clean = { path = "crates/build-clean" }
+fs2 = "0.4"
+node-api = { path = "crates/node-api" }
+axum = { version = "0.8", features = ["ws"] }
+portable-pty = "0.9"
+pty-serve = { path = "crates/pty-serve" }
+tokio-tungstenite = "0.29"
+futures-util = "0.3"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "time", "macros", "io-util", "sync"] }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+node-facts = { path = "crates/node-facts" }
+node-status = { path = "../fleet-catalog/crates/node-status" }
+model-inventory = { path = "../fleet-models/crates/model-inventory" }
+gpu-facts = { path = "../fleet-models/crates/gpu-facts" }
+models-api = { path = "../fleet-models/crates/models-api" }
+model-serve = { path = "../fleet-models/crates/model-serve" }
+host-status = { path = "../fleet-models/crates/host-status" }
+session-catalog = { path = "../fleet-catalog/crates/session-catalog" }
+fleet-tls = { path = "../fleet-console/crates/fleet-tls" }
+hub-api = { path = "../fleet-console/crates/hub-api" }
+hub-store = { path = "../fleet-console/crates/hub-store" }
+wear-store = { path = "../wear-telemetry/crates/wear-store" }
+wear-forecast = { path = "../wear-telemetry/crates/wear-forecast" }
+drive-labels = { path = "../wear-telemetry/crates/drive-labels" }
+project-scan = { path = "../fleet-catalog/crates/project-scan" }
+self-update = { path = "../fleet-update/crates/self-update" }

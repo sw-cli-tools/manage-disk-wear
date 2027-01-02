@@ -1,0 +1,9 @@
+number = 59
+slug = "fleet-status-trends"
+status = "completed"
+description = "STA-10, test-first: a small trend line per indicator over stored history. Wea..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T18:48:01"
+completed_at = "2026-12-27T18:54:46"
+commits = ["03ca1c545d46a1b8f88a7c1309d720b53b0dade7"]

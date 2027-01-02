@@ -1,20 +1,21 @@
-# Fleet layout for manage-disk-wear (schema in
+# Fleet layout for manage-disk-wear on large12 (schema in
 # components/wear-telemetry/crates/wear-store/src/config.rs).
-# Copy and edit per node; this example describes a typical Arch
-# node with an NVMe drive and a USB-bridged SATA drive.
+# One file per host: large12 is the primary Arch node, max uses
+# config/fleet-mac.toml. Drives as of 2026-12-20 (lsblk).
 
 [host]
-name = "example-arch-node"
-role = "arch"                      # arch | mac | cloud
+name = "large12"
+role = "arch"
 
 # Drives to probe on this host, in probe order.
 [[devices]]
-path = "/dev/nvme0"
-kind = "nvme"                      # nvme | ata
+path = "/dev/nvme0n1"
+kind = "nvme"
 
 [[devices]]
 path = "/dev/sda"
 kind = "ata"
-# Extra smartctl arguments for this device only; USB bridges
-# often need a hint to pass S.M.A.R.T. through.
-extra_args = ["-d", "sat"]
+
+[[devices]]
+path = "/dev/sdb"
+kind = "ata"

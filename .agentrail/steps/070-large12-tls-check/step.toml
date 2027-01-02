@@ -1,0 +1,9 @@
+number = 70
+slug = "large12-tls-check"
+status = "pending"
+description = "On large12, after fleet-tls-cutover: pull, rebuild if needed, restart fleetct..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T19:15:00"
+commits = []
+reserved_for = "large12"

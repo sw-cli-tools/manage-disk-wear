@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- launchd agent for the fleet console node manager on max.
+     launchd starts fleet-launch, which is installed once and never
+     rebuilt in place, and fleet-launch starts fleetctl through the
+     current symlink as its child. macOS then keeps the Local
+     Network permission across fleetctl rebuilds (ISSUE-9). -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.fleetctl</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/mike/fleetctl/launcher/fleet-launch</string>
+        <string>/Users/mike/fleetctl/current/fleetctl</string>
+        <string>serve</string>
+        <string>--config</string>
+        <string>config/nodes/max.toml</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/mike/github/sw-cli-tools/manage-disk-wear</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardErrorPath</key>
+    <string>/tmp/fleetctl.err.log</string>
+</dict>
+</plist>

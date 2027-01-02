@@ -1,0 +1,9 @@
+number = 16
+slug = "fleet-saga-read"
+status = "completed"
+description = "Saga 6 step 2, test-first. Add crate saga-read to components/fleet-catalog: r..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T20:41:56"
+completed_at = "2026-12-26T20:45:34"
+commits = ["2d03ad5364ab0d0ad431135583b550588148bb75"]

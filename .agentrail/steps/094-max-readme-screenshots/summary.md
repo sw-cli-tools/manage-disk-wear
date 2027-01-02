@@ -1,0 +1,1 @@
+README section 'The console, view by view' with full-size (1512x794) screenshots of Status, Projects, Systems, Models and Terminal (picker open) under docs/images/, taken in Chrome on max's hub after the user entered the token; no token dialog in any shot.

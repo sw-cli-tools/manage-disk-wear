@@ -1,0 +1,57 @@
+# Node manager configuration for super, the 24x7 Mac Studio (schema
+# in components/fleet-catalog/crates/catalog-types/src/config.rs).
+# One file per node: copy config/node.toml and edit. Paths only:
+# the token lives outside the repository.
+
+[node]
+name = "super"                     # same name as config/fleet.toml [host]
+role = "mac"                       # arch | mac | cloud (optional)
+
+# Where project checkouts live on this node. A directory holding
+# `.git` is a placement; the search does not look inside one for
+# more, never follows symlinks, and skips hidden directories.
+[scan]
+roots = ["/Users/mike/github"]
+max_depth = 6                      # directory levels below a root
+skip = ["target", "node_modules"]  # names never entered
+
+# Where wearctl stores this node's drive snapshots (relative to
+# where fleetctl runs: the launchd agent's WorkingDirectory, the
+# repository root). Filled by
+# `wearctl snapshot --config config/fleets/super.toml`.
+[wear]
+snapshots = "snapshots"
+
+# How `fleetctl serve` (the node manager) listens. Everything it
+# serves is read-only. A non-loopback bind needs the token file,
+# which is outside the repository and readable only by its owner.
+[serve]
+bind = "0.0.0.0:7600"
+token_file = "/Users/mike/.config/fleetctl/token"
+# TLS since 2026-12-28 (docs/plan.md, "TLS rollout"): this
+# machine's certificate from the fleet CA, and its key.
+tls_cert = "/Users/mike/.config/fleetctl/super.crt"
+tls_key = "/Users/mike/.config/fleetctl/super.key"
+refresh_secs = 300                 # seconds between background scans
+
+# Downloaded models and GPU telemetry (docs/super/models.md).
+[models]
+config = "config/models/super.toml"
+
+# Browser terminals: a shell on this machine for anyone who holds
+# its token and can reach its port. Enabled 2026-12-27 at the
+# owner's word, first over plain HTTP; since 2026-12-28 this
+# machine serves TLS, so the token and keystrokes are encrypted.
+[terminal]
+enabled = true
+# launchd gives no Homebrew PATH, so name tmux here.
+tmux = "/opt/homebrew/bin/tmux"
+
+# fleetctl update and the console's Update button: pull, build and
+# restart this node. remote = true (at the owner's word, 2026-12-30)
+# lets anyone who holds this node's token start one.
+[update]
+repo = "/Users/mike/github/sw-cli-tools/manage-disk-wear"
+cargo = "/Users/mike/.cargo/bin/cargo"
+install = "/Users/mike/fleetctl"
+remote = true

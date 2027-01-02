@@ -440,6 +440,9 @@ dashboard on the always-on Arch workstation); macOS parts
 (cd components/wear-telemetry && cargo clippy --all-targets --all-features -- -D warnings)
 (cd components/wear-telemetry && cargo fmt --all && cargo fmt --all -- --check)
 (cd components/wear-telemetry && cargo test --workspace)   # one component
+# Same four commands in components/fleet-catalog,
+# components/fleet-node, components/fleet-console and
+# components/fleet-models (the fleet console; docs/features.md).
 sw-checklist                            # caps + CLI rules
 sw-markdown-checker -f "docs/*.md"      # ASCII-only markdown
 ```
@@ -457,3 +460,73 @@ close. Fix failures; never `#[allow]`.
 - New behavior is test-first (Red / Green / Refactor).
 - Snapshots and runtime state under `snapshots/` are gitignored;
   never commit collected telemetry from real machines.
+
+## Per-node work (several machines, one branch)
+
+Each machine in the fleet (large12, beast48, max, super) has its
+own agent session working this repository on the same branch at
+the same time. To keep those sessions from colliding, per-node
+work is recorded as saga steps **reserved** for the machine that
+must do them. `agentrail status` marks them `[r] ... (reserved
+for <host>)`, and their slugs start with the host name.
+
+If you are a session on one of those machines, this replaces the
+session protocol above for your reserved steps:
+
+1. `git fetch` and merge the branch first.
+2. `agentrail status`: your steps are the `[r]` lines reserved
+   for your host. Pick the lowest-numbered one that is not
+   blocked on another machine; its instruction is
+   `.agentrail/steps/NNN-<slug>/prompt.md`.
+3. Do **not** run `agentrail next`, `agentrail begin` or
+   `agentrail complete`. They act on the saga cursor in
+   `saga.toml`, which every machine shares (it sits on step
+   009); two machines moving it is a merge conflict and a wrong
+   record.
+4. Do the work. Stay in your own files where you can:
+   `config/nodes/<host>.toml`, `docs/<host>/`, and your own step
+   directories. Shared files (`docs/issues.md`, code) take small,
+   separate commits; resolve merge conflicts, never discard the
+   other side.
+5. Commit, then record the step and push:
+
+   ```bash
+   agentrail close NNN-<slug> --commit HEAD --summary "what was done, what was not, what was not checked"
+   git add .agentrail/steps/NNN-<slug>
+   git commit -m "step NNN-<slug>: record completion"
+   git fetch origin <branch> && git merge --no-edit FETCH_HEAD
+   git push origin <branch>
+   ```
+
+   `close` writes only that step's directory, so two machines
+   closing different steps never conflict.
+6. Work you discover belongs in a new step of your own, not
+   inside another step:
+
+   ```bash
+   agentrail add --slug <host>-<what> --prompt "..."
+   agentrail reserve <host>-<what> --for <host>
+   ```
+
+   Always start the slug with your host name and refer to steps
+   by slug, not number: two machines adding a step at the same
+   moment get the same number (the directories still differ, so
+   the merge is clean). `agentrail renumber --fix` repairs shared
+   numbers; leave that to the coordinating session.
+7. Never commit a token, a private key, a CA key, or collected
+   snapshots. `config/nodes/<host>.toml` holds paths, not secrets.
+
+8. If you run inside tmux, say what you are, so the fleet console
+   shows it (`docs/fleet-setup.md`, "Who works where"):
+
+   ```bash
+   target/release/fleetctl declare --config config/nodes/<host>.toml --agent <cli> --model <model> --runs-on cloud
+   ```
+
+   Declare only what you know for certain; leave the rest out.
+
+A reserved step is that machine's alone: do not close or edit a
+step reserved for another host. Steps that are not reserved
+(the cursor step 009 and the ones after it) belong to the
+coordinating session, which follows the session protocol above.
+`docs/plan.md` ("Per-node work") lists the steps and their order.

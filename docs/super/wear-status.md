@@ -18,6 +18,29 @@ refused, so it is not tracked from this host.
 
 Entries (newest first):
 
+## 2026-12-26T16:16:35-08:00
+
+- /dev/disk0 (APPLE SSD AP1024R, SN 0ba01e4403c51a13): wear 2%, spare 100%, 37.1 TB written, media errors 0, 26 C
+
+Baseline capture for step 009-fleet-wear-baseline (`wearctl
+capture`, smartctl 7.5, exit 4 as expected on Apple SSDs). Raw
+`data_units_written` 72393723 and `power_on_hours` 1595; TB uses
+the NVMe data unit of 512,000 bytes (step 007). Other counters:
+`data_units_read` 543966033 (278.5 TB), 464 power cycles, 37
+unsafe shutdowns, critical warning 0, 0 error log entries. SMART
+health passed. The external SANDISK SSD still gives no SMART
+("Operation not supported by device").
+
+Since the 2026-12-20 entry: 260632 data units (133.4 GB) written
+and 48.4 GB read, but only 4 power-on hours, while the machine
+stayed up the whole time (uptime 25 d). So `power_on_hours` on
+this Apple SSD counts active time, not wall-clock time, and GB
+per power-on hour overstates the rate (33 GB/h for this
+interval). In wall-clock terms super wrote about 22 GB per day.
+Use timestamps between entries, not power-on hours, for Mac write
+rates. No wearctl snapshot stored: `wearctl snapshot` does not
+exist yet ("unrecognized subcommand", docs/issues.md ISSUE-6).
+
 ## 2026-12-20T16:42:23-08:00
 
 - /dev/disk0 (APPLE SSD AP1024R, SN 0ba01e4403c51a13): wear 2%, spare 100%, 36.9 TB written, media errors 0, 22 C

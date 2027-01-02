@@ -1,0 +1,87 @@
+# Node manager configuration for beast48 (schema in
+# components/fleet-catalog/crates/catalog-types/src/config.rs).
+# One file per node: copy config/node.toml and edit.
+
+[node]
+name = "beast48"                   # same name as config/fleet.toml [host]
+role = "arch"                      # arch | mac | cloud (optional)
+
+# Where project checkouts live on this node. A directory holding
+# `.git` is a placement; the search does not look inside one for
+# more, never follows symlinks, and skips hidden directories.
+[scan]
+roots = ["/data2/github", "/home/mike/github"]
+max_depth = 6                      # directory levels below a root
+skip = ["target", "node_modules"]  # names never entered
+
+# Where wearctl stores this node's drive snapshots (optional;
+# relative paths are relative to where fleetctl runs). Without
+# this section `fleetctl system` lists no drive wear.
+[wear]
+snapshots = "snapshots"
+
+# How `fleetctl serve` (the node manager) listens. Everything it
+# serves is read-only. Without a token file it refuses any
+# address that is not loopback; to serve the LAN, bind the private
+# interface and name a file holding a long random token (keep
+# that file out of the repository).
+[serve]
+bind = "0.0.0.0:7600"             # every interface; needs the token
+token_file = "/home/mike/.config/fleetctl/token"
+# TLS since 2026-12-28 (docs/plan.md, "TLS rollout"): this
+# machine's certificate from the fleet CA, and its key.
+tls_cert = "/home/mike/.config/fleetctl/beast48.crt"
+tls_key = "/home/mike/.config/fleetctl/beast48.key"
+refresh_secs = 300                 # seconds between background scans
+
+# This machine also serves the console for all four nodes. A token
+# file is read on every poll, so a node comes online here as soon
+# as its token file exists.
+[hub]
+enabled = true
+# Trust for https:// nodes: the fleet CA's public certificate.
+ca_file = "config/fleet-ca.crt"
+poll_secs = 60
+cache_dir = "state/hub"
+cache_write_secs = 900
+
+[[hub.nodes]]
+name = "beast48"
+url = "https://127.0.0.1:7600"
+token_file = "/home/mike/.config/fleetctl/token"
+
+[[hub.nodes]]
+name = "large12"
+url = "https://large12.local:7600"   # by name: DHCP addresses change
+token_file = "/home/mike/.config/fleetctl/large12.token"
+
+[[hub.nodes]]
+name = "max"
+url = "https://max.local:7600"
+token_file = "/home/mike/.config/fleetctl/max.token"
+
+[[hub.nodes]]
+name = "super"
+url = "https://super.local:7600"
+token_file = "/home/mike/.config/fleetctl/super.token"
+
+# Browser terminals: a shell on this machine for anyone who holds
+# its token and can reach its port. Enabled 2026-12-27 at the
+# owner's word, first over plain HTTP; since 2026-12-28 this
+# machine serves TLS, so the token and keystrokes are encrypted.
+[terminal]
+enabled = true
+
+# Where this machine keeps models, and its GPU telemetry
+# (docs/beast48/models.md).
+[models]
+config = "config/models/beast48.toml"
+
+# fleetctl update and the console's Update button: pull, build and
+# restart this node. remote = true lets anyone who holds this
+# node's token start one.
+[update]
+repo = "/data2/github/sw-cli-tools/manage-disk-wear"
+cargo = "/home/mike/.cargo/bin/cargo"
+install = "/home/mike/.local/fleetctl"
+remote = true

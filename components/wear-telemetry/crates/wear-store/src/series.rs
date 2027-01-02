@@ -12,6 +12,7 @@ use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 
 use crate::config::PruneRules;
+use crate::replace::replace;
 use crate::sample::Sample;
 
 /// Everything storage can fail with; no panics, no silent
@@ -211,13 +212,5 @@ fn write_series(path: &Path, series: &Series) -> Result<(), StoreError> {
         path: path.to_path_buf(),
         source,
     })?;
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, text).map_err(|source| StoreError::Write {
-        path: tmp.clone(),
-        source,
-    })?;
-    std::fs::rename(&tmp, path).map_err(|source| StoreError::Write {
-        path: path.to_path_buf(),
-        source,
-    })
+    replace(path, &text)
 }

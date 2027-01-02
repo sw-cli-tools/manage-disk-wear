@@ -1,0 +1,9 @@
+number = 22
+slug = "fleet-hub-store"
+status = "completed"
+description = "Saga 7 step 1, test-first. Create components/fleet-console with crate hub-sto..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T21:15:36"
+completed_at = "2026-12-26T21:18:16"
+commits = ["37f8ec6fba24638f5613f5193d13029fe9e05c9c"]

@@ -1,0 +1,14 @@
+[package]
+name = "session-catalog"
+description = "The session catalog: a node's tmux sessions and the agent CLI and model each one works with, declared or detected."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+catalog-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true

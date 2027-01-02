@@ -17,6 +17,7 @@ fn report(fixture: &str, path: &str, kind: DeviceKind) -> DriveReport {
         path: path.to_owned(),
         kind: Some(kind),
         extra_args: Vec::new(),
+        manufactured: None,
     };
     normalize(&root, &device)
 }
@@ -59,6 +60,7 @@ fn empty_report_is_all_unknown_not_zero() {
         path: "/dev/x".to_owned(),
         kind: None,
         extra_args: Vec::new(),
+        manufactured: None,
     };
     assert_eq!(
         bullet(&normalize(&root, &device)),
@@ -74,6 +76,7 @@ fn untracked_drive_type_says_so() {
         path: "/dev/sdc".to_owned(),
         kind: None,
         extra_args: Vec::new(),
+        manufactured: None,
     };
     assert_eq!(
         bullet(&normalize(&root, &device)),

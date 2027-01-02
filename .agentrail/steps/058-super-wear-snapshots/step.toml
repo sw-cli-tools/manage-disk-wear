@@ -1,0 +1,9 @@
+number = 58
+slug = "super-wear-snapshots"
+status = "completed"
+description = "On super: wearctl snapshot now exists. Write config/fleets/super.toml (host s..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T10:33:44"
+completed_at = "2026-12-27T10:35:57"
+commits = ["4bd7d4c902149d18850c9c6306259db28fb4dbca"]

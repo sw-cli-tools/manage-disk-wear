@@ -1,0 +1,125 @@
+NOTES:
+  Configuration lives in config/node.toml at the repository root:
+  this node's fleet name and the directories that hold its project
+  checkouts.
+
+  fleetctl projects scans those directories and prints one row per
+  placement (a git checkout): project id, path, branch and git
+  state, agentrail saga and step, total size and reclaimable build
+  size. The scan is read-only: it never writes to a checkout, and
+  git is run so that it does not refresh the index. Values the
+  scan could not establish are printed as "unknown", never
+  guessed; the reason is listed per placement. Exit 0: clean scan;
+  1: some placements or roots had problems (reasons on stderr for
+  the human format, in the report for toml and json); 2: the
+  configuration did not load.
+
+  fleetctl projects --sort build puts the largest build output
+  first; the last line of the human table totals the node.
+
+  fleetctl clean <checkout> --level <level> removes rebuildable
+  Cargo build output from one checkout. Without --confirm it is a
+  dry run: it lists each path with the bytes it would free and
+  deletes nothing. To delete, repeat the command with --confirm
+  <the checkout's directory name>. Levels, smallest loss first:
+  incremental (only incremental/); keep-binaries (everything in
+  each profile except the executables and libraries at its top:
+  they keep working, the next build starts from zero); profile
+  (target/debug and friends, whole); target (the whole target
+  directory). Only checkouts under the configured scan roots can
+  be cleaned, symlinks are never followed, nothing is removed
+  while a build holds Cargo's lock, and every removed path is
+  appended to [clean] audit_log. Exit 0: plan printed or all of
+  it removed; 1: a build is running or a path failed; 2:
+  configuration, checkout, or --confirm refused.
+
+  fleetctl system prints this node as a machine: OS, CPUs, memory,
+  uptime; every mounted file system with size, used, and free (from
+  df -kP); and the latest stored wear reading of each drive, read
+  from the snapshot store named by [wear] snapshots in the
+  configuration (wearctl writes it; fleetctl never probes a drive).
+  Same exit codes as projects.
+
+  fleetctl serve runs the node manager: the same two reports as
+  JSON over HTTP at GET /v1/projects, /v1/system and /v1/sessions
+  (GET /v1/ lists every endpoint). Scans run in the background
+  every [serve] refresh_secs and requests are answered from the
+  last finished scan. With [serve] token_file set, every request
+  needs "Authorization: Bearer <token>"; without it the server
+  refuses any bind address that is not loopback. Exit 0: stopped
+  by Ctrl-C; 1: failed while running; 2: configuration, token, or
+  bind address refused. The node manager changes nothing on the
+  node unless its configuration allows it: [terminal] enabled
+  (terminals, declaring a session's agent, launching an agent
+  CLI defined by [[agents]] in the models configuration in a
+  checkout); [clean] remote (the
+  console may delete build output, with the same levels,
+  confirmation, locks and deletion log as fleetctl clean; POST
+  /v1/clean/plan, the dry run, is always served); and [control]
+  remote in the models configuration (the console may start and
+  stop model servers; GET /v1/servers is always served). GET
+  /v1/ says which of these are on.
+
+  fleetctl models lists the models downloaded under the roots of
+  this node's models configuration ([models] config in the node
+  configuration; see config/models.toml), largest first: size,
+  format, kind, modified date, name, path. A kind is only what
+  the models configuration declares; anything else is "unknown".
+  Read-only; symlinks are not followed. Exit 0: listed; 1: a root
+  could not be read; 2: no or bad configuration.
+
+  fleetctl gpu prints each GPU's load, memory, temperature and
+  power, and the processes holding its memory, from nvidia-smi in
+  query mode. A value the driver does not report is "n/a". Exit
+  0: printed; 1: this node has no GPU telemetry (no nvidia-smi;
+  Apple silicon is not built yet) or some output was unreadable.
+
+  fleetctl servers lists the model servers defined by [[servers]]
+  in the models configuration with the state of each: stopped,
+  starting, healthy, failing, or running (alive, with nothing
+  configured to check it by), and pid, uptime, memory and GPU
+  memory while it runs. fleetctl server start <name> runs a
+  server in its own tmux session, model-<name>, on the tmux
+  server this node's terminals use; fleetctl server stop <name>
+  ends that session. The program and its arguments are passed as
+  an array, never through a shell. Exit codes of servers: 0
+  listed; 1 a server is failing or a definition is unusable; of
+  server start|stop: 0 done; 1 refused (already running, not
+  running) or tmux failed; 2 no such server.
+
+  fleetctl sessions lists this node's tmux sessions with the agent
+  CLI and model each one works with. A value is "declared" (set
+  with fleetctl declare or in the console) or "detected" (the
+  agent CLI in the foreground of the session's active pane and
+  the --model on its command line); declared wins field by field,
+  and what is neither is printed as "unknown", never guessed.
+  fleetctl declare --agent claude --model NAME [--provider P]
+  [--runs-on cloud|NODE] [--note TEXT] records what the current
+  tmux session runs (or --session NAME); it replaces the previous
+  declaration whole, so no flags at all clears it. Declarations
+  are tmux session options: they end with the session. Exit 0:
+  printed or stored; 2: refused.
+
+  With [serve] tls_cert and tls_key set, fleetctl serve speaks
+  HTTPS (and WSS for terminals). fleetctl tls ca --out DIR creates
+  a private fleet CA once; fleetctl tls cert --ca DIR --name NODE
+  --host NAME-OR-IP --out DIR signs one node's certificate, valid
+  for the node name, each --host, and loopback. Existing files are
+  never replaced. A hub trusts the CA through [hub] ca_file and
+  reaches nodes by https:// URLs; a browser trusts it once the CA
+  certificate is imported. Exit 0: created; 2: refused.
+
+AI CODING AGENT INSTRUCTIONS:
+  1. The report schemas are NodeReport (projects) and NodeFacts
+     (system) in components/fleet-catalog/crates/catalog-types;
+     --format toml and --format json print exactly those types.
+     Parse those, not the human tables.
+  2. Feature ids (CAT-1, PRJ-5, ...) refer to docs/features.md;
+     cite them in tests and commits.
+  3. The tests are the record: cargo test --workspace in
+     components/fleet-catalog and components/fleet-node; add a
+     failing test before new behavior. Tests build their own
+     repositories in unique temp directories.
+  4. Before claiming a change is done: cargo fmt, cargo clippy
+     --all-targets --all-features -- -D warnings, cargo test, and
+     sw-checklist, all from the component directory.

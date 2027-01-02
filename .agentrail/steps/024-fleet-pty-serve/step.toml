@@ -1,0 +1,9 @@
+number = 24
+slug = "fleet-pty-serve"
+status = "completed"
+description = "Saga 7 step 3, test-first. Crate pty-serve in components/fleet-node and a [te..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T22:36:48"
+completed_at = "2026-12-26T22:41:12"
+commits = ["b72f8a78ee4521371d54eb607dbe62ce0dd5c906"]

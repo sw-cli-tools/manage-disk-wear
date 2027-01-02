@@ -57,6 +57,18 @@ pub struct Sample {
     /// Degrees Celsius.
     #[serde(default)]
     pub temperature_c: Option<f64>,
+    /// What the drive is: `nvme-ssd`, `sata-ssd`, `hard-disk`;
+    /// absent when its answer did not say, or it gave none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Hours the drive has been powered on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_on_hours: Option<u64>,
+    /// When the drive was made (`YYYY`, `YYYY-MM` or
+    /// `YYYY-MM-DD`), as configured for it: drives do not report
+    /// it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manufactured: Option<String>,
     /// NVMe fields when the drive speaks NVMe.
     #[serde(default)]
     pub nvme: Option<NvmeSample>,

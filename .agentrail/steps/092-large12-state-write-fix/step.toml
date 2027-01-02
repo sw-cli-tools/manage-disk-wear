@@ -1,0 +1,9 @@
+number = 92
+slug = "large12-state-write-fix"
+status = "completed"
+description = "On large12: the node manager (fleetctl serve under systemd, step 027) cannot ..."
+role = "production"
+context_files = []
+created_at = "2026-12-29T14:13:24"
+completed_at = "2026-12-29T14:28:47"
+commits = ["ef2014a8c16b4df66fc3a587140cda3390aa9b5e"]

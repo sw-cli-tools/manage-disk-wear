@@ -1,0 +1,1 @@
+max.crt and max.key copied by the owner from large12 (runbook option B). Key mode 600, owner mike (runs fleetctl serve); cert CN=max, SANs 127.0.0.1, 192.168.1.96, ::1, localhost, max, max.local; verifies against config/fleet-ca.crt; key matches; expires 2029-03-26. Recorded in docs/max/tls.md. Nothing else changed by this step.

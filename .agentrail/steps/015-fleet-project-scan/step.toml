@@ -1,0 +1,9 @@
+number = 15
+slug = "fleet-project-scan"
+status = "completed"
+description = "Saga 6 (docs/plan.md, docs/features.md) step 1, test-first. Create components..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T20:41:56"
+completed_at = "2026-12-26T20:44:40"
+commits = ["5f92d66c5076077706cd30b5869e2a4922ef8181"]

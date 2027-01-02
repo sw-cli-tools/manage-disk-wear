@@ -1,0 +1,9 @@
+number = 93
+slug = "beast48-hub-node-names"
+status = "pending"
+description = "On beast48: the hub reaches max, large12 and super by .local name in config/n..."
+role = "production"
+context_files = []
+created_at = "2027-01-01T08:31:13"
+commits = []
+reserved_for = "beast48"

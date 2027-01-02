@@ -1,0 +1,14 @@
+[package]
+name = "host-status"
+description = "Status indicators of a node as it is now: memory, swap, load, GPUs, model servers, certificate."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+catalog-types.workspace = true
+gpu-facts.workspace = true
+model-serve.workspace = true
+node-status.workspace = true

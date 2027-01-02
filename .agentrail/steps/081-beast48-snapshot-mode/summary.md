@@ -1,0 +1,1 @@
+The wear store sets mode 0644 on series and index files when replacing them; test written first (failed 0600, then passed). wear-telemetry tests, clippy and fmt pass. Not done: a store directory first created under a private umask. Not checked: a real sudo snapshot with the fixed wearctl.

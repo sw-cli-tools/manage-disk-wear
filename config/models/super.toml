@@ -1,0 +1,31 @@
+# Models configuration of super (Mac Studio M1 Ultra). Copied from
+# config/models.toml; see that file for every field. What is on
+# disk and what fleetctl models gets right or wrong:
+# docs/super/models.md.
+#
+# Kinds: the Ollama model is qwen2.5-coder (a coding LLM), but the
+# Ollama store is not read by the inventory yet; no other model's
+# kind is certain from its name, so the rest are "unknown".
+
+# Hugging Face hub cache (huggingface-cli, mlx-lm, llama.cpp -hf).
+# Uses shared blobs: weights live in hub/blobs/<xx>/<sha256> and
+# each repo's blobs/ holds symlinks into it.
+[[roots]]
+path = "/Users/mike/.cache/huggingface/hub"
+
+# A second hub cache (HF_HOME of the Qwen4 MLX work), same layout.
+[[roots]]
+path = "/Users/mike/qwen4_data/cache/huggingface/hub"
+
+# Loose GGUF downloads, plus two copies named *.gguf_file.
+[[roots]]
+path = "/Users/mike/models"
+
+# Ollama's store: blobs/sha256-*, manifests/, manifests-v2/,
+# metadata/. Not recognized by the inventory yet.
+[[roots]]
+path = "/Users/mike/.ollama/models"
+
+# No nvidia-smi on a Mac: fleetctl gpu reports no telemetry.
+[gpu]
+nvidia_smi = "nvidia-smi"

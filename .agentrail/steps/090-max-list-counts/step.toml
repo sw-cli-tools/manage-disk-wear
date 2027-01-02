@@ -1,0 +1,9 @@
+number = 90
+slug = "max-list-counts"
+status = "completed"
+description = "Projects and Models lists: a count line above each table that follows the fil..."
+role = "production"
+context_files = []
+created_at = "2026-12-30T20:46:08"
+completed_at = "2026-12-30T20:47:42"
+commits = ["23a7943ee9348c12b4b3914dd2db5ae14fd6f8be"]

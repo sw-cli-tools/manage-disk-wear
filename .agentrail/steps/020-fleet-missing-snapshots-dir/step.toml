@@ -1,0 +1,9 @@
+number = 20
+slug = "fleet-missing-snapshots-dir"
+status = "completed"
+description = "Bug from the large12 agent: with no snapshots/ directory, 'fleetctl system' p..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T21:06:11"
+completed_at = "2026-12-26T21:06:52"
+commits = ["4863d949c8d7de02195a0da58f665d733eae3049"]

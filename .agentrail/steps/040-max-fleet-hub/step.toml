@@ -1,0 +1,9 @@
+number = 40
+slug = "max-fleet-hub"
+status = "pending"
+description = "On max, after this machine's max-fleet-node step and once the other three nod..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T00:26:07"
+commits = []
+reserved_for = "max"

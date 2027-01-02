@@ -12,6 +12,7 @@ fn device(path: &str, extra: &[&str]) -> DeviceConfig {
         path: path.to_owned(),
         kind: Some(DeviceKind::Ata),
         extra_args: extra.iter().map(|s| (*s).to_owned()).collect(),
+        manufactured: None,
     }
 }
 

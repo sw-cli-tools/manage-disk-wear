@@ -1,0 +1,9 @@
+number = 69
+slug = "fleet-tls-cutover"
+status = "completed"
+description = "Coordinating session, only after the user confirms that all four <host>-tls-f..."
+role = "production"
+context_files = []
+created_at = "2026-12-27T19:15:00"
+completed_at = "2026-12-28T02:20:39"
+commits = ["9cc738d6a773c4e6a496dba2fac9aa893c81027f"]

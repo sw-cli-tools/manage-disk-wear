@@ -1,0 +1,9 @@
+number = 29
+slug = "max-fleet-node"
+status = "completed"
+description = "On max: bring up this machine's node manager. Stages 0 to 2 of docs/fleet-set..."
+role = "production"
+context_files = []
+created_at = "2026-12-26T23:32:34"
+completed_at = "2026-12-26T16:24:12"
+commits = ["b4045cdfa99f9e6d3c55259ee2ea58067921fca9"]

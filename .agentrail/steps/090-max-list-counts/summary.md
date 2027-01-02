@@ -1,0 +1,1 @@
+Projects and Models: per-host line under the count (colored hosts, rows, build output or size) following the filters, and a row-number column. Served by max (checked by fetching the assets); per-host numbers checked against /api/fleet. Not checked: the rendered pages in Chrome (the open tab was the user's terminal, so it was not reloaded).

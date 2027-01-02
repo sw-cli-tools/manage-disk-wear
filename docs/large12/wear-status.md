@@ -13,6 +13,21 @@ through SAT bridges (smartctl device type "sat").
 
 Entries (newest first):
 
+## 2026-12-27T10:32:32-08:00
+
+- /dev/nvme0n1 (NX-2TB 2280, SN 0025553000012): wear 0%, spare 100%, 0.44 TB written, media errors 0, 31 C
+- /dev/sda (ORICO, SN YS2024079572911337HP): health passed, reallocated 0, pending 0, uncorrectable 0, log errors unknown, 34 C
+- /dev/sdb (HGST HUH721010ALE604, SN 2YG7XAWD): health passed, reallocated 0, pending 0, uncorrectable 0, log errors unknown, 32 C
+
+Step 031 baseline notes: raw data_units_written 867261 (x 512,000 B
+= 0.444 TB), power_on_hours 5561. Since the 2026-12-20 capture the
+drive added 41,022 units = about 21 GB, roughly 3 GB/day -- modest
+against a 2 TB drive at 0% wear. /dev/sda power_on_hours 4030;
+/dev/sdb power_on_hours 60406 (about 6.9 years of spin time).
+First wearctl snapshot collection: TOML series stored under
+snapshots/ (uncommitted), so fleetctl system now renders the
+Drive Wear section for this node.
+
 ## 2026-12-20T16:50:29-08:00
 
 - /dev/nvme0n1 (NX-2TB 2280, SN 0025553000012): wear 0%, spare 100%, 0.42 TB written, media errors 0, 31 C

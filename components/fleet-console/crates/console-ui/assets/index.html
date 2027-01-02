@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet console</title>
+<link rel="stylesheet" href="/assets/xterm.css">
+<link rel="stylesheet" href="/assets/app.css">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="bar">
+  <h1>Fleet console</h1>
+  <nav aria-label="Views">
+    <a href="#/status" data-view="status">Status</a>
+    <a href="#/projects" data-view="projects">Projects</a>
+    <a href="#/systems" data-view="systems">Systems</a>
+    <a href="#/models" data-view="models">Models</a>
+    <a href="#/terminal" data-view="terminal">Terminal</a>
+  </nav>
+  <span class="spacer"></span>
+  <span id="status" class="status" role="status"></span>
+  <button id="refresh" type="button">Refresh</button>
+  <img class="logo" src="/assets/favicon.svg" alt="" width="28" height="28">
+</header>
+<main id="view" tabindex="-1"></main>
+<!-- Empty: scripts read the SVG namespace from it. -->
+<svg id="svg-ns" width="0" height="0" hidden></svg>
+
+<dialog id="token-dialog">
+  <form method="dialog">
+    <h2>Access token</h2>
+    <p>This hub requires its bearer token. It is kept only in this
+       browser tab and sent only to this hub.</p>
+    <label for="token-input">Token</label>
+    <input id="token-input" type="password" autocomplete="off" required>
+    <p id="token-error" class="error" hidden>That token was refused.</p>
+    <div class="actions"><button type="submit">Use token</button></div>
+  </form>
+</dialog>
+
+<script src="/assets/xterm.js"></script>
+<script src="/assets/addon-fit.js"></script>
+<script type="module" src="/assets/app.js"></script>
+</body>
+</html>
