@@ -1,8 +1,13 @@
+# manage-disk-wear
 
+<img src="components/fleet-console/crates/console-ui/assets/favicon.svg" alt="" width="48" height="48">
 
-## Fleet console (in progress)
+Rust tools that watch SSD wear across a small mixed fleet (two Apple
+silicon Macs whose SSDs cannot easily be replaced, two Arch Linux
+workstations whose drives can), and a web console that shows where the
+write-heavy work is, so it can be moved off the Macs.
 
-### The console, view by view
+## The console, view by view
 
 One hub (here max) serves the console for the whole fleet at
 `https://<hub>:7600`. Each view:
@@ -36,70 +41,70 @@ from a picker that lists the most recently used sessions first.
 
 ![Terminal view](docs/images/console-terminal.jpg)
 
-A web front-end for managing projects across the fleet is being
-built on top of the wear tools; see `docs/features.md`. The first
-part, the per-node `fleetctl`, works on Linux:
+## Summary
+
+- `wearctl` reads each drive's SMART data through `smartctl -j`,
+  keeps an append-only TOML history per drive, and forecasts when
+  each wear threshold is reached.
+- `fleetctl` runs on every node: it scans project checkouts (git
+  state, saga step, build output), reports file systems, drives,
+  GPUs and models, serves all of it over HTTPS, and can clean
+  build output, run tmux terminals and model servers, and update
+  itself.
+- One node runs as the hub and serves the fleet console above: a
+  Status page of what needs attention, and Projects, Systems,
+  Models and Terminal views over every node.
+
+## Status
+
+In daily use on the four machines of the fleet (beast48, large12,
+max, super), under active development. Saga roadmap:
+[docs/plan.md](docs/plan.md); features and decisions:
+[docs/features.md](docs/features.md); known problems:
+[docs/issues.md](docs/issues.md); what changed:
+[CHANGES.md](CHANGES.md).
+
+## Build
+
+Each directory under `components/` is its own Cargo workspace;
+all of them share the repository's `target/`. Rust stable,
+`smartctl` (smartmontools) and `tmux` are needed; on Macs also
+`macmon` for GPU readings.
 
 ```bash
-(cd components/fleet-node && cargo build --release)
-target/release/fleetctl projects --config config/node.toml   # checkouts, sagas, sizes
-target/release/fleetctl system --config config/node.toml     # file systems, drive wear
-target/release/fleetctl serve --config config/node.toml      # read-only JSON API
-target/release/fleetctl clean <checkout> --level keep-binaries --config config/node.toml   # dry run
+(cd components/fleet-node && cargo build --release)       # fleetctl
+(cd components/wear-telemetry && cargo build --release)   # wearctl
 ```
 
-To see the whole fleet in a browser, pick one node as the hub: in
-its `config/node.toml` set `[hub] enabled = true` and list every
-node manager under `[[hub.nodes]]` (the example file shows the
-shape). Run `fleetctl serve` there and open its address. Nodes
-listen on loopback unless `[serve] token_file` is set; with a
-token set, the page asks for it once per browser tab.
+Tests, lint and format per component:
 
-Terminals are off until a node's `config/node.toml` has
-`[terminal] enabled = true`. Then the Terminal view (and the
-Terminal link on each Projects row) opens a tmux session on that
-node; the session keeps running when the tab closes. A terminal
-is a shell as the user running `fleetctl serve`, and traffic is
-not encrypted unless TLS is set up (`fleetctl tls`).
+```bash
+(cd components/fleet-node && cargo test --workspace && cargo clippy --all-targets -- -D warnings && cargo fmt --all -- --check)
+```
 
-The console's Projects view can run the same cleanup (dry run
-first, typed confirmation) on nodes that set `[clean] remote =
-true`.
+## Usage
 
-`fleetctl models` lists the models downloaded on a node (size,
-format, declared kind, date, path) and `fleetctl gpu` its NVIDIA
-GPUs; the console's Models view shows both for the whole fleet.
-Model directories are named per node in a models configuration
-(`config/models.toml` is the example).
+```bash
+target/release/wearctl snapshot                                # record each drive's wear
+target/release/fleetctl status --config config/nodes/<host>.toml   # what needs attention here
+target/release/fleetctl projects --config config/nodes/<host>.toml --sort build
+target/release/fleetctl serve --config config/nodes/<host>.toml    # node manager (and hub)
+target/release/fleetctl update --config config/nodes/<host>.toml   # pull, build, stage
+```
 
-`fleetctl servers` and `fleetctl server start|stop <name>` run the
-model servers a node defines (`[[servers]]` in its models
-configuration: a program and an argument array), each in its own
-tmux session; the Models view shows their state and can start and
-stop them on nodes that set `[control] remote = true`.
+Each node has its configuration in `config/nodes/<host>.toml`
+(paths, not secrets). Setting up node managers, the hub,
+terminals, TLS and services, with a check after each stage:
+[docs/fleet-setup.md](docs/fleet-setup.md). Wear readings and
+their meaning: [docs/wear-status.md](docs/wear-status.md) and
+[docs/wear-summary.md](docs/wear-summary.md). Certificates:
+[docs/tls-runbook.md](docs/tls-runbook.md). Browser checks of the
+console: [docs/browser-tests.md](docs/browser-tests.md).
 
-`fleetctl status` says what needs attention on this machine:
-drive wear used, wear rate per month, time left, and free space
-per file system, each `ok`, `ATTENTION` or `ACTION` by the
-limits in `config/status.toml`.
+## Copyright
 
-The console's Status view shows that judgment for the whole
-fleet on one page, worst machine first, with what to do about
-each line that is not OK.
+Copyright (c) 2026 Michael A Wright
 
-The Projects view can launch an agent session in a checkout:
-choose an agent CLI and a model endpoint the node defines
-(`[[agents]]`, `[[endpoints]]` in its models configuration) and
-it starts in a new tmux session with its declaration recorded.
+## License
 
-`fleetctl sessions` lists this node's tmux sessions with the agent
-CLI and model of each (detected from the running process, or
-declared with `fleetctl declare`); the console shows the same per
-checkout across the fleet.
-
-`docs/fleet-setup.md` walks through starting the node managers,
-the hub, terminals, and TLS, with a check after each stage.
-
-
-Edit `config/node.toml` first: the node's name and the
-directories that hold its project checkouts.
+MIT. See [`LICENSE`](LICENSE) and [`COPYRIGHT`](COPYRIGHT).
