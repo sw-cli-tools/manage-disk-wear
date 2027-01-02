@@ -286,6 +286,8 @@ fn the_page_has_a_colorful_svg_favicon() {
 #[test]
 fn the_header_shows_the_icon_as_a_logo() {
     let (_, index) = asset("/").expect("index");
+    // At the top left, before the title.
+    assert!(index.contains("<header class=\"bar\">\n  <img class=\"logo\""));
     assert!(index.contains(r#"<img class="logo" src="/assets/favicon.svg""#));
 }
 
