@@ -58,7 +58,7 @@ async function offer(list) {
   const options = [
     ...FACTS.map((f) => el("option", { value: f.key, label: `${f.label} (${f.words})` })),
     ...[...indicators].filter(([id]) => !known.has(id)).map(([id, label]) => el("option", { value: id, label: `${label} (status)` })),
-  ];
+  ].sort((a, b) => a.value.localeCompare(b.value));
   list.replaceChildren(...options);
 }
 

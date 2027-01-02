@@ -330,3 +330,9 @@ fn the_about_dialog_names_the_build_copyright_and_license() {
     assert!(about.contains("Copyright (c) 2026 Michael A Wright"));
     assert!(about.contains("MIT"));
 }
+
+#[test]
+fn the_lookup_list_is_sorted_a_to_z() {
+    let (_, lookup) = asset("/assets/lookup.js").expect("lookup");
+    assert!(lookup.contains(".sort((a, b) => a.value.localeCompare(b.value))"));
+}
