@@ -362,3 +362,46 @@ fn added_indicators_are_sorted_and_counted_with_the_rest() {
         (1, 0, 3, 0, Level::Red)
     );
 }
+
+#[test]
+fn swap_is_green_unused_yellow_up_to_half_red_above_half() {
+    let rules = load(None).expect("defaults");
+    let swap_level = |used_gib: u64| {
+        let h = host(32, used_gib, [0.8, 0.7, 0.6]);
+        let found = judged(
+            &Now {
+                host: Some(&h),
+                ..Now::default()
+            },
+            &rules,
+        );
+        level(&found, "swap")
+    };
+    assert_eq!(swap_level(0), Level::Green, "no swap used");
+    assert_eq!(swap_level(1), Level::Yellow, "some swap used");
+    assert_eq!(
+        swap_level(4),
+        Level::Yellow,
+        "exactly half is still up to half"
+    );
+    assert_eq!(swap_level(5), Level::Red, "more than half");
+}
+
+#[test]
+fn a_mac_using_a_little_swap_is_yellow() {
+    let rules = load(None).expect("defaults");
+    let mac = HostFacts {
+        os: "macos".into(),
+        swap_total_bytes: Some(2 * GIB),
+        swap_used_bytes: Some(GIB / 100),
+        ..HostFacts::default()
+    };
+    let found = judged(
+        &Now {
+            host: Some(&mac),
+            ..Now::default()
+        },
+        &rules,
+    );
+    assert_eq!(level(&found, "swap"), Level::Yellow);
+}

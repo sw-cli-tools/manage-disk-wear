@@ -369,7 +369,7 @@ without new privileges:
 | STA-15 | P2 | Writes on the wrong drive: bytes written per month to a drive marked not replaceable | over 0.5 TB a month / over 2 TB |
 | STA-16 | P2 | Drive temperature from the same snapshot | over 60 C / over 70 C |
 | STA-17 | P2 | Inodes free on each file system (Linux) | under 10% / under 5% |
-| STA-18 | P2 | Memory available and swap in use | under 15% available / under 5%, or swap over 50% used |
+| STA-18 | P2 | Memory available and swap in use | under 15% available / under 5%; swap: none used green, any use up to half yellow, over half red |
 | STA-19 | P2 | Load: 1-minute load average per CPU | over 1.0 / over 2.0 for 15 minutes |
 | STA-20 | P2 | GPU memory free and GPU temperature, per GPU | under 10% free or over 80 C / under 3% or over 90 C |
 | STA-21 | P2 | Model servers: configured servers that are failing | starting past its start time / failing |

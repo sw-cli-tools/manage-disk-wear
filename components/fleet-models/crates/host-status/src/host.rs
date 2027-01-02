@@ -57,15 +57,26 @@ pub fn indicators(host: &HostFacts, rules: &Rules) -> Vec<Indicator> {
             used as f64 / GIB,
             total as f64 / GIB
         );
-        let mut made = measured(
-            "swap",
-            "Swap in use",
-            subject,
-            judge(pct, limits),
-            pct,
-            text,
-        );
-        made.limits = Some(limits_text(limits, "%"));
+        // Any swap in use writes to the drive: none is green, some
+        // is yellow (from the yellow limit, 0 by default), and above
+        // the red limit (half by default) it is red; exactly at the
+        // red limit is still "up to half".
+        let level = if pct.is_nan() {
+            Level::Gray
+        } else if used == 0 {
+            Level::Green
+        } else if pct > limits.red {
+            Level::Red
+        } else if pct >= limits.yellow {
+            Level::Yellow
+        } else {
+            Level::Green
+        };
+        let mut made = measured("swap", "Swap in use", subject, level, pct, text);
+        made.limits = Some(format!(
+            "green when none is used, yellow up to {:.0}%, red above {:.0}%",
+            limits.red, limits.red
+        ));
         found.push(made);
     }
     let (id, label) = ("load", "Load per CPU");

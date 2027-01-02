@@ -1,0 +1,1 @@
+Swap: Systems shows each node's swap allocated and used. Status has a swap indicator: green when no swap is used, yellow when some is used up to half of the allocated swap, red (action needed) when more than half is used. Test-first; check on max in Chrome.

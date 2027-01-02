@@ -90,10 +90,11 @@ red = 70.0
 yellow = 15.0
 red = 5.0
 
-# Swap in use, as a percentage of the swap space.
+# Swap in use, as a percentage of the swap space: green when none is
+# used, yellow from `yellow` (any use) up to `red`, red above `red`.
 [swap]
-yellow = 50.0
-red = 90.0
+yellow = 0.0
+red = 50.0
 
 # Load per CPU: yellow when the 1-minute average reaches the
 # yellow limit, red when the 15-minute average reaches the red

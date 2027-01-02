@@ -484,8 +484,9 @@ expected_offline = ["max"]
 The tabs above the cards open one machine at a time
 (`#/status?node=<name>`): every indicator of that machine in one
 table, with the limits each was judged by and when it was
-measured. Besides drives and space it lists memory, swap, load
-per CPU, each GPU's free memory and temperature, model servers
+measured. Besides drives and space it lists memory, swap (green
+when none is used, yellow up to half, red above half: swap writes
+to the drive), load per CPU, each GPU's free memory and temperature, model servers
 that are failing, and the days left on the TLS certificate.
 
 The Name column, and the Label column of the Systems view and

@@ -286,3 +286,10 @@ fn the_header_shows_the_icon_as_a_logo() {
     let (_, index) = asset("/").expect("index");
     assert!(index.contains(r#"<img class="logo" src="/assets/favicon.svg""#));
 }
+
+#[test]
+fn systems_shows_swap_allocated_and_used() {
+    let (_, systems) = asset("/assets/systems.js").expect("systems");
+    assert!(systems.contains("h.swap_total_bytes") && systems.contains("h.swap_used_bytes"));
+    assert!(systems.contains("used of"));
+}

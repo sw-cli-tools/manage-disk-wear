@@ -89,7 +89,9 @@ function hostLine(facts) {
   if (!facts) return "No system facts received yet.";
   const h = facts.host;
   const up = h.uptime_seconds === undefined || h.uptime_seconds === null ? "unknown" : `${Math.floor(h.uptime_seconds / 86400)}d ${Math.floor((h.uptime_seconds % 86400) / 3600)}h`;
-  return `${h.os} ${h.arch}, kernel ${h.kernel ?? "unknown"}, ${h.cpus ?? "unknown"} CPUs, ${h.memory_bytes ? bytes(h.memory_bytes) : "unknown"} RAM, up ${up}`;
+  // Swap writes to the drive: how much is allocated and how much is in use.
+  const swap = h.swap_total_bytes === undefined || h.swap_total_bytes === null ? "swap unknown" : h.swap_total_bytes === 0 ? "no swap" : `swap ${bytes(h.swap_used_bytes ?? 0)} used of ${bytes(h.swap_total_bytes)}`;
+  return `${h.os} ${h.arch}, kernel ${h.kernel ?? "unknown"}, ${h.cpus ?? "unknown"} CPUs, ${h.memory_bytes ? bytes(h.memory_bytes) : "unknown"} RAM, ${swap}, up ${up}`;
 }
 
 function card(node) {
